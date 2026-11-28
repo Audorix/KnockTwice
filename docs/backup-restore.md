@@ -76,6 +76,10 @@ long as you need them and include their lifetime in your privacy notice.
 
 ## Practising a restore
 
+To practise an upgrade and the recovery from a failed one (restore the pre-upgrade backup and run
+the previous version again), use `scripts/upgrade-drill.ps1`. It runs in Docker with PostgreSQL;
+see the script header for how to build the previous version's image.
+
 `scripts/restore-drill.ps1` runs the procedure above on throwaway data: it creates accounts, a
 conversation, a message and an attachment, takes a backup, restores it into a new location and
 checks that people sign in, the history and contacts are there and the attachment downloads

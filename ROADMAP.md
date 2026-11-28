@@ -57,9 +57,10 @@ translation with saved original/translated text. Phase 50 verifies the copied in
 attachment uploads while references and the default provider change, and supports a reverse copy for
 rollback. Phase 51 verifies a clean SQLite install and a full database-plus-attachment restore, and
 confirms that both provider migration snapshots match the current model. A Release build and the
-seven-check SQLite restore drill pass. A previous-version upgrade, failed-upgrade recovery, and
-PostgreSQL restore drill still need a release environment. The rich-text acceptance check and a live
-Azure connection test also remain to be verified. Phase 52 adds the multi-node SignalR acceptance
+seven-check SQLite restore drill pass. The upgrade drill (`scripts/upgrade-drill.ps1`) upgraded a
+1.0.0 PostgreSQL installation to 1.1.0 and recovered from a failed upgrade by restoring the
+pre-upgrade backup, database and attachments together; all 29 checks pass. The rich-text acceptance
+check and a live Azure connection test remain to be verified. Phase 52 adds the multi-node SignalR acceptance
 scope, an HAProxy-affined PostgreSQL/Redis staging profile, and an external real-SignalR integration
 harness. The Redis backplane, shared presence/rate limits, client reconnect-time group rejoin, and
 Redis readiness check already exist from Phase 21; the two-node deployment proof is still pending

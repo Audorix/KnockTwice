@@ -11,12 +11,38 @@
   checks passed.
 - Improved restore-drill timeout diagnostics to report the last readiness response.
 
+## Upgrade and failed-upgrade recovery (2026-11-28)
+
+`scripts/upgrade-drill.ps1` runs the documented upgrade order (docs/database-migrations.md) in
+Docker on PostgreSQL 18, on throwaway data. It was run from 1.0.0 (built from the `v1.0.0` tag) to
+the published 1.1.0 image (`ikemyle/knocktwice-api:1.1.0`). All 29 checks passed:
+
+- 1.0.0 installed and migrated (25 migrations); two accounts, a contact, an organization, a direct
+  conversation and a message with an attachment were created and checked.
+- Backup taken with `pg_dump --format=custom` plus the API data volume.
+- 1.1.0 started before `migrate` reports `/health/ready` as not ready (503).
+- `migrate` applied the 17 new migrations (25 -> 42); running it again changed nothing.
+- After the upgrade, `/health/ready` is ready; both accounts sign in with their existing passwords;
+  the organization, contact, message, attachment reference and attachment bytes (SHA-256) are
+  unchanged; new messages can be sent and read.
+- Failed-upgrade recovery: the upgraded database was dropped, the pre-upgrade dump restored with
+  `pg_restore` and the data volume restored; 1.0.0 started on it with the same checks passing, the
+  post-upgrade message absent, and new messages working. This also covers a PostgreSQL restore of
+  the database together with its attachments.
+
+The drill runs the API with `ASPNETCORE_ENVIRONMENT=Development` (the plain-HTTP test client needs
+non-`Secure` cookies) and `Identity:AutoConfirmEmail`. Data Protection keys and the `Audorix.ChatX`
+application name are unchanged across the `Audorix.KnockTwice` namespace rename, so existing
+sign-ins and protected settings stay readable.
+
+Finding: the `v1.0.0` tag no longer builds with the current `mcr.microsoft.com/dotnet/sdk:10.0`
+image, because a newer analyzer reports CA1861 in its migration files and the build treats warnings
+as errors. The drill built it with `-p:TreatWarningsAsErrors=false`; the published 1.1.0 image was
+not affected. Pinning the SDK image version in `docker/api.Dockerfile` would keep release tags
+rebuildable.
+
 ## Release environment checks still required
 
-- Upgrade a database created by the previous published release, then verify `/health/ready` and the
-  existing account, organization, conversation, and attachment data.
-- Exercise the documented failed-upgrade recovery procedure from a pre-upgrade backup.
-- Run the same disposable restore drill with PostgreSQL and a dedicated test account/database.
 - Complete the rich-text paste, send, edit, and reopen acceptance check.
 - Test Azure Blob connection and attachment read/write/delete against a real Azure test container.
 
