@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using Audorix.KnockTwice.Api.Hosting;
+using Audorix.KnockTwice.Application.Administration;
 using Audorix.KnockTwice.Application.Attachments;
+using Audorix.KnockTwice.Domain.Attachments;
 using Audorix.KnockTwice.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,7 +44,11 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         var candidate = await db.AttachmentStorageMigrationJobs.AsNoTracking()
             .Where(x => x.State == "Queued" || (x.State == "Running" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= now.UtcTicks)))
             .OrderBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-        if (candidate is null) return;
+        if (candidate is null)
+        {
+            await CleanUpSourceAsync(scope.ServiceProvider, db, ct).ConfigureAwait(false);
+            return;
+        }
         var token = Guid.NewGuid();
         var updated = await db.AttachmentStorageMigrationJobs.Where(x => x.Id == candidate &&
                 (x.State == "Queued" || (x.State == "Running" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= now.UtcTicks))))
@@ -108,6 +114,128 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Source cleanup (requested through the admin API after the rollback window): removes the copies a
+    /// completed cutover, and any finished rollback copy, left in the previous provider. A copy is kept
+    /// when an attachment still uses the previous provider, or when the attachment's active copy cannot
+    /// be read back with the recorded size and SHA-256. Copies of deleted attachments are removed.
+    /// </summary>
+    private async Task CleanUpSourceAsync(IServiceProvider services, ChatXDbContext db, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var candidate = await db.AttachmentStorageMigrationJobs.AsNoTracking()
+            .Where(x => x.State == "SourceCleanupQueued" || (x.State == "SourceCleaning" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= now.UtcTicks)))
+            .OrderBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (candidate is null) return;
+        var token = Guid.NewGuid();
+        var claimedJob = await db.AttachmentStorageMigrationJobs.Where(x => x.Id == candidate &&
+                (x.State == "SourceCleanupQueued" || (x.State == "SourceCleaning" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= now.UtcTicks))))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "SourceCleaning").SetProperty(x => x.UpdatedAtUtc, now)
+                .SetProperty(x => x.LeaseToken, (Guid?)token).SetProperty(x => x.LeaseExpiresAtTicks, (long?)(now + LeaseDuration).UtcTicks), ct).ConfigureAwait(false);
+        if (claimedJob != 1) return;
+        var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == candidate, ct).ConfigureAwait(false);
+        var reverseJobIds = (await db.AttachmentStorageMigrationJobs.AsNoTracking()
+                .Where(x => x.Id != job.Id && x.SourceProvider == job.DestinationProvider && x.DestinationProvider == job.SourceProvider
+                    && (x.State == "Completed" || x.State == "CompletedWithErrors"))
+                .ToListAsync(ct).ConfigureAwait(false))
+            .Where(x => x.CreatedAtUtc > job.CreatedAtUtc).Select(x => x.Id).ToList();
+        var registry = services.GetRequiredService<IAttachmentStorageProviderRegistry>();
+        var source = registry.Resolve(job.SourceProvider);
+
+        while (!ct.IsCancellationRequested)
+        {
+            var ticks = time.GetUtcNow().UtcTicks;
+            var fileId = await db.AttachmentStorageMigrationFiles.AsNoTracking()
+                .Where(x => (x.JobId == job.Id || reverseJobIds.Contains(x.JobId))
+                    && (x.State == "Copied" || (x.State == "SourceCleaning" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= ticks)))
+                    && x.AvailableAtTicks <= ticks)
+                .OrderBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (fileId is null)
+            {
+                await FinishSourceCleanupAsync(services, db, job, reverseJobIds, token, ct).ConfigureAwait(false);
+                return;
+            }
+            var itemToken = Guid.NewGuid();
+            var claimed = await db.AttachmentStorageMigrationFiles.Where(x => x.Id == fileId
+                    && (x.State == "Copied" || (x.State == "SourceCleaning" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= ticks))))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "SourceCleaning").SetProperty(x => x.Attempts, x => x.Attempts + 1)
+                    .SetProperty(x => x.LeaseToken, (Guid?)itemToken)
+                    .SetProperty(x => x.LeaseExpiresAtTicks, (long?)(time.GetUtcNow() + LeaseDuration).UtcTicks), ct).ConfigureAwait(false);
+            if (claimed != 1) continue;
+            var item = await db.AttachmentStorageMigrationFiles.AsNoTracking().SingleAsync(x => x.Id == fileId && x.LeaseToken == itemToken, ct).ConfigureAwait(false);
+            try
+            {
+                var (state, reason) = await CleanUpSourceFileAsync(db, registry, source, job.SourceProvider, item, ct).ConfigureAwait(false);
+                await SetFileStateAsync(db, item.Id, itemToken, state, item.CopiedAtUtc, reason, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                var terminal = item.Attempts >= MaxAttempts;
+                var error = ex.GetType().Name + ": " + ex.Message;
+                if (error.Length > 1000) error = error[..1000];
+                var retryAt = time.GetUtcNow() + TimeSpan.FromSeconds(Math.Min(300, Math.Pow(2, item.Attempts)));
+                await SetFileStateAsync(db, item.Id, itemToken, terminal ? "SourceCleanupFailed" : "Copied", item.CopiedAtUtc, error, ct, terminal ? 0 : retryAt.UtcTicks).ConfigureAwait(false);
+                logger.LogWarning("Source cleanup for migration file {FileId} failed on attempt {Attempt}.", item.Id, item.Attempts);
+                if (!terminal)
+                {
+                    await db.AttachmentStorageMigrationJobs.Where(x => x.Id == job.Id && x.LeaseToken == token && x.State == "SourceCleaning")
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, (long?)retryAt.UtcTicks), ct).ConfigureAwait(false);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static async Task<(string State, string? Reason)> CleanUpSourceFileAsync(ChatXDbContext db, IAttachmentStorageProviderRegistry registry,
+        IAttachmentStorage source, string sourceProvider, AttachmentStorageMigrationFile item, CancellationToken ct)
+    {
+        var attachment = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == item.AttachmentId, ct).ConfigureAwait(false);
+        var live = attachment is not null && !attachment.ContentRemoved;
+        var activeProvider = attachment?.StorageProvider ?? registry.DefaultProvider;
+        if (live && activeProvider == sourceProvider) return ("SourceKept", "in_use_at_source");
+        if (live && attachment!.StorageKey == item.StorageKey && attachment.Status is AttachmentStatus.Ready or AttachmentStatus.Quarantined)
+        {
+            await using var active = await registry.Resolve(activeProvider).OpenReadAsync(attachment.StorageKey, ct).ConfigureAwait(false);
+            if (active is null) return ("SourceKept", "active_copy_missing");
+            var (bytes, hash) = await HashAsync(active, ct).ConfigureAwait(false);
+            if (bytes != attachment.Size || !string.Equals(hash, attachment.Sha256, StringComparison.Ordinal)) return ("SourceKept", "active_copy_mismatch");
+        }
+        await source.DeleteAsync(item.StorageKey, ct).ConfigureAwait(false);
+        return ("SourceDeleted", null);
+    }
+
+    private async Task FinishSourceCleanupAsync(IServiceProvider services, ChatXDbContext db, AttachmentStorageMigrationJob job,
+        IReadOnlyCollection<Guid> reverseJobIds, Guid token, CancellationToken ct)
+    {
+        var files = db.AttachmentStorageMigrationFiles.Where(x => x.JobId == job.Id || reverseJobIds.Contains(x.JobId));
+        var waiting = await files.Where(x => x.State == "Copied" || x.State == "SourceCleaning").Select(x => (long?)x.AvailableAtTicks).MinAsync(ct).ConfigureAwait(false);
+        if (waiting is not null)
+        {
+            // Retries are scheduled; keep the lease until the earliest one is due.
+            await db.AttachmentStorageMigrationJobs.Where(x => x.Id == job.Id && x.LeaseToken == token && x.State == "SourceCleaning")
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, waiting), ct).ConfigureAwait(false);
+            return;
+        }
+        var deleted = await files.LongCountAsync(x => x.State == "SourceDeleted", ct).ConfigureAwait(false);
+        var kept = await files.LongCountAsync(x => x.State == "SourceKept", ct).ConfigureAwait(false);
+        var failed = await files.LongCountAsync(x => x.State == "SourceCleanupFailed", ct).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var finished = await db.AttachmentStorageMigrationJobs.Where(x => x.Id == job.Id && x.LeaseToken == token && x.State == "SourceCleaning")
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, kept + failed == 0 ? "SourceCleaned" : "SourceCleanedWithWarnings")
+                .SetProperty(x => x.UpdatedAtUtc, now).SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtTicks, (long?)null), ct)
+            .ConfigureAwait(false);
+        if (finished != 1) return;
+        // A rollback copy whose files were removed can no longer be used for a rollback.
+        await db.AttachmentStorageMigrationJobs.Where(x => reverseJobIds.Contains(x.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "Superseded").SetProperty(x => x.UpdatedAtUtc, now), ct).ConfigureAwait(false);
+        await services.GetRequiredService<AuditService>().RecordAsync(AuditActions.StorageMigrationSourceCleanupCompleted, null, "storage_migration", job.Id.ToString("D"),
+            new Dictionary<string, object?> { ["sourceProvider"] = job.SourceProvider, ["deleted"] = deleted, ["kept"] = kept, ["failed"] = failed },
+            succeeded: failed == 0, cancellationToken: ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        logger.LogInformation("Storage migration {JobId}: source cleanup finished ({Deleted} removed, {Kept} kept, {Failed} failed).", job.Id, deleted, kept, failed);
     }
 
     private static async Task RecoverInterruptedSwitchesAsync(ChatXDbContext db, string activeProvider, DateTimeOffset now, CancellationToken ct)

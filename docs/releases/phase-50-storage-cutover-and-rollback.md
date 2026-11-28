@@ -34,19 +34,49 @@ attachment IDs remain unchanged.
    original job `RollbackAwaitingRestart`. Restart the application; the worker confirms the source
    provider is active, marks the job `RolledBack`, and resumes uploads.
 
-The old provider's objects are not automatically deleted. Source cleanup remains a separate
-administrator action after the rollback window.
+The old provider's objects are never deleted automatically; see [Source cleanup](#source-cleanup).
 
 If the process exits during the provider-setting change, the background worker reconciles the
 durable transition state with the configured provider on restart and either completes or releases
 the cutover gate.
 
+## Source cleanup
+
+After a cutover, the previous provider still holds a copy of every migrated file, so the switch can
+be rolled back. Those copies are kept for the rollback window, `Attachments:MigrationRollbackWindow`
+(default 7 days), counted from the moment the job reached `CutoverComplete`. The job card shows the
+date. After it, an administrator can select **Remove copies from {source}**:
+
+1. The API refuses while the window is open (`storage_migration_rollback_window_open`), while a
+   rollback copy is queued, running or paused (`storage_migration_rollback_copy_in_progress`), and
+   unless the job is `CutoverComplete` with its destination as the active provider
+   (`storage_migration_not_ready_for_source_cleanup`). It then records an audited
+   `admin.storage_migration.source_cleanup_started` entry and marks the job `SourceCleanupQueued`.
+2. The background worker checks every source copy of the job, and of any finished rollback copy
+   (destination back to source) started after it:
+   - kept (`in_use_at_source`) when an attachment still uses the previous provider;
+   - kept (`active_copy_missing` / `active_copy_mismatch`) when the attachment's active copy cannot be
+     read back with the recorded size and SHA-256;
+   - otherwise removed from the previous provider, including copies of attachments deleted since the
+     cutover.
+   Failed deletions are retried with backoff and reported after five attempts.
+3. The job ends as `SourceCleaned`, or `SourceCleanedWithWarnings` when copies were kept or could not
+   be removed, with the counts on the card. A rollback copy whose files were removed becomes
+   `Superseded`. An `admin.storage_migration.source_cleanup_completed` audit entry records the counts.
+
+After source cleanup the switch can no longer be rolled back from this job. Attachment references,
+the active provider and the active copies are never changed by the cleanup.
+
 ## API
 
 - `POST /api/v1/admin/storage-migrations/{jobId}/cutover`
 - `POST /api/v1/admin/storage-migrations/{jobId}/rollback` with `{ "reverseCopyJobId": "..." }`
+- `POST /api/v1/admin/storage-migrations/{jobId}/clean-up-source`
 
-Both endpoints require `providers.manage`. The copy and cutover records are durable in the existing
+All three endpoints require `providers.manage`. The copy and cutover records are durable in the existing
 SQLite and PostgreSQL migration-job tables; no schema change is needed for this stage.
 Cutover and rollback each add a separate audit entry containing the job IDs, provider direction,
-and number of attachment references changed.
+and number of attachment references changed; source cleanup adds one when it is requested and one
+when it finishes. Job responses include `sourceCleanupAvailableAtUtc` (while the cutover is
+complete) and the `sourceDeletedFiles`, `sourceKeptFiles` and `sourceCleanupFailedFiles` counts. No
+schema change: the cleanup outcome is kept in the existing migration-file state.

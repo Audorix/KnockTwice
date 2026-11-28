@@ -131,19 +131,19 @@ internal static class AdminEndpoints
         }).RequireAuthorization("providers.manage")
             .WithSummary("Creates a durable attachment copy job after a successful preflight. Does not change attachment references or the active provider.");
 
-        admin.MapGet("/storage-migrations", async (ChatXDbContext db, CancellationToken ct) =>
+        admin.MapGet("/storage-migrations", async (ChatXDbContext db, IOptions<AttachmentSettings> attachmentSettings, CancellationToken ct) =>
         {
             var jobs = await db.AttachmentStorageMigrationJobs.AsNoTracking().OrderByDescending(x => x.Id).Take(50).ToListAsync(ct).ConfigureAwait(false);
             var result = new List<object>();
-            foreach (var job in jobs) result.Add(await StorageMigrationJobResponseAsync(db, job, ct).ConfigureAwait(false));
+            foreach (var job in jobs) result.Add(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
             return TypedResults.Ok(result);
         }).RequireAuthorization("providers.manage");
 
-        admin.MapGet("/storage-migrations/{jobId:guid}", async (Guid jobId, ChatXDbContext db, CancellationToken ct) =>
+        admin.MapGet("/storage-migrations/{jobId:guid}", async (Guid jobId, ChatXDbContext db, IOptions<AttachmentSettings> attachmentSettings, CancellationToken ct) =>
         {
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == jobId, ct).ConfigureAwait(false)
                 ?? throw new ResourceNotFoundException("storage_migration_not_found");
-            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, ct).ConfigureAwait(false));
+            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
         }).RequireAuthorization("providers.manage");
 
         admin.MapPost("/storage-migrations/{jobId:guid}/cutover", async (Guid jobId, HttpContext http, ChatXDbContext db,
@@ -223,17 +223,55 @@ internal static class AdminEndpoints
         }).RequireAuthorization("providers.manage")
             .WithSummary("Uses a completed reverse copy job to verify and restore the previous provider. New uploads remain paused until the application restarts.");
 
-        admin.MapPost("/storage-migrations/{jobId:guid}/pause", async (Guid jobId, ChatXDbContext db, CancellationToken ct) =>
+        admin.MapPost("/storage-migrations/{jobId:guid}/clean-up-source", async (Guid jobId, HttpContext http, ChatXDbContext db,
+            IAttachmentStorageProviderRegistry providers, IOptions<AttachmentSettings> attachmentSettings, TimeProvider time, AuditService audit, CancellationToken ct) =>
+        {
+            var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == jobId, ct).ConfigureAwait(false)
+                ?? throw new ResourceNotFoundException("storage_migration_not_found");
+            if (job.State != "CutoverComplete" || providers.DefaultProvider != job.DestinationProvider)
+                throw new ConflictException("storage_migration_not_ready_for_source_cleanup");
+            var now = time.GetUtcNow();
+            if (SourceCleanupAvailableAt(job, attachmentSettings.Value) > now)
+                throw new ConflictException("storage_migration_rollback_window_open");
+            var reverseJobs = await ReverseCopyJobsAsync(db, job, ct).ConfigureAwait(false);
+            if (reverseJobs.Any(x => x.State is "Queued" or "Running" or "Paused"))
+                throw new ConflictException("storage_migration_rollback_copy_in_progress");
+            var reverseJobIds = reverseJobs.Where(x => x.State is "Completed" or "CompletedWithErrors").Select(x => x.Id).ToList();
+
+            await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+            var locked = await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.State == "CutoverComplete")
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "SourceCleanupQueued").SetProperty(x => x.UpdatedAtUtc, now)
+                    .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtTicks, (long?)null).SetProperty(x => x.LastError, (string?)null), ct)
+                .ConfigureAwait(false);
+            if (locked != 1) throw new ConflictException("storage_migration_not_ready_for_source_cleanup");
+            // Every copy this job (and any finished rollback copy) placed in the source provider is checked again.
+            var files = await db.AttachmentStorageMigrationFiles.Where(x => (x.JobId == jobId || reverseJobIds.Contains(x.JobId)) && x.State == "Copied")
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Attempts, 0).SetProperty(x => x.AvailableAtTicks, 0L).SetProperty(x => x.LastError, (string?)null), ct)
+                .ConfigureAwait(false);
+            await audit.RecordAsync(AuditActions.StorageMigrationSourceCleanupStarted, http.User.RequireUserId(), "storage_migration", jobId.ToString("D"),
+                new Dictionary<string, object?>
+                {
+                    ["sourceProvider"] = job.SourceProvider, ["activeProvider"] = job.DestinationProvider, ["filesToCheck"] = files,
+                    ["rollbackCopyJobs"] = reverseJobIds.Count, ["rollbackWindowHours"] = (int)attachmentSettings.Value.MigrationRollbackWindow.TotalHours,
+                },
+                cancellationToken: ct).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            var queued = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == jobId, ct).ConfigureAwait(false);
+            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, queued, attachmentSettings.Value, ct).ConfigureAwait(false));
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("After the rollback window, removes the copies a completed cutover left in the previous provider. Each source copy is deleted only when no attachment uses it and the attachment's active copy is verified; the work runs in the background.");
+
+        admin.MapPost("/storage-migrations/{jobId:guid}/pause", async (Guid jobId, ChatXDbContext db, IOptions<AttachmentSettings> attachmentSettings, CancellationToken ct) =>
         {
             var now = DateTimeOffset.UtcNow;
             var updated = await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && (x.State == "Queued" || x.State == "Running"))
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "Paused").SetProperty(x => x.UpdatedAtUtc, now), ct).ConfigureAwait(false);
             if (updated == 0 && !await db.AttachmentStorageMigrationJobs.AnyAsync(x => x.Id == jobId, ct).ConfigureAwait(false)) throw new ResourceNotFoundException("storage_migration_not_found");
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == jobId, ct).ConfigureAwait(false);
-            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, ct).ConfigureAwait(false));
+            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
         }).RequireAuthorization("providers.manage");
 
-        admin.MapPost("/storage-migrations/{jobId:guid}/resume", async (Guid jobId, ChatXDbContext db, CancellationToken ct) =>
+        admin.MapPost("/storage-migrations/{jobId:guid}/resume", async (Guid jobId, ChatXDbContext db, IOptions<AttachmentSettings> attachmentSettings, CancellationToken ct) =>
         {
             var now = DateTimeOffset.UtcNow;
             var updated = await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.State == "Paused")
@@ -241,7 +279,7 @@ internal static class AdminEndpoints
                     .SetProperty(x => x.LeaseToken, (Guid?)null).SetProperty(x => x.LeaseExpiresAtTicks, (long?)null), ct).ConfigureAwait(false);
             if (updated == 0 && !await db.AttachmentStorageMigrationJobs.AnyAsync(x => x.Id == jobId, ct).ConfigureAwait(false)) throw new ResourceNotFoundException("storage_migration_not_found");
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == jobId, ct).ConfigureAwait(false);
-            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, ct).ConfigureAwait(false));
+            return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
         }).RequireAuthorization("providers.manage");
 
         // ---- Users and roles ----
@@ -698,7 +736,7 @@ internal static class AdminEndpoints
         return (size, Convert.ToHexStringLower(hash.GetHashAndReset()));
     }
 
-    private static async Task<object> StorageMigrationJobResponseAsync(ChatXDbContext db, AttachmentStorageMigrationJob job, CancellationToken ct)
+    private static async Task<object> StorageMigrationJobResponseAsync(ChatXDbContext db, AttachmentStorageMigrationJob job, AttachmentSettings settings, CancellationToken ct)
     {
         var counts = await db.AttachmentStorageMigrationFiles.AsNoTracking().Where(x => x.JobId == job.Id)
             .GroupBy(x => x.State).Select(g => new { State = g.Key, Count = g.LongCount() }).ToListAsync(ct).ConfigureAwait(false);
@@ -706,8 +744,26 @@ internal static class AdminEndpoints
         return new
         {
             job.Id, job.SourceProvider, job.DestinationProvider, job.State, job.CreatedAtUtc, job.UpdatedAtUtc, job.LastError,
-            TotalFiles = counts.Sum(x => x.Count), CopiedFiles = Count("Copied"), FailedFiles = Count("Failed"), SkippedFiles = Count("Skipped"),
+            TotalFiles = counts.Sum(x => x.Count),
+            // Source cleanup moves copied files on to their cleanup outcome; they still count as copied.
+            CopiedFiles = Count("Copied") + Count("SourceCleaning") + Count("SourceDeleted") + Count("SourceKept") + Count("SourceCleanupFailed"),
+            FailedFiles = Count("Failed"), SkippedFiles = Count("Skipped"),
             PendingFiles = Count("Pending") + Count("Copying"),
+            SourceCleanupAvailableAtUtc = job.State == "CutoverComplete" ? SourceCleanupAvailableAt(job, settings) : (DateTimeOffset?)null,
+            SourceDeletedFiles = Count("SourceDeleted"), SourceKeptFiles = Count("SourceKept"), SourceCleanupFailedFiles = Count("SourceCleanupFailed"),
         };
+    }
+
+    /// <summary>The rollback window starts when the cutover completes (the job's last state change).</summary>
+    private static DateTimeOffset SourceCleanupAvailableAt(AttachmentStorageMigrationJob job, AttachmentSettings settings) =>
+        job.UpdatedAtUtc + settings.MigrationRollbackWindow;
+
+    /// <summary>Copy jobs from the job's destination back to its source, started after it (rollback copies).</summary>
+    private static async Task<List<AttachmentStorageMigrationJob>> ReverseCopyJobsAsync(ChatXDbContext db, AttachmentStorageMigrationJob job, CancellationToken ct)
+    {
+        var candidates = await db.AttachmentStorageMigrationJobs.AsNoTracking()
+            .Where(x => x.Id != job.Id && x.SourceProvider == job.DestinationProvider && x.DestinationProvider == job.SourceProvider)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return candidates.Where(x => x.CreatedAtUtc > job.CreatedAtUtc).ToList(); // compared in memory (SQLite cannot order DateTimeOffset)
     }
 }

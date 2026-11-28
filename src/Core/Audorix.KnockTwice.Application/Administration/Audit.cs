@@ -65,6 +65,8 @@ public static class AuditActions
     public const string ProviderTested = "admin.provider.tested";
     public const string StorageMigrationCutover = "admin.storage_migration.cutover";
     public const string StorageMigrationRollback = "admin.storage_migration.rollback";
+    public const string StorageMigrationSourceCleanupStarted = "admin.storage_migration.source_cleanup_started";
+    public const string StorageMigrationSourceCleanupCompleted = "admin.storage_migration.source_cleanup_completed";
     public const string UserDisabled = "admin.user.disabled";
     public const string UserEnabled = "admin.user.enabled";
     public const string UserSessionsRevoked = "admin.user.sessions_revoked";

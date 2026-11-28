@@ -5,7 +5,7 @@ import i18n, { initI18n } from '../../i18n/i18n';
 import { resetCsrfToken } from '../../shared/api/httpClient';
 import { authConfig, json, mockFetch } from '../../test/fetchRoutes';
 import { AuthProvider } from '../auth/AuthContext';
-import { AdminPage } from './AdminPage';
+import { AdminPage, StorageMigrationDryRun } from './AdminPage';
 
 const allPermissions = [
   'installation.read', 'installation.manage', 'installation.demo_data', 'users.read', 'users.manage', 'organizations.read', 'organizations.manage', 'audit.read',
@@ -36,6 +36,43 @@ describe('AdminPage', () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('offers source cleanup only after the rollback window and reports what was removed', async () => {
+    const job = (overrides: Record<string, unknown>) => ({
+      id: 'job-1', sourceProvider: 'Local', destinationProvider: 'S3', state: 'CutoverComplete', totalFiles: 3, copiedFiles: 3, failedFiles: 0,
+      skippedFiles: 0, pendingFiles: 0, createdAtUtc: '2026-11-20T10:00:00Z', updatedAtUtc: '2026-11-21T10:00:00Z', lastError: null,
+      sourceCleanupAvailableAtUtc: null, sourceDeletedFiles: 0, sourceKeptFiles: 0, sourceCleanupFailedFiles: 0, ...overrides,
+    });
+    let current = job({ sourceCleanupAvailableAtUtc: '2999-01-01T00:00:00Z' });
+    const cleaned: string[] = [];
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/admin/storage-migrations': () => json(200, [current]),
+      'POST /api/v1/admin/storage-migrations/job-1/clean-up-source': () => {
+        cleaned.push('job-1');
+        current = job({ state: 'SourceCleanedWithWarnings', sourceDeletedFiles: 2, sourceKeptFiles: 1 });
+        return json(200, current);
+      },
+    });
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    const user = userEvent.setup();
+    const { unmount } = render(<StorageMigrationDryRun canManage activeProvider="S3" />);
+
+    // During the rollback window the copies are kept and the action is disabled.
+    expect(await screen.findByText(/kept for rollback until/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove copies from Local' })).toBeDisabled();
+    unmount();
+
+    current = job({ sourceCleanupAvailableAtUtc: '2026-11-22T10:00:00Z' });
+    render(<StorageMigrationDryRun canManage activeProvider="S3" />);
+    expect(await screen.findByText(/The rollback window has ended/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove copies from Local' }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(cleaned).toEqual(['job-1']);
+    expect(await screen.findByText(/2 removed · 1 kept · 0 failed/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove copies from Local' })).not.toBeInTheDocument();
+  });
 
   it('lets an administrator disable a user after confirming', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');

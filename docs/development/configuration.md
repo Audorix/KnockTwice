@@ -225,6 +225,7 @@ instance**; several instances need a SignalR backplane and shared presence first
 | `Attachments:AbandonedAfter` | `1.00:00:00` | Uploads never sent with a message are deleted after this long. |
 | `Attachments:PendingTimeout` | `01:00:00` | Uploads whose bytes never finished arriving are cleaned up after this long. |
 | `Attachments:CleanupInterval` | `00:01:00` | How often the cleanup job runs (abandoned uploads, retried content removal, rescans of quarantined files). |
+| `Attachments:MigrationRollbackWindow` | `7.00:00:00` | After a storage migration cutover completes, the copies in the previous provider are kept at least this long so the switch can be rolled back; only then can an administrator remove them (0 to 365 days). |
 
 Files are private: every download (`GET /api/v1/attachments/{id}/content`) is authorized through
 the conversation and message, is served with `Content-Disposition` (only JPEG/PNG/GIF/WebP inline),

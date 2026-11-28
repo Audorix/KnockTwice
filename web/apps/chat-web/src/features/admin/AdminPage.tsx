@@ -1708,7 +1708,7 @@ function AiTranslationProviders({ canManage }: { canManage: boolean }) {
   );
 }
 
-function StorageMigrationDryRun({ canManage, activeProvider }: { canManage: boolean; activeProvider: string }) {
+export function StorageMigrationDryRun({ canManage, activeProvider }: { canManage: boolean; activeProvider: string }) {
   const { t, i18n } = useTranslation();
   const [source, setSource] = useState(activeProvider);
   const [destination, setDestination] = useState(activeProvider === 'Local' ? 'S3' : 'Local');
@@ -1767,6 +1767,13 @@ function StorageMigrationDryRun({ canManage, activeProvider }: { canManage: bool
     catch (cause) { setError(errorMessage(cause, t)); }
     finally { setJobBusy(null); }
   };
+  const cleanUpSource = async (job: api.StorageMigrationJob) => {
+    if (!window.confirm(t('admin.providers.migration.confirmSourceCleanup', { provider: job.sourceProvider }))) return;
+    setJobBusy(job.id); setError(null);
+    try { await api.cleanUpStorageMigrationSource(job.id); setJobs(await api.getStorageMigrations()); }
+    catch (cause) { setError(errorMessage(cause, t)); }
+    finally { setJobBusy(null); }
+  };
   return (
     <section className="cx-card cx-admin-panel cx-storage-migration-preview" aria-labelledby="storage-migration-preview-title">
       <h3 id="storage-migration-preview-title">{t('admin.providers.migration.title')}</h3>
@@ -1814,6 +1821,23 @@ function StorageMigrationDryRun({ canManage, activeProvider }: { canManage: bool
             {job.state === 'CutoverComplete' && reverse?.state === 'Completed' && <button type="button" className="btn btn-outline-danger btn-sm" disabled={!canManage || jobBusy !== null} onClick={() => void rollback(job, reverse)}>{jobBusy === job.id ? t('admin.providers.migration.switching') : t('admin.providers.migration.rollback')}</button>}
             {(job.state === 'AwaitingRestart' || job.state === 'RollbackAwaitingRestart') && <p className="cx-muted">{t('admin.providers.migration.restartRequired')}</p>}
             {job.state === 'CutoverComplete' && <p className="cx-muted">{t('admin.providers.migration.rollbackInstructions')}</p>}
+            {job.state === 'CutoverComplete' && job.destinationProvider === activeProvider && job.sourceCleanupAvailableAtUtc && (() => {
+              const availableAt = new Date(job.sourceCleanupAvailableAtUtc);
+              const windowOpen = availableAt.getTime() > Date.now();
+              const rollbackCopyRunning = reverse !== undefined && (reverse.state === 'Queued' || reverse.state === 'Running' || reverse.state === 'Paused');
+              return <>
+                <p className="cx-muted">{windowOpen
+                  ? t('admin.providers.migration.sourceCleanupFrom', { provider: job.sourceProvider, date: availableAt.toLocaleString(i18n.language) })
+                  : t('admin.providers.migration.sourceCleanupReady', { provider: job.sourceProvider })}</p>
+                <button type="button" className="btn btn-outline-danger btn-sm" disabled={!canManage || jobBusy !== null || windowOpen || rollbackCopyRunning}
+                  onClick={() => void cleanUpSource(job)}>
+                  {jobBusy === job.id ? t('admin.providers.migration.sourceCleanupStarting') : t('admin.providers.migration.sourceCleanup', { provider: job.sourceProvider })}
+                </button>
+              </>;
+            })()}
+            {(job.state === 'SourceCleanupQueued' || job.state === 'SourceCleaning') && <p className="cx-muted">{t('admin.providers.migration.sourceCleanupRunning', { provider: job.sourceProvider, done: job.sourceDeletedFiles + job.sourceKeptFiles + job.sourceCleanupFailedFiles, total: job.copiedFiles })}</p>}
+            {(job.state === 'SourceCleaned' || job.state === 'SourceCleanedWithWarnings') && <p className={job.state === 'SourceCleaned' ? 'cx-muted' : 'text-warning small'}>{t('admin.providers.migration.sourceCleanupDone', { provider: job.sourceProvider, deleted: job.sourceDeletedFiles, kept: job.sourceKeptFiles, failed: job.sourceCleanupFailedFiles })}</p>}
+            {job.state === 'Superseded' && <p className="cx-muted">{t('admin.providers.migration.superseded')}</p>}
             {job.lastError && <p className="text-danger small">{job.lastError}</p>}
           </article>
           );

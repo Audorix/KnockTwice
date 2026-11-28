@@ -112,6 +112,144 @@ public sealed class AttachmentTests
         Assert.Equal(content, await download.Content.ReadAsByteArrayAsync(Ct));
     }
 
+    [Fact]
+    public async Task Storage_migration_source_cleanup_waits_for_the_rollback_window_and_removes_only_unused_verified_copies()
+    {
+        // A finished Local -> S3 cutover (S3 active), seeded directly: copying and the restart-based
+        // switch are covered by the tests above.
+        await using var s3 = await FakeS3.StartAsync();
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        var settings = new Dictionary<string, string?>(FakeS3.Settings("chatx")) { ["Attachments:MigrationRollbackWindow"] = "1.00:00:00" };
+        await using var api = await StartAsync(db, settings, services =>
+            services.AddHttpClient(S3AttachmentStorage.HttpClientName).ConfigurePrimaryHttpMessageHandler(s3.CreateHandler));
+        var (admin, adminId) = await SignedInAsync(api, "cleanup-admin@example.org", "Cleanup Admin");
+        var (ana, anaId) = await SignedInAsync(api, "cleanup-ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "cleanup-ben@example.org", "Ben");
+        using var _1 = admin; using var _2 = ana; using var _3 = ben;
+        await using (var scope = api.Services.CreateAsyncScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IUserAccountManager>().AddToRoleAsync(adminId, Roles.InstallationAdministrator, Ct)).Succeeded);
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var conversationId = await DirectAsync(ana, benId);
+        var contents = new Dictionary<string, byte[]>();
+        var ids = new Dictionary<string, Guid>();
+        foreach (var (name, size) in new[] { ("live", 4096), ("deleted", 2048), ("at-source", 3072), ("corrupt", 1024), ("after-cutover", 1536) })
+        {
+            contents[name] = TestFiles.Png(size);
+            ids[name] = await UploadReadyAsync(ana, conversationId, $"{name}.png", contents[name]);
+            AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{conversationId}/messages", new
+            {
+                clientMessageId = $"cleanup-{name}", body = name, attachmentIds = new[] { ids[name] },
+            }));
+        }
+
+        var jobId = Guid.CreateVersion7();
+        var reverseJobId = Guid.CreateVersion7();
+        var keys = new Dictionary<string, string>();
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            var local = scope.ServiceProvider.GetRequiredService<IAttachmentStorageProviderRegistry>().Resolve("Local");
+            var now = DateTimeOffset.UtcNow;
+            var rows = await data.Attachments.AsNoTracking().Where(a => ids.Values.Contains(a.Id)).ToListAsync(Ct);
+            foreach (var (name, id) in ids)
+            {
+                var row = rows.Single(a => a.Id == id);
+                keys[name] = row.StorageKey;
+                Assert.Equal("S3", row.StorageProvider ?? "S3");
+                await local.PutAsync(row.StorageKey, new MemoryStream(contents[name]), row.Size, row.ContentType, Ct); // the copy the cutover left behind
+                data.AttachmentStorageMigrationFiles.Add(new AttachmentStorageMigrationFile
+                {
+                    Id = Guid.CreateVersion7(), JobId = name == "after-cutover" ? reverseJobId : jobId, AttachmentId = id, StorageKey = row.StorageKey,
+                    FileName = row.FileName, ContentType = row.ContentType, Size = row.Size, Sha256 = row.Sha256, State = "Copied", CopiedAtUtc = now,
+                });
+            }
+            data.AttachmentStorageMigrationJobs.Add(new AttachmentStorageMigrationJob
+            {
+                Id = jobId, SourceProvider = "Local", DestinationProvider = "S3", State = "CutoverComplete", CreatedAtUtc = now.AddDays(-10), UpdatedAtUtc = now.AddHours(-2),
+            });
+            data.AttachmentStorageMigrationJobs.Add(new AttachmentStorageMigrationJob
+            {
+                Id = reverseJobId, SourceProvider = "S3", DestinationProvider = "Local", State = "Completed", CreatedAtUtc = now.AddDays(-1), UpdatedAtUtc = now.AddDays(-1),
+            });
+            await data.SaveChangesAsync(Ct);
+            // "deleted": its content is gone; "at-source": still served from Local; "corrupt": the active S3 copy no longer matches.
+            await data.Attachments.Where(a => a.Id == ids["deleted"]).ExecuteUpdateAsync(x => x.SetProperty(a => a.ContentRemoved, true), Ct);
+            await data.Attachments.Where(a => a.Id == ids["at-source"]).ExecuteUpdateAsync(x => x.SetProperty(a => a.StorageProvider, "Local"), Ct);
+        }
+        var corruptKey = s3.Objects.Keys.Single(k => k.EndsWith(keys["corrupt"], StringComparison.Ordinal));
+        var tampered = s3.Objects[corruptKey].Data.ToArray();
+        tampered[^1] ^= 0xFF;
+        s3.Objects[corruptKey] = (tampered, s3.Objects[corruptKey].ContentType);
+
+        var cleanup = $"/api/v1/admin/storage-migrations/{jobId}/clean-up-source";
+        AssertStatus(HttpStatusCode.Forbidden, await ana.PostAsync(cleanup, new { }));
+        var listed = await JsonAsync(await admin.GetAsync($"/api/v1/admin/storage-migrations/{jobId}"));
+        Assert.True(listed.GetProperty("sourceCleanupAvailableAtUtc").GetDateTimeOffset() > DateTimeOffset.UtcNow);
+        Assert.Equal("storage_migration_rollback_window_open", await ErrorCodeAsync(await admin.PostAsync(cleanup, new { })));
+
+        var pausedReverse = Guid.CreateVersion7();
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            await data.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId).ExecuteUpdateAsync(x => x.SetProperty(j => j.UpdatedAtUtc, DateTimeOffset.UtcNow.AddDays(-2)), Ct);
+            data.AttachmentStorageMigrationJobs.Add(new AttachmentStorageMigrationJob
+            {
+                Id = pausedReverse, SourceProvider = "S3", DestinationProvider = "Local", State = "Paused", CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await data.SaveChangesAsync(Ct);
+        }
+        Assert.Equal("storage_migration_rollback_copy_in_progress", await ErrorCodeAsync(await admin.PostAsync(cleanup, new { })));
+        await using (var scope = api.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ChatXDbContext>().AttachmentStorageMigrationJobs.Where(x => x.Id == pausedReverse).ExecuteDeleteAsync(Ct);
+
+        var started = await admin.PostAsync(cleanup, new { });
+        AssertStatus(HttpStatusCode.OK, started, await started.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("SourceCleanupQueued", (await JsonAsync(started)).GetProperty("state").GetString());
+        Assert.Equal("storage_migration_not_ready_for_source_cleanup", await ErrorCodeAsync(await admin.PostAsync(cleanup, new { })));
+
+        JsonElement job = default;
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        do
+        {
+            await Task.Delay(250, Ct);
+            job = await JsonAsync(await admin.GetAsync($"/api/v1/admin/storage-migrations/{jobId}"));
+        } while (job.GetProperty("state").GetString() is "SourceCleanupQueued" or "SourceCleaning" && DateTimeOffset.UtcNow < deadline);
+
+        Assert.Equal("SourceCleanedWithWarnings", job.GetProperty("state").GetString());
+        Assert.Equal(2, job.GetProperty("sourceDeletedFiles").GetInt64()); // live, deleted
+        Assert.Equal(2, job.GetProperty("sourceKeptFiles").GetInt64()); // at-source, corrupt
+        Assert.Equal(4, job.GetProperty("copiedFiles").GetInt64());
+        var reverse = await JsonAsync(await admin.GetAsync($"/api/v1/admin/storage-migrations/{reverseJobId}"));
+        Assert.Equal("Superseded", reverse.GetProperty("state").GetString());
+        Assert.Equal(1, reverse.GetProperty("sourceDeletedFiles").GetInt64()); // after-cutover
+
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var local = scope.ServiceProvider.GetRequiredService<IAttachmentStorageProviderRegistry>().Resolve("Local");
+            foreach (var name in new[] { "live", "deleted", "after-cutover" })
+                Assert.Null(await local.OpenReadAsync(keys[name], Ct));
+            foreach (var name in new[] { "at-source", "corrupt" })
+            {
+                await using var kept = await local.OpenReadAsync(keys[name], Ct);
+                Assert.NotNull(kept);
+            }
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            var kept2 = await data.AttachmentStorageMigrationFiles.AsNoTracking().Where(f => f.JobId == jobId && f.State == "SourceKept")
+                .ToDictionaryAsync(f => f.AttachmentId, f => f.LastError, Ct);
+            Assert.Equal("in_use_at_source", kept2[ids["at-source"]]);
+            Assert.Equal("active_copy_mismatch", kept2[ids["corrupt"]]);
+            var audit = await data.AuditEntries.AsNoTracking().Where(a => a.TargetId == jobId.ToString("D")).Select(a => a.Action).ToListAsync(Ct);
+            Assert.Contains("admin.storage_migration.source_cleanup_started", audit);
+            Assert.Contains("admin.storage_migration.source_cleanup_completed", audit);
+        }
+        foreach (var name in new[] { "live", "at-source", "after-cutover" })
+        {
+            var download = await ben.GetAsync($"/api/v1/attachments/{ids[name]}/content");
+            AssertStatus(HttpStatusCode.OK, download);
+            Assert.Equal(contents[name], await download.Content.ReadAsByteArrayAsync(Ct));
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Providers))]
     public async Task Files_are_uploaded_sent_with_a_message_and_downloaded_only_by_participants(string provider)

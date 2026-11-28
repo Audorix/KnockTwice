@@ -8,6 +8,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Removing source copies after a storage migration.** After the rollback window
+  (`Attachments:MigrationRollbackWindow`, default 7 days) an administrator can remove the copies a
+  completed cutover left in the previous provider. The request and its result are audited. A copy is
+  removed only when no attachment still uses it and the attachment's active copy reads back with the
+  recorded size and SHA-256; copies of deleted attachments are removed too. Afterwards the switch can
+  no longer be rolled back.
 - **Role-gated message translation.** Administrators can configure named OpenAI-compatible or
   Ollama translation providers. Users granted `messages.translate` can translate messages on demand
   or opt in to automatic support translation; saved translations keep an original-text snapshot

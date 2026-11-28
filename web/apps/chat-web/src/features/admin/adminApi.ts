@@ -97,9 +97,13 @@ export interface StorageMigrationDryRun {
 }
 export interface StorageMigrationJob {
   id: string; sourceProvider: string; destinationProvider: string;
-  state: 'Queued' | 'Running' | 'Paused' | 'Completed' | 'CompletedWithErrors' | 'CuttingOver' | 'AwaitingRestart' | 'CutoverComplete' | 'RollbackCuttingOver' | 'RollbackAwaitingRestart' | 'RolledBack';
+  state: 'Queued' | 'Running' | 'Paused' | 'Completed' | 'CompletedWithErrors' | 'CuttingOver' | 'AwaitingRestart' | 'CutoverComplete' | 'RollbackCuttingOver' | 'RollbackAwaitingRestart' | 'RolledBack'
+    | 'SourceCleanupQueued' | 'SourceCleaning' | 'SourceCleaned' | 'SourceCleanedWithWarnings' | 'Superseded';
   totalFiles: number; copiedFiles: number; failedFiles: number; skippedFiles: number; pendingFiles: number;
   createdAtUtc: string; updatedAtUtc: string; lastError: string | null;
+  /** While the cutover is complete: when the rollback window ends and the source copies may be removed. */
+  sourceCleanupAvailableAtUtc: string | null;
+  sourceDeletedFiles: number; sourceKeptFiles: number; sourceCleanupFailedFiles: number;
 }
 
 export interface AuditEntry {
@@ -271,6 +275,7 @@ export const getStorageMigrations = async () => (await getJson<StorageMigrationJ
 export const pauseStorageMigration = async (id: string) => (await sendJson<StorageMigrationJob>('POST', `/api/v1/admin/storage-migrations/${id}/pause`))!;
 export const resumeStorageMigration = async (id: string) => (await sendJson<StorageMigrationJob>('POST', `/api/v1/admin/storage-migrations/${id}/resume`))!;
 export const cutoverStorageMigration = async (id: string) => (await sendJson<{ jobId: string; state: string; activeProvider: string; referencesMoved: number; restartRequired: boolean }>('POST', `/api/v1/admin/storage-migrations/${id}/cutover`))!;
+export const cleanUpStorageMigrationSource = async (id: string) => (await sendJson<StorageMigrationJob>('POST', `/api/v1/admin/storage-migrations/${id}/clean-up-source`))!;
 export const rollbackStorageMigration = async (id: string, reverseCopyJobId: string) => (await sendJson<{ jobId: string; state: string; activeProvider: string; referencesMoved: number; restartRequired: boolean }>('POST', `/api/v1/admin/storage-migrations/${id}/rollback`, { reverseCopyJobId }))!;
 
 export const getSearchStatus = async () =>

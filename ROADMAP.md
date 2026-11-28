@@ -55,7 +55,8 @@ Phase 48 adds persistent attachment-copy jobs with per-file SHA-256 and size ver
 pause/resume, and retry after transient failures. Phase 49 adds role-gated, provider-backed message
 translation with saved original/translated text. Phase 50 verifies the copied inventory, pauses new
 attachment uploads while references and the default provider change, and supports a reverse copy for
-rollback. Phase 51 verifies a clean SQLite install and a full database-plus-attachment restore, and
+rollback. After a configurable rollback window (7 days by default), a separate audited action removes
+the source copies, keeping any copy that is still in use or whose active copy cannot be verified. Phase 51 verifies a clean SQLite install and a full database-plus-attachment restore, and
 confirms that both provider migration snapshots match the current model. A Release build and the
 seven-check SQLite restore drill pass. The upgrade drill (`scripts/upgrade-drill.ps1`) upgraded a
 1.0.0 PostgreSQL installation to 1.1.0 and recovered from a failed upgrade by restoring the

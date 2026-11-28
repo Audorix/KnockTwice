@@ -34,6 +34,12 @@ public sealed class AttachmentSettings
     /// <summary>How often the cleanup job runs (abandoned uploads, content removal retries, rescans).</summary>
     public TimeSpan CleanupInterval { get; set; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// After a storage migration cutover completes, the source copies are kept at least this long so
+    /// the switch can be rolled back. Only then can an administrator remove them (source cleanup).
+    /// </summary>
+    public TimeSpan MigrationRollbackWindow { get; set; } = TimeSpan.FromDays(7);
+
     public IReadOnlyCollection<string> EffectiveExtensions =>
         AllowedExtensions.Count == 0 ? DefaultExtensions : AllowedExtensions.Select(e => e.Trim().TrimStart('.').ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
 
@@ -64,6 +70,11 @@ public sealed class AttachmentSettings
         if (AbandonedAfter < TimeSpan.FromMinutes(1) || PendingTimeout < TimeSpan.FromMinutes(1) || CleanupInterval < TimeSpan.FromSeconds(1))
         {
             errors.Add("Attachments:AbandonedAfter and PendingTimeout must be at least 1 minute, CleanupInterval at least 1 second.");
+        }
+
+        if (MigrationRollbackWindow < TimeSpan.Zero || MigrationRollbackWindow > TimeSpan.FromDays(365))
+        {
+            errors.Add("Attachments:MigrationRollbackWindow must be between 0 and 365 days.");
         }
 
         return errors;
