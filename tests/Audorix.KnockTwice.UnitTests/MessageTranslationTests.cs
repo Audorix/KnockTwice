@@ -30,7 +30,9 @@ public sealed class MessageTranslationTests
         var exception = await Assert.ThrowsAsync<RequestValidationException>(() =>
             service.TranslateAsync(text, "en", CancellationToken.None));
 
-        Assert.Equal("translation_text_required", exception.Code);
+        // Validation failures share the "validation_failed" code; the reason is reported per field.
+        Assert.Equal("validation_failed", exception.Code);
+        Assert.Equal(["translation_text_required"], exception.Errors["message"]);
     }
 
     [Fact]
@@ -42,7 +44,7 @@ public sealed class MessageTranslationTests
         var exception = await Assert.ThrowsAsync<RequestValidationException>(() =>
             service.TranslateAsync(new string('x', 4001), "en", CancellationToken.None));
 
-        Assert.Equal("translation_text_too_long", exception.Code);
+        Assert.Equal(["translation_text_too_long"], exception.Errors["message"]);
         Assert.Null(provider.Text);
     }
 
@@ -60,7 +62,7 @@ public sealed class MessageTranslationTests
         var exception = await Assert.ThrowsAsync<RequestValidationException>(() =>
             service.TranslateAsync("Hello", language, CancellationToken.None));
 
-        Assert.Equal("language_invalid", exception.Code);
+        Assert.Equal(["language_invalid"], exception.Errors["targetLanguage"]);
         Assert.Null(provider.Text);
     }
 

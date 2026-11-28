@@ -89,7 +89,12 @@ public sealed class AdministrationRulesTests
         Assert.False(Permissions.IsGrantedBy([Roles.Auditor], Permissions.InstallationManage));
         Assert.True(Permissions.IsEffectivelyGranted([Roles.Auditor], "settings.read", [], [], []));
         Assert.False(Permissions.IsEffectivelyGranted([Roles.Auditor], "settings.manage", [], [], []));
-        Assert.All(Permissions.All, p => Assert.True(Permissions.IsEffectivelyGranted([Roles.InstallationAdministrator], p, [], [], [])));
+        // Administrators hold every installation permission except translation, which sends message
+        // text to an AI provider and must be granted explicitly through a group (Phase 49).
+        Assert.All(Permissions.All.Where(p => p != Permissions.MessagesTranslate),
+            p => Assert.True(Permissions.IsEffectivelyGranted([Roles.InstallationAdministrator], p, [], [], []), p));
+        Assert.False(Permissions.IsEffectivelyGranted([Roles.InstallationAdministrator], Permissions.MessagesTranslate, [], [], []));
+        Assert.True(Permissions.IsEffectivelyGranted([], Permissions.MessagesTranslate, [Permissions.MessagesTranslate], [], [Permissions.MessagesTranslate]));
         Assert.Empty(Permissions.ForRole("Unknown"));
     }
 
