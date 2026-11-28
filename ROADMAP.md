@@ -66,9 +66,10 @@ code block with a longer fence lost its language) is fixed and rechecked. A live
 test remains. Phase 52 adds the multi-node SignalR acceptance
 scope, an HAProxy-affined PostgreSQL/Redis staging profile, and an external real-SignalR integration
 harness. The Redis backplane, shared presence/rate limits, client reconnect-time group rejoin, and
-Redis readiness check already exist from Phase 21; the two-node deployment proof is still pending
-because the Docker daemon is unavailable in the current environment. Release 1 stays open until
-these gates are closed.
+Redis readiness check already exist from Phase 21. The two-node run passed: cross-node delivery in
+both directions for channels and direct conversations, a no-backplane negative control, and node
+stop with reconnect and catch-up (Phase 52 notes). Release 1 stays open until the live Azure
+connection test is done.
 
 The desktop support chat layout is included in Release 1. The current implementation adds a
 per-chat maximize/restore control to the two- and four-chat workspace, preserves the pane assignments

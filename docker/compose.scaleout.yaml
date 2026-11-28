@@ -91,12 +91,17 @@ services:
       context: ..
       dockerfile: docker/web.Dockerfile
     image: ${CHATX_SCALEOUT_WEB_IMAGE:-ikemyle/knocktwice-web:scaleout-staging}
+    # nginx resolves "api" (HAProxy's network alias) when it starts, so start after HAProxy.
+    depends_on:
+      haproxy:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
     networks: [scaleout]
+    restart: unless-stopped
 
   haproxy:
     image: haproxy:3.2-alpine
@@ -104,12 +109,11 @@ services:
       - "${CHATX_SCALEOUT_PORT:-8080}:8080"
     volumes:
       - ./haproxy/scaleout.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    # No dependency on web: HAProxy resolves its servers at run time (docker/haproxy/scaleout.cfg).
     depends_on:
       api-a:
         condition: service_started
       api-b:
-        condition: service_started
-      web:
         condition: service_started
     networks:
       scaleout:

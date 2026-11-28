@@ -54,11 +54,14 @@ same messages must persist while cross-node live events do not arrive.
 
 Run the negative control with both API nodes recreated without `ScaleOut:Redis`, leaving HAProxy,
 its affinity cookie, PostgreSQL and Redis running. Then re-enable the same Redis connection and
-repeat the positive run:
+repeat the positive run. In PowerShell, `$env:CHATX_SCALEOUT_REDIS = ''` removes the variable, so
+Compose would fall back to the Redis value in the env file and the control would still use the
+backplane; use a copy of the env file with an empty value instead, and confirm it on a node:
 
 ```powershell
-$env:CHATX_SCALEOUT_REDIS = ''
-docker compose -f docker/compose.scaleout.yaml --env-file docker/.env.scaleout up -d --force-recreate api-a api-b
+(Get-Content docker/.env.scaleout) -replace '^CHATX_SCALEOUT_REDIS=.*$', 'CHATX_SCALEOUT_REDIS=' | Set-Content docker/.env.scaleout-nobackplane
+docker compose -f docker/compose.scaleout.yaml --env-file docker/.env.scaleout-nobackplane up -d --force-recreate api-a api-b
+docker compose -f docker/compose.scaleout.yaml --env-file docker/.env.scaleout-nobackplane exec api-a printenv ScaleOut__Redis   # prints nothing
 $env:CHATX_SCALEOUT_EXPECT_BACKPLANE = 'false'
 dotnet test tests/Audorix.KnockTwice.IntegrationTests/Audorix.KnockTwice.IntegrationTests.csproj --configuration Release --filter FullyQualifiedName~Affinity_keeps_each_client
 $env:CHATX_SCALEOUT_REDIS = 'redis:6379,abortConnect=false'
@@ -116,7 +119,34 @@ readiness; the service does not fall back to local-only SignalR delivery.
 
 The API already contains the Redis backplane, Redis readiness check, shared presence/rate limits,
 and React reconnect-time group rejoin. `docker/compose.scaleout.yaml`, `docker/haproxy/scaleout.cfg`,
-and `ScaleOutPublicEndpointTests` now provide a reproducible real-dependency test path. The current
-environment has Docker Compose but no reachable Docker daemon, so the two-node positive test,
-negative control, and node-stop/reconnect test have not run here. The previous Phase 21 scale-out
-tests use an in-memory stand-in and do not count as the requested cross-node delivery proof.
+and `ScaleOutPublicEndpointTests` provide a reproducible real-dependency test path.
+
+### Two-node acceptance run (2026-11-29)
+
+Run on Docker Desktop with images built from the current source (PostgreSQL 18, Redis 7, two API
+nodes, the web container and HAProxy 3.2), following the steps above. Setup used two disposable
+users who are contacts, an organization, its General workspace and a private channel with both as
+members. All four runs passed:
+
+| Run | Result |
+| --- | --- |
+| Positive (backplane on) | **Pass.** Affinity put the two clients on different nodes (`api-a`, `api-b`), negotiation reached each assigned node, and each side received the other's message live, in both directions, in the channel and in a new personal direct conversation. |
+| Negative control (both nodes recreated without `ScaleOut:Redis`, confirmed empty on the node) | **Pass.** The same messages were persisted but did not arrive live on the other node. |
+| Positive again (backplane re-enabled) | **Pass.** Cross-node live delivery returned in both directions for both conversation types. |
+| Node stop, reconnect and catch-up (`CHATX_SCALEOUT_TEST_FAILOVER=true`) | **Pass.** With the second client's node stopped, it reconnected to the surviving node, rejoined the channel, found the message sent meanwhile in durable history, and received the next message live. The stopped node was restarted. |
+
+Fixes made while running it:
+
+- **Staging stack did not start.** `web` (nginx) resolves `api`, which is HAProxy's network alias,
+  when it starts, but it started before HAProxy and exited; HAProxy then could not resolve `web` and
+  its worker kept failing. HAProxy now resolves its servers through Docker's DNS at run time
+  (`init-addr last,libc,none`), `web` starts after HAProxy and restarts on failure. A cold start of
+  the whole stack is ready in about 10 seconds.
+- **Harness false failures.** Each SignalR connection also receives the messages its own user sends
+  (for their other tabs and devices); the harness took the first message event for the conversation,
+  which could be the receiver's own earlier message. It now waits for, and in the negative control
+  rules out, the specific message ID the other client sent.
+- The negative-control procedure above now disables Redis in a way that works in PowerShell.
+
+The earlier Phase 21 scale-out tests use an in-memory stand-in; this run is the cross-node delivery
+proof for Release 1.

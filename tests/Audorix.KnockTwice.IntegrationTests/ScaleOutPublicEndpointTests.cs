@@ -107,7 +107,7 @@ public sealed class ScaleOutPublicEndpointTests
             Assert.Contains(survivor, benHub.ObservedNodes);
 
             var liveId = await ana.SendMessageAsync(channel, "scaleout live after reconnect");
-            var live = await benHub.NextMessageAsync(channel, TimeSpan.FromSeconds(15));
+            var live = await benHub.NextMessageAsync(channel, liveId, TimeSpan.FromSeconds(15));
             Assert.Equal(liveId, live.Entry.Id);
             Console.WriteLine($"Reconnect: Ben moved from {stopped} to {survivor}, rejoined the channel, found missed message {missedId} in durable history, and received {liveId} live.");
         }
@@ -122,13 +122,13 @@ public sealed class ScaleOutPublicEndpointTests
         var expectedId = await sender.SendMessageAsync(conversation, $"scaleout {Guid.NewGuid():N}");
         if (expectDelivery)
         {
-            var received = await receiver.NextMessageAsync(conversation, TimeSpan.FromSeconds(15));
+            var received = await receiver.NextMessageAsync(conversation, expectedId, TimeSpan.FromSeconds(15));
             Assert.Equal(expectedId, received.Entry.Id);
             Console.WriteLine($"Delivered {received.Entry.Id} to the other node for conversation {conversation}.");
         }
         else
         {
-            await receiver.AssertNoMessageAsync(conversation, TimeSpan.FromSeconds(5));
+            await receiver.AssertNoMessageAsync(conversation, expectedId, TimeSpan.FromSeconds(5));
             Console.WriteLine($"Negative control: message {expectedId} was persisted but not delivered across nodes without the backplane.");
         }
     }
@@ -295,17 +295,19 @@ public sealed class ScaleOutPublicEndpointTests
             return result;
         }
 
-        public async Task<MessageEvent> NextMessageAsync(Guid conversationId, TimeSpan timeout)
+        // Every connection also receives the messages its own user sends (for their other tabs and
+        // devices), so both checks look for the specific message the other client sent.
+        public async Task<MessageEvent> NextMessageAsync(Guid conversationId, Guid messageId, TimeSpan timeout)
         {
             using var cancellation = new CancellationTokenSource(timeout);
             while (true)
             {
                 var message = await _messages.Reader.ReadAsync(cancellation.Token);
-                if (message.ConversationId == conversationId) return message;
+                if (message.ConversationId == conversationId && message.Entry.Id == messageId) return message;
             }
         }
 
-        public async Task AssertNoMessageAsync(Guid conversationId, TimeSpan duration)
+        public async Task AssertNoMessageAsync(Guid conversationId, Guid messageId, TimeSpan duration)
         {
             using var cancellation = new CancellationTokenSource(duration);
             try
@@ -313,7 +315,8 @@ public sealed class ScaleOutPublicEndpointTests
                 while (true)
                 {
                     var message = await _messages.Reader.ReadAsync(cancellation.Token);
-                    Assert.NotEqual(conversationId, message.ConversationId);
+                    Assert.False(message.ConversationId == conversationId && message.Entry.Id == messageId,
+                        $"Message {messageId} reached the other node although no backplane is configured.");
                 }
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

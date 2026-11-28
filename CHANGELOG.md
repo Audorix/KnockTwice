@@ -173,6 +173,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Fixed
 
+- **The two-node staging stack starts.** `docker/compose.scaleout.yaml` failed on every start: the
+  web container needed HAProxy's `api` alias before HAProxy ran, and HAProxy could not resolve the
+  web container. HAProxy now resolves its servers at run time and the web container starts after it.
+  The two-node acceptance harness no longer mistakes a client's own message for the other node's,
+  and the documented negative control now really disables Redis in PowerShell.
 - **Code blocks keep their language when the code contains three backticks.** The rich-text editor
   fences such code with four or more backticks, but messages only recognised three-backtick fences,
   so the block showed as plain text without highlighting, and a code line starting with three
