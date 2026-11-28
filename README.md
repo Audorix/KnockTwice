@@ -102,6 +102,17 @@ Try Knock Twice on your own computer with the published images. You need
    `api` container (Docker Desktop: **Containers > knocktwice > api > Logs**). For email, use host
    `mailpit`, port `1025`, security *None*; the emails arrive at <http://localhost:8025>.
 
+**Port already in use?** The quick start uses port `8080` (web app) and `8025` (email inbox). Choose
+others with `KNOCKTWICE_PORT` and `KNOCKTWICE_MAIL_PORT` when you start it, for example in PowerShell:
+
+```powershell
+$env:KNOCKTWICE_MAIL_PORT = "8026"; docker compose -f compose.quickstart.yaml up -d
+```
+
+On Linux or Mac: `KNOCKTWICE_MAIL_PORT=8026 docker compose -f compose.quickstart.yaml up -d`. The
+wizard's email settings stay host `mailpit`, port `1025`. More in
+[If a port is already in use](docs/quick-start-docker.md#if-a-port-is-already-in-use).
+
 Details, stopping and removing: [Quick start with Docker](docs/quick-start-docker.md). For a server,
 use the [Docker deployment guide](docs/deployment-docker.md).
 
