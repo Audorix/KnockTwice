@@ -38,17 +38,27 @@ public static partial class MessageText
         }
 
         var result = new StringBuilder(text.Length);
-        var inFence = false;
+        var fence = 0; // backtick count of the open code fence; 0 outside code
         foreach (var raw in text.Split('\n'))
         {
-            if (raw.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            // CommonMark fences: three or more backticks open one; a line of at least as many
+            // backticks and nothing else closes it, so code may contain shorter backtick runs.
+            var trimmed = raw.TrimStart();
+            var run = trimmed.Length - trimmed.TrimStart('`').Length;
+            if (fence > 0 && run >= fence && trimmed[run..].Trim().Length == 0)
             {
-                inFence = !inFence;
+                fence = 0;
+                continue;
+            }
+
+            if (fence == 0 && run >= 3)
+            {
+                fence = run;
                 continue; // the fence line (and its language name) is not content
             }
 
             var line = raw;
-            if (!inFence)
+            if (fence == 0)
             {
                 line = Quote().Replace(line, string.Empty);
                 line = Code().Replace(line, "$1");

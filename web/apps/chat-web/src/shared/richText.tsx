@@ -130,16 +130,43 @@ const bullet = /^\s{0,3}[-*•]\s+(.*)$/;
 const numbered = /^\s{0,3}\d{1,9}[.)]\s+(.*)$/;
 const quote = /^\s{0,3}>\s?(.*)$/;
 
+/*
+ * Code fences follow CommonMark: a fence opens with three or more backticks (optionally followed by
+ * a language) and closes on a line holding at least as many backticks and nothing else. A longer
+ * fence lets a snippet contain lines that start with three backticks.
+ */
+const fenceOpen = /^(`{3,})(.*)$/;
+const fenceClose = /^(`{3,})\s*$/;
+
+/** The code fence this line opens (its backtick count and language), or null. */
+export function codeFenceOpening(line: string): { length: number; language: string } | null {
+  const match = fenceOpen.exec(line.trimStart());
+  return match ? { length: match[1]!.length, language: match[2]!.trim().split(/\s+/, 1)[0] ?? '' } : null;
+}
+
+/** Whether this line closes a code fence that was opened with `length` backticks. */
+export function closesCodeFence(line: string, length: number): boolean {
+  const match = fenceClose.exec(line.trimStart());
+  return !!match && match[1]!.length >= length;
+}
+
+/** The shortest backtick fence (at least three) that no line of `code` can close. */
+export function codeFenceFor(code: string): string {
+  const longest = Math.max(0, ...[...code.matchAll(/`{3,}/g)].map((match) => match[0].length));
+  return '`'.repeat(Math.max(3, longest + 1));
+}
+
 export function parseBlocks(text: string): Block[] {
   const lines = text.split('\n');
   const blocks: Block[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    if (line.trimStart().startsWith('```')) {
-      const language = line.trimStart().slice(3).trim().split(/\s+/, 1)[0] ?? '';
+    const fence = codeFenceOpening(line);
+    if (fence) {
+      const { language } = fence;
       const code: string[] = [];
       i++;
-      while (i < lines.length && !lines[i]!.trimStart().startsWith('```')) code.push(lines[i++]!);
+      while (i < lines.length && !closesCodeFence(lines[i]!, fence.length)) code.push(lines[i++]!);
       blocks.push({ kind: 'code', text: code.join('\n'), language: /^[\w+#.-]{1,32}$/.test(language) ? language.toLowerCase() : '' });
       continue;
     }
@@ -279,15 +306,20 @@ function highlightCode(text: string, language: string): ReactNode {
 /** The text without formatting markers, for previews (matches the server's MessageText.ToPlain). */
 export function toPlainText(text: string | null | undefined): string {
   if (!text) return '';
-  let fence = false;
+  let fence = 0; // backtick count of the open code fence; 0 outside code
   const out: string[] = [];
   for (const raw of text.split('\n')) {
-    if (raw.trimStart().startsWith('```')) {
-      fence = !fence;
+    if (fence > 0 && closesCodeFence(raw, fence)) {
+      fence = 0;
       continue;
     }
+    const opening = fence === 0 ? codeFenceOpening(raw) : null;
+    if (opening) {
+      fence = opening.length;
+      continue; // the fence line (and its language name) is not content
+    }
     let line = raw;
-    if (!fence) {
+    if (fence === 0) {
       line = line
         .replace(/^\s{0,3}>\s?/, '')
         .replace(/`([^`\n]+)`/g, '$1')

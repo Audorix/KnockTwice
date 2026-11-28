@@ -41,14 +41,52 @@ as errors. The drill built it with `-p:TreatWarningsAsErrors=false`; the publish
 not affected. Pinning the SDK image version in `docker/api.Dockerfile` would keep release tags
 rebuildable.
 
+## Rich-text acceptance check (2026-11-28)
+
+Run in a browser (desktop width) against the published 1.1.0 images (quick-start Compose file,
+throwaway install). One message was built with the composer's own controls: multi-line text pasted
+into the rich-text editor (through its paste handler), then bold, italic, bulleted list, quote and a
+link applied with the editor toolbar; inline code typed in the composer; and a Python code block
+inserted through the Code block dialog. The snippet had nested indentation, a tab-indented line, a
+blank line, trailing spaces and a line containing three backticks.
+
+| Step | Result |
+| --- | --- |
+| Paste into the rich-text editor | **Pass.** Plain text kept with its line breaks; pasted HTML and a script tag were ignored. |
+| Send | **Pass.** The server stored exactly the composer's Markdown. All formats rendered; the code block shows "python", 20 highlighted tokens, and text identical to the snippet. |
+| Edit (plain) | **Pass.** The edit box opened with the exact source; after adding words to the bold text and saving, every format and the code were unchanged and the message was marked edited. |
+| Reopen | **Pass.** After a full page reload the message rendered with the same structure and identical code. |
+| Edit through the rich-text editor | **Fail (language), fixed the same day.** Opening the sent message in the rich-text editor and applying it unchanged rewrote the fence as four backticks (correct, because the code contains three). The renderer only recognises three-backtick fences, so it read the language as `` `python ``, rejected it, and showed the block as "Plain text" without highlighting. The code text stayed identical. Cause: `parseBlocks` in `web/apps/chat-web/src/shared/richText.tsx`. |
+| Copy a sent code block | **Pass.** Copy code passed text identical to the original snippet (indentation, tab, trailing spaces, blank line) to the clipboard and showed "Copied". |
+
+Also noticed:
+
+- Pasting several lines into an empty rich-text editor makes each line very tall: the browser copies
+  the editor's wrapper element per line, and `.cx-rich-editor-surface .cx-rich` has a 22rem minimum
+  height (`styles/theme.css`). The resulting Markdown is correct.
+- When the browser refuses clipboard access, Copy code does nothing visible (no "Copied", no error).
+- On phone widths the composer hides the Code block button on purpose (`styles/design.css`); the
+  rich-text editor button stays available.
+
+**Fix and recheck.** Messages, previews (`toPlainText`) and email/push text
+(`MessageText.ToPlain`) now follow CommonMark fences: three or more backticks open a block, the
+language follows them, and only a line of at least as many backticks closes it. The Code block
+dialog now uses a longer fence when the snippet needs one, as the rich-text editor already did. New
+web and .NET tests cover four-backtick fences with lines that start with three backticks; all 131
+web tests and the `MessageTextTests` pass. In the browser (dev build against a throwaway API), the
+message that failed renders as "python" with highlighting and identical code, keeps it after the
+rich-text editor round trip, and a snippet containing a fenced bash example inserted through the Code
+block dialog renders as one intact Markdown block. The rich-text acceptance check is closed.
+
+Ten unit tests in `AdministrationRulesTests` and `MessageTranslationTests` fail with and without this
+change; they are unrelated and pre-existing.
+
 ## Release environment checks still required
 
-- Complete the rich-text paste, send, edit, and reopen acceptance check.
 - Test Azure Blob connection and attachment read/write/delete against a real Azure test container.
 
-These environment-dependent checks are not represented as complete. Release 1 remains open until
-the rich-text acceptance and Azure connection gates are closed and the upgrade/recovery path is
-validated in the release environment.
+This check is not represented as complete. The upgrade/recovery and rich-text gates are closed
+(above); this phase stays open until the Azure connection check passes.
 
 ## Operational references
 

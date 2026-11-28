@@ -44,6 +44,25 @@ describe('RichText (Phase 19)', () => {
     expect(block?.querySelector('pre code')?.textContent).toBe(code);
   });
 
+  it('keeps the language of a longer fence and lines that start with three backticks', () => {
+    // The rich-text editor and the Code block dialog fence code that contains ``` with four backticks.
+    const code = 'def show():\n    print("```")\n```\n  not the end';
+    const { container } = render(<RichText text={`before\n\`\`\`\`python\n${code}\n\`\`\`\`\nafter`} />);
+    const block = container.querySelector('.cx-code-block');
+    expect(block).toHaveAttribute('data-language', 'python');
+    expect(block?.querySelector('.cx-code-language')?.textContent).toBe('python');
+    expect(block?.querySelector('.cx-code-keyword')?.textContent).toBe('def');
+    expect(block?.querySelector('pre code')?.textContent).toBe(code);
+    expect(container.querySelectorAll('.cx-code-block')).toHaveLength(1);
+    expect(container.textContent).toContain('after');
+    expect(toPlainText(`\`\`\`\`python\n${code}\n\`\`\`\`\n**after**`)).toBe(`${code}\nafter`);
+  });
+
+  it('closes a fence only on a line of at least as many backticks and nothing else', () => {
+    const { container } = render(<RichText text={'```js\nconst a = 1;\n```js\nconst b = 2;\n```'} />);
+    expect(container.querySelector('pre code')?.textContent).toBe('const a = 1;\n```js\nconst b = 2;');
+  });
+
   it('keeps unknown-language snippets literal and exposes a copy action', () => {
     const source = '<script>alert("safe")</script>\n  indented();';
     const { container } = render(<RichText text={`\`\`\`customlang\n${source}\n\`\`\``} />);
@@ -133,6 +152,16 @@ describe('code block composer', () => {
     await user.type(screen.getByRole('textbox', { name: 'Code' }), 'print("hello")');
     await user.click(screen.getByRole('button', { name: 'Insert code' }));
     expect(screen.getByLabelText('Message')).toHaveValue('hello\n```python\nprint("hello")\n```');
+  });
+
+  it('fences inserted code with more backticks than it contains', async () => {
+    const user = userEvent.setup();
+    render(<FormattingHarness />);
+    await user.click(screen.getByRole('button', { name: 'Code block' }));
+    await user.selectOptions(screen.getByLabelText('Language'), 'markdown');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Code' }), { target: { value: '```js\nx\n```' } });
+    await user.click(screen.getByRole('button', { name: 'Insert code' }));
+    expect(screen.getByLabelText('Message')).toHaveValue('hello\n````markdown\n```js\nx\n```\n````');
   });
 
   it('edits formatted content visually without exposing markers and applies the source back to the composer', async () => {

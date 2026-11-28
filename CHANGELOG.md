@@ -167,6 +167,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Fixed
 
+- **Code blocks keep their language when the code contains three backticks.** The rich-text editor
+  fences such code with four or more backticks, but messages only recognised three-backtick fences,
+  so the block showed as plain text without highlighting, and a code line starting with three
+  backticks could end the block early. Messages, previews and email/push text now follow CommonMark
+  fences (a fence closes on a line of at least as many backticks), and the Code block dialog also
+  uses a longer fence when the code needs one.
 - **Profile photos everywhere a person is shown.** Administration (user list, user details,
   organization members, audit log) and the private chat invitation showed initials even for people
   with a photo. The admin API now returns `photoUrl` for users and organization members and

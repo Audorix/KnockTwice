@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelectionAfterRender } from '../../shared/useSelectionAfterRender';
-import { RichText } from '../../shared/richText';
+import { RichText, codeFenceFor } from '../../shared/richText';
 import { ToolButton } from '../../shared/components/ToolButton';
 
 /** Composer code insertion and visual rich-text editing. */
@@ -84,8 +84,7 @@ function editorHtmlToMessageText(root: HTMLElement): string {
     if (node.classList.contains('cx-code-block')) {
       const code = node.querySelector('pre code')?.textContent ?? '';
       const language = node.dataset.language ?? '';
-      const longestFence = Math.max(0, ...[...code.matchAll(/`{3,}/g)].map((match) => match[0].length));
-      const fence = '`'.repeat(Math.max(3, longestFence + 1));
+      const fence = codeFenceFor(code);
       return `${fence}${language}\n${code.replace(/\n+$/, '')}\n${fence}\n`;
     }
     switch (node.tagName.toLowerCase()) {
@@ -96,8 +95,7 @@ function editorHtmlToMessageText(root: HTMLElement): string {
       case 'code': return node.parentElement?.tagName.toLowerCase() === 'pre' ? children() : `\`${children()}\``;
       case 'pre': {
         const code = node.textContent ?? '';
-        const longestFence = Math.max(0, ...[...code.matchAll(/`{3,}/g)].map((match) => match[0].length));
-        const fence = '`'.repeat(Math.max(3, longestFence + 1));
+        const fence = codeFenceFor(code);
         return `${fence}\n${code.replace(/\n+$/, '')}\n${fence}\n`;
       }
       case 'a': {
@@ -211,7 +209,8 @@ export function useFormatting(textarea: RefObject<HTMLTextAreaElement | null>, v
     const after = value.slice(end);
     const leading = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
     const trailing = after.length > 0 && !after.startsWith('\n') ? '\n' : '';
-    const block = `${leading}\`\`\`${codeLanguage === 'text' ? '' : codeLanguage}\n${codeSource}\n\`\`\`${trailing}`;
+    const fence = codeFenceFor(codeSource);
+    const block = `${leading}${fence}${codeLanguage === 'text' ? '' : codeLanguage}\n${codeSource}\n${fence}${trailing}`;
     setValue(before + block + after);
     const caret = before.length + block.length;
     select(caret, caret);

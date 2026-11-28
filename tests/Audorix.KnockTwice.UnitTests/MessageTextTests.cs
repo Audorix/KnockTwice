@@ -12,6 +12,7 @@ public sealed class MessageTextTests
     [InlineData("See [the docs](https://example.org/docs)", "See the docs (https://example.org/docs)")]
     [InlineData("[https://example.org](https://example.org)", "https://example.org")]
     [InlineData("```js\nconst a = **1**;\n```", "const a = **1**;")]
+    [InlineData("````md\n```js\n**x**\n```\n````\n**after**", "```js\n**x**\n```\nafter")]
     [InlineData("- one\n- two", "- one\n- two")]
     [InlineData("2 * 3 * 4 and snake_case_name", "2 * 3 * 4 and snake_case_name")]
     [InlineData("[click](javascript:alert(1))", "[click](javascript:alert(1))")]
