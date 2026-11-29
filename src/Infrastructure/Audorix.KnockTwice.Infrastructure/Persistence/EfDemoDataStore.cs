@@ -606,61 +606,93 @@ internal sealed partial class EfDemoDataStore(ChatXDbContext db, Application.Wid
         return (users, organizations, conversations);
     }
 
+    /// <summary>History is removed in slices of this many entries, each a primary-key lookup.</summary>
+    private const int ClearBatchSize = 1000;
+
+    /// <summary>
+    /// The clear runs in one transaction over a lot of rows; on a busy server a single statement can
+    /// take longer than the default 30 s command timeout.
+    /// </summary>
+    private static readonly TimeSpan ClearCommandTimeout = TimeSpan.FromMinutes(5);
+
     public async Task<DemoDataCounts> ClearAsync(IDemoDataProgress? progress, CancellationToken cancellationToken)
     {
         var before = await CountAsync(cancellationToken).ConfigureAwait(false);
         var strategy = db.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async () =>
+        var previousTimeout = db.Database.GetCommandTimeout();
+        db.Database.SetCommandTimeout(ClearCommandTimeout);
+        try
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-            // Materialize the scope first: the deletions below change what the queries would return.
-            var (userQuery, organizationQuery, conversationQuery) = Scope();
-            var users = await userQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
-            var organizations = await organizationQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
-            var conversations = await conversationQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
+                // Materialize the scope first: the deletions below change what the queries would return.
+                var (userQuery, organizationQuery, conversationQuery) = Scope();
+                var users = await userQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
+                var organizations = await organizationQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
+                var conversations = await conversationQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
 
-            // History: everything in the removed conversations, and whatever demo people wrote or were
-            // the subject of elsewhere. A real person's message a demo moderator deleted stays a tombstone.
-            var events = db.ConversationEvents.Where(e => conversations.Contains(e.ConversationId)
-                || users.Contains(e.ActorUserId) || (e.SubjectUserId != null && users.Contains(e.SubjectUserId.Value)));
-            await EfMessageRetentionStore.QueueSearchRemovalsAsync(db, events, cancellationToken).ConfigureAwait(false);
-            await db.ConversationEvents.Where(e => e.DeletedByUserId != null && users.Contains(e.DeletedByUserId.Value))
-                .ExecuteUpdateAsync(s => s.SetProperty(e => e.DeletedByUserId, e => (Guid?)e.ActorUserId), cancellationToken).ConfigureAwait(false);
-            var eventIds = events.Select(e => e.Id);
-            await db.ConversationEvents.Where(e => e.ReplyToEntryId != null && eventIds.Contains(e.ReplyToEntryId.Value))
-                .ExecuteUpdateAsync(s => s.SetProperty(e => e.ReplyToEntryId, (Guid?)null), cancellationToken).ConfigureAwait(false);
-            await db.ConversationEvents.Where(e => e.ThreadRootId != null && eventIds.Contains(e.ThreadRootId.Value))
-                .ExecuteUpdateAsync(s => s.SetProperty(e => e.ThreadRootId, (Guid?)null).SetProperty(e => e.ShownInConversation, false), cancellationToken)
-                .ConfigureAwait(false);
-            await db.Attachments.Where(a => conversations.Contains(a.ConversationId) || users.Contains(a.OwnerUserId)
-                    || (a.MessageEntryId != null && eventIds.Contains(a.MessageEntryId.Value)))
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await db.OutboxMessages.Where(o => conversations.Contains(o.ConversationId) || eventIds.Contains(o.EntryId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await events.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            progress.Complete(DemoDataSteps.Messages);
+                // History: everything in the removed conversations, and whatever demo people wrote or were
+                // the subject of elsewhere. A real person's message a demo moderator deleted stays a tombstone.
+                var events = db.ConversationEvents.Where(e => conversations.Contains(e.ConversationId)
+                    || users.Contains(e.ActorUserId) || (e.SubjectUserId != null && users.Contains(e.SubjectUserId.Value)));
+                await EfMessageRetentionStore.QueueSearchRemovalsAsync(db, events, cancellationToken).ConfigureAwait(false);
+                await db.ConversationEvents.Where(e => e.DeletedByUserId != null && users.Contains(e.DeletedByUserId.Value))
+                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.DeletedByUserId, e => (Guid?)e.ActorUserId), cancellationToken).ConfigureAwait(false);
 
-            await db.ChannelTeams.Where(l => conversations.Contains(l.ConversationId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await db.GuestInvitations.Where(i => conversations.Contains(i.ConversationId) || organizations.Contains(i.OrganizationId) || users.Contains(i.InvitedByUserId))
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await db.OrganizationGuests.Where(g => organizations.Contains(g.OrganizationId) || users.Contains(g.InvitedByUserId))
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await db.OrganizationInvitations.Where(i => organizations.Contains(i.OrganizationId) || users.Contains(i.InvitedByUserId))
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await db.ConversationParticipants.Where(p => conversations.Contains(p.ConversationId) || users.Contains(p.UserId))
-                .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            await db.Conversations.Where(c => conversations.Contains(c.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            progress.Complete(DemoDataSteps.Conversations);
-            await db.Widgets.Where(w => organizations.Contains(w.OrganizationId) || users.Contains(w.CreatedByUserId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                // Find the entries once, then work through them in slices: one statement over every entry
+                // (re-running the search above each time) is what used to run past the command timeout.
+                var eventIds = await events.Select(e => e.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+                await db.Attachments.Where(a => conversations.Contains(a.ConversationId) || users.Contains(a.OwnerUserId))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await db.OutboxMessages.Where(o => conversations.Contains(o.ConversationId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                foreach (var slice in eventIds.Chunk(ClearBatchSize))
+                {
+                    // Replies and thread messages that stay (outside the removed history) lose their link.
+                    await db.ConversationEvents.Where(e => e.ReplyToEntryId != null && slice.Contains(e.ReplyToEntryId.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(e => e.ReplyToEntryId, (Guid?)null), cancellationToken).ConfigureAwait(false);
+                    await db.ConversationEvents.Where(e => e.ThreadRootId != null && slice.Contains(e.ThreadRootId.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(e => e.ThreadRootId, (Guid?)null).SetProperty(e => e.ShownInConversation, false), cancellationToken)
+                        .ConfigureAwait(false);
+                    await db.Attachments.Where(a => a.MessageEntryId != null && slice.Contains(a.MessageEntryId.Value))
+                        .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                    await db.OutboxMessages.Where(o => slice.Contains(o.EntryId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                }
 
-            // Members, workspaces and teams follow the organizations by cascade; profiles, sessions,
-            // contacts, requests, blocks and memberships follow the accounts.
-            await db.Organizations.Where(o => organizations.Contains(o.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            progress.Complete(DemoDataSteps.Companies);
-            await db.Users.Where(u => users.Contains(u.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
-            progress.Complete(DemoDataSteps.People);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        }).ConfigureAwait(false);
+                foreach (var slice in eventIds.Chunk(ClearBatchSize))
+                {
+                    await db.ConversationEvents.Where(e => slice.Contains(e.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                progress.Complete(DemoDataSteps.Messages);
+
+                await db.ChannelTeams.Where(l => conversations.Contains(l.ConversationId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await db.GuestInvitations.Where(i => conversations.Contains(i.ConversationId) || organizations.Contains(i.OrganizationId) || users.Contains(i.InvitedByUserId))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await db.OrganizationGuests.Where(g => organizations.Contains(g.OrganizationId) || users.Contains(g.InvitedByUserId))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await db.OrganizationInvitations.Where(i => organizations.Contains(i.OrganizationId) || users.Contains(i.InvitedByUserId))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await db.ConversationParticipants.Where(p => conversations.Contains(p.ConversationId) || users.Contains(p.UserId))
+                    .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                await db.Conversations.Where(c => conversations.Contains(c.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                progress.Complete(DemoDataSteps.Conversations);
+                await db.Widgets.Where(w => organizations.Contains(w.OrganizationId) || users.Contains(w.CreatedByUserId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+                // Members, workspaces and teams follow the organizations by cascade; profiles, sessions,
+                // contacts, requests, blocks and memberships follow the accounts.
+                await db.Organizations.Where(o => organizations.Contains(o.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                progress.Complete(DemoDataSteps.Companies);
+                await db.Users.Where(u => users.Contains(u.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+                progress.Complete(DemoDataSteps.People);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            db.Database.SetCommandTimeout(previousTimeout);
+        }
 
         db.ChangeTracker.Clear();
         return before;
