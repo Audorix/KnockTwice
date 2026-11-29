@@ -197,11 +197,13 @@ internal static class BusinessEndpoints
         var conversation = v1.MapGroup("/support/conversations/{conversationId:guid}").RequireAuthorization().WithTags("Support");
         conversation.MapPost("/claim", async (Guid conversationId, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
             TypedResults.Ok(await RespondAsync(await service.ClaimAsync(http.User.RequireUserId(), conversationId, ct), widgets, ct)))
-            .WithSummary("Takes the conversation: assigns it to the caller, who joins it with the whole history.");
+            .WithSummary("Takes an unassigned conversation: assigns it to the caller, who joins it with the whole history. 409 support_case_already_claimed when someone else has it.");
         conversation.MapPut("/assignee", async (
             Guid conversationId, AssignSupportConversationRequest request, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
-            TypedResults.Ok(await RespondAsync(await service.AssignAsync(http.User.RequireUserId(), conversationId, request.AssigneeId, ct), widgets, ct)))
-            .WithSummary("Assigns to a support agent, administrator or taking-part responder, or unassigns with null (support agents and administrators).");
+            TypedResults.Ok(await RespondAsync(await service.AssignAsync(http.User.RequireUserId(), conversationId,
+                new SupportAssignment(request.AssigneeId, CheckExpected: request.ExpectUnassigned || request.ExpectedAssigneeId is not null,
+                    ExpectedAssigneeId: request.ExpectUnassigned ? null : request.ExpectedAssigneeId, HandoffNote: request.Note), ct), widgets, ct)))
+            .WithSummary("Assigns to a support agent, administrator or taking-part responder, or unassigns with null (support agents and administrators); the current assignee may also hand it over (transfer). Optional: expectedAssigneeId or expectUnassigned (409 support_case_assignment_changed when someone else changed it meanwhile) and a handoff note saved as an internal note.");
         conversation.MapPut("/status", async (
             Guid conversationId, SetSupportStatusRequest request, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
             TypedResults.Ok(await RespondAsync(await service.SetSupportStatusAsync(http.User.RequireUserId(), conversationId,

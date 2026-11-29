@@ -10,6 +10,11 @@
   <data name="method_not_allowed" xml:space="preserve"><value>This method is not allowed for the requested resource.</value></data>
   <data name="unsupported_media_type" xml:space="preserve"><value>The request content type is not supported.</value></data>
   <data name="conflict" xml:space="preserve"><value>The request conflicts with the current state of the resource.</value></data>
+  <data name="support_case_already_claimed" xml:space="preserve"><value>Someone else has already taken this conversation.</value></data>
+  <data name="support_case_assignment_changed" xml:space="preserve"><value>Someone else changed who handles this conversation in the meantime.</value></data>
+  <data name="storage_migration_not_ready_for_source_cleanup" xml:space="preserve"><value>Source copies can only be removed for a completed switch whose destination is the active provider.</value></data>
+  <data name="storage_migration_rollback_window_open" xml:space="preserve"><value>The rollback window has not ended yet.</value></data>
+  <data name="storage_migration_rollback_copy_in_progress" xml:space="preserve"><value>A rollback copy is still running or paused.</value></data>
   <data name="domain_rule_violation" xml:space="preserve"><value>The request violates a business rule.</value></data>
   <data name="service_unavailable" xml:space="preserve"><value>The service is temporarily unavailable.</value></data>
   <data name="internal_error" xml:space="preserve"><value>An unexpected error occurred. Use the trace identifier when reporting this problem.</value></data>

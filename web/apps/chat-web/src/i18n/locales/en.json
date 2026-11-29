@@ -528,7 +528,9 @@
     "photo_too_large": "The photo is too large.",
     "photo_type_invalid": "Use a JPG, PNG or WebP image.",
     "handle_invalid": "That display ID is not valid. Use 3 to 30 letters, digits, dots or underscores.",
-    "handle_taken": "That display ID is already taken."
+    "handle_taken": "That display ID is already taken.",
+    "support_case_already_claimed": "Someone else has already taken this conversation. It now shows who has it.",
+    "support_case_assignment_changed": "Someone else changed who handles this conversation in the meantime. It now shows the current assignee."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1479,7 +1481,14 @@
     "sendReply": "Send reply",
     "addNote": "Add note",
     "replyHint": "Replies are visible to the customer.",
-    "noteHint": "Notes are only visible to your team."
+    "noteHint": "Notes are only visible to your team.",
+    "transfer": {
+      "title": "Transfer to {{name}}?",
+      "text": "{{name}} becomes responsible for this conversation and is told about it. The customer is not told.",
+      "note": "Handoff note (optional, internal)",
+      "notePlaceholder": "What has been done, what is still open…",
+      "confirm": "Transfer"
+    }
   },
   "business": {
     "settingsTitle": "Channels and guests",

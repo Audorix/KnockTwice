@@ -148,6 +148,27 @@ Get a company from installing the website widget to handling its first support c
 
 **Pilot gate:** Verify setup, after-hours intake, visitor reconnects, agent handoffs, capacity limits, and simultaneous pickup by two agents. Track first-response time, queue abandonment, and successful handoffs.
 
+### Implementation sequence and current status
+
+Release 2 started on 2026-11-29. Already available from earlier phases: the widget preview and
+copyable snippet (Phase 25), the unassigned-queue count (26), claiming from the queue (27), the
+database/Redis routing transport (28), internal notes, the two/four-chat agent layout and support
+permissions (Release 1), and visitor reconnects. The planned phases:
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 53 | Safe claiming and handoffs: no silent take-over, guarded assignment, transfers with a handoff note | **Done** |
+| 54 | Agent availability (available / away / offline) and capacity (maximum open cases), agent load on the support page | Planned |
+| 55 | Automatic routing: new cases to an available agent with spare capacity, otherwise queued and assigned when someone frees up (on the existing routing transport) | Planned |
+| 56 | Business hours, offline intake (message and reply address), readable case references, "waiting for an agent" in the widget | Planned |
+| 57 | Install check per allowed site and an owner test conversation | Planned |
+| 58 | Priorities, tags, saved replies | Planned |
+| 59 | First-response targets, metrics (first response, abandonment, handoffs), supervisor view of queue age and agent load | Planned |
+| 60 | Customer portal: verified visitors see and resume their cases | Planned |
+| 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | Planned |
+
+After Phase 59 the pilot gate checks above can run.
+
 ## Release 3: Mobile and shared media
 
 Make everyday chat easier to follow, especially on a phone.

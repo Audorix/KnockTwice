@@ -255,21 +255,35 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         await NotifyAsync(team.Concat(staff).Distinct().ToList(), conversation, "inbox", cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Takes a conversation: assigns it to the caller, who joins it if needed.</summary>
+    /// <summary>
+    /// Takes an unassigned conversation: assigns it to the caller, who joins it if needed. When
+    /// someone else already has it (for example two agents picking it up at the same moment), the
+    /// claim fails with <c>support_case_already_claimed</c> instead of taking it over.
+    /// </summary>
     public Task<SupportItemView> ClaimAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken) =>
-        AssignAsync(userId, conversationId, userId, cancellationToken);
+        AssignAsync(userId, conversationId, new SupportAssignment(userId, OnlyIfUnassigned: true), cancellationToken);
+
+    public Task<SupportItemView> AssignAsync(Guid userId, Guid conversationId, Guid? assigneeId, CancellationToken cancellationToken) =>
+        AssignAsync(userId, conversationId, new SupportAssignment(assigneeId), cancellationToken);
 
     /// <summary>
     /// Assigns (or, with null, unassigns) a website conversation. Support staff assign anyone who is
-    /// support staff or already takes part; responders may only take it themselves.
+    /// support staff or already takes part; other responders may take it themselves or hand over a
+    /// conversation they own (a transfer). With an expected assignee, the change only applies when
+    /// that is still the assignee (<c>support_case_assignment_changed</c> otherwise). A handoff note
+    /// is saved as an internal note together with the change.
     /// </summary>
-    public async Task<SupportItemView> AssignAsync(Guid userId, Guid conversationId, Guid? assigneeId, CancellationToken cancellationToken)
+    public async Task<SupportItemView> AssignAsync(Guid userId, Guid conversationId, SupportAssignment request, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        var assigneeId = request.AssigneeId;
         var (conversation, fullInbox) = await RequireSupportConversationAsync(userId, conversationId, cancellationToken, requireManage: true).ConfigureAwait(false);
         var organizationId = conversation.OrganizationId!.Value;
+        // Checked up front so an invalid note fails before anything changes.
+        var note = string.IsNullOrWhiteSpace(request.HandoffNote) ? null : SupportNote.Create(Guid.CreateVersion7(time.GetUtcNow()), conversation, userId, request.HandoffNote, time.GetUtcNow());
         if (assigneeId is { } target)
         {
-            if (target != userId && !fullInbox)
+            if (target != userId && !fullInbox && conversation.AssignedToUserId != userId)
             {
                 throw new ForbiddenException();
             }
@@ -290,6 +304,18 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         await MutateAsync(async () =>
         {
             var tracked = await store.FindAsync(conversationId, cancellationToken).ConfigureAwait(false) ?? throw new ResourceNotFoundException(NotFound);
+            // Checked on the current row inside the retried save: if another change won the race,
+            // the retry sees it and stops here instead of overwriting it.
+            if (request.OnlyIfUnassigned && tracked.AssignedToUserId is { } holder && holder != assigneeId)
+            {
+                throw new ConflictException("support_case_already_claimed");
+            }
+
+            if (request.CheckExpected && tracked.AssignedToUserId != request.ExpectedAssigneeId)
+            {
+                throw new ConflictException("support_case_assignment_changed");
+            }
+
             var now = time.GetUtcNow();
             if (assigneeId is { } who
                 && await store.FindParticipantAsync(conversationId, who, cancellationToken).ConfigureAwait(false) is var existing and not { IsActive: true })
@@ -309,6 +335,10 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
             if (tracked.Assign(assigneeId))
             {
                 store.Add(ConversationEvent.Record(Guid.CreateVersion7(now), tracked, ConversationEventKind.Assigned, userId, assigneeId, null, now));
+                if (note is not null)
+                {
+                    store.Add(note);
+                }
             }
 
             updated = tracked;
@@ -470,3 +500,10 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         }
     }
 }
+
+/// <summary>
+/// A change of assignee. <paramref name="OnlyIfUnassigned"/>: only when nobody else has it (claiming).
+/// <paramref name="CheckExpected"/>: only when <paramref name="ExpectedAssigneeId"/> (null = unassigned) still has it.
+/// <paramref name="HandoffNote"/>: an internal note saved with the change.
+/// </summary>
+public sealed record SupportAssignment(Guid? AssigneeId, bool OnlyIfUnassigned = false, bool CheckExpected = false, Guid? ExpectedAssigneeId = null, string? HandoffNote = null);

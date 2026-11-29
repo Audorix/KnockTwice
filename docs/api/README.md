@@ -241,8 +241,15 @@ inbox; responders see the conversations they take part in.
   (`{ text, fromCustomer, sentAtUtc }`). The older `GET …/support` list stays.
 - `GET /api/v1/support/conversations/{id}/history` gives support staff the whole history, whether
   or not they take part (same shape as the conversation history). `POST …/join` joins to reply
-  without changing the assignment; `POST …/claim` takes it; `PUT …/assignee` and `PUT …/status`
-  as before.
+  without changing the assignment; `POST …/claim` takes an unassigned conversation
+  (`409 support_case_already_claimed` when someone else has it; claiming your own again changes
+  nothing); `PUT …/status` as before.
+- `PUT /api/v1/support/conversations/{id}/assignee { assigneeId, expectedAssigneeId?, expectUnassigned?, note? }`
+  assigns, unassigns (`assigneeId: null`) or transfers. With `expectedAssigneeId` or
+  `expectUnassigned: true` it only applies when that is still the assignee
+  (`409 support_case_assignment_changed` otherwise). `note` (up to 4,000 characters) is saved as an
+  internal handoff note with the change. Support staff assign anyone eligible; a responder may take
+  it themselves or hand over a conversation they own.
 - `PUT /api/v1/support/conversations/{id}/subject { subject }` sets or clears what it is about
   (internal; `400 subject_invalid` over 120 characters).
 - **Internal notes:** `GET` and `POST /api/v1/support/conversations/{id}/notes { body }` (up to 4,000

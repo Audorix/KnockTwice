@@ -14,6 +14,7 @@ import type {
   UserSummary,
 } from '../../shared/api/contracts';
 import { Avatar } from '../../shared/components/Avatar';
+import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { FormAlert } from '../../shared/components/Field';
 import { NavIcon } from '../../shared/components/NavIcon';
 import { RowMenu } from '../../shared/components/RowMenu';
@@ -287,10 +288,10 @@ function MobileSupport() {
                       onClaim={async (conversationId) => {
                         try {
                           await api.claimSupportConversation(conversationId);
-                          reload();
                         } catch (err) {
                           setError(err);
                         }
+                        reload();
                       }} />
                   ))}
                 </ul>
@@ -645,7 +646,7 @@ function DesktopSupport() {
                     <SupportListItem key={item.conversation.conversationId} item={item}
                       selected={visibleIds.includes(item.conversation.conversationId)}
                       onOpen={() => openConversation(item.conversation.conversationId)}
-                      onClaim={async (conversationId) => { try { await api.claimSupportConversation(conversationId); await reload(); } catch (err) { setError(err); } }} />
+                      onClaim={async (conversationId) => { try { await api.claimSupportConversation(conversationId); } catch (err) { setError(err); } await reload(); }} />
                   ))}
                 </ul>
               )}
@@ -794,6 +795,9 @@ function SupportConversation({
   const [notes, setNotes] = useState<SupportNoteResponse[]>([]);
   const [editingSubject, setEditingSubject] = useState(false);
   const [subject, setSubject] = useState(c.subject ?? '');
+  const [transferTo, setTransferTo] = useState<UserSummary | null>(null);
+  const [handoffNote, setHandoffNote] = useState('');
+  const [transferring, setTransferring] = useState(false);
   const participating = useRef(c.participating);
   participating.current = participating.current || c.participating;
   const timeline = useRef<HTMLDivElement>(null);
@@ -863,7 +867,32 @@ function SupportConversation({
       await load();
     } catch (err) {
       onError(err);
+      // A conflict (someone else claimed or reassigned it) shows who has it now.
+      onChanged();
+      await load().catch(() => undefined);
     }
+  };
+
+  /** Assignee picked in the list: yourself or nobody applies directly; another person asks for a handoff note. */
+  const chooseAssignee = (assigneeId: string) => {
+    const expected = c.assignedTo?.id ?? null;
+    if (assigneeId === '' || assigneeId === user?.id) {
+      void act(() => api.assignSupportConversation(id, assigneeId || null, { expected }));
+      return;
+    }
+    const target = agents.find((a) => a.id === assigneeId);
+    if (target) {
+      setHandoffNote('');
+      setTransferTo(target);
+    }
+  };
+
+  const transfer = async () => {
+    if (!transferTo) return;
+    setTransferring(true);
+    await act(() => api.assignSupportConversation(id, transferTo.id, { expected: c.assignedTo?.id ?? null, note: handoffNote }));
+    setTransferring(false);
+    setTransferTo(null);
   };
 
   const setStatus = (status: SupportStatus) => act(() => api.setSupportStatus(id, status));
@@ -925,7 +954,7 @@ function SupportConversation({
               ...(c.status === 'open' ? [{ icon: 'clock' as const, label: t('support.markPending'), onSelect: () => void setStatus('pending') }] : []),
               ...(c.status === 'pending' ? [{ icon: 'refresh' as const, label: t('support.markOpen'), onSelect: () => void setStatus('open') }] : []),
               { icon: 'edit' as const, label: t('support.editSubject'), onSelect: () => { setSubject(c.subject ?? ''); setEditingSubject(true); } },
-              ...(c.assignedTo?.id !== user?.id
+              ...(!c.assignedTo
                 ? [{ icon: 'user' as const, label: t('support.claim'), onSelect: () => void act(() => api.claimSupportConversation(id)) }]
                 : []),
               ...(c.participating
@@ -942,7 +971,7 @@ function SupportConversation({
         <label className="cx-support-assignee">
           {c.assignedTo ? <Avatar user={c.assignedTo} size="sm" /> : <span className="cx-support-nobody"><NavIcon name="user" size={14} /></span>}
           <span className="visually-hidden">{t('support.assignee')}</span>
-          <select className="form-select" value={c.assignedTo?.id ?? ''} onChange={(e) => void act(() => api.assignSupportConversation(id, e.target.value || null))}>
+          <select className="form-select" value={c.assignedTo?.id ?? ''} onChange={(e) => chooseAssignee(e.target.value)}>
             <option value="">{t('support.unassigned')}</option>
             {assignees.map((a) => (
               <option key={a.id} value={a.id}>{a.id === user?.id ? t('support.you', { name: a.displayName }) : a.displayName}</option>
@@ -952,6 +981,25 @@ function SupportConversation({
         <span className="cx-support-state-divider" aria-hidden="true" />
         <span className="cx-meta">{t('support.started', { when: dayAndTime(c.createdAtUtc, t, i18n.language) })}</span>
       </div>
+
+      {transferTo && (
+        <ConfirmDialog
+          tone="primary"
+          title={t('support.transfer.title', { name: transferTo.displayName })}
+          text={t('support.transfer.text', { name: transferTo.displayName })}
+          keepLabel={t('support.cancel')}
+          confirmLabel={t('support.transfer.confirm')}
+          busyLabel={t('auth.working')}
+          closeLabel={t('support.cancel')}
+          busy={transferring}
+          onKeep={() => setTransferTo(null)}
+          onConfirm={() => void transfer()}
+        >
+          <label className="form-label mt-3" htmlFor="support-handoff-note">{t('support.transfer.note')}</label>
+          <textarea id="support-handoff-note" className="form-control" rows={3} maxLength={4000} value={handoffNote}
+            onChange={(e) => setHandoffNote(e.target.value)} placeholder={t('support.transfer.notePlaceholder')} />
+        </ConfirmDialog>
+      )}
 
       <div className="cx-support-timeline" ref={timeline} aria-live="polite">
         {entries === null ? (

@@ -306,6 +306,69 @@ describe('business communication', () => {
       .map((o) => o.id)).toEqual(['o-2']);
   });
 
+  it('reports a lost claim with the current owner, and transfers with a handoff note', async () => {
+    window.history.replaceState(null, '', '/support');
+    const ana = { id: 'u-ana', displayName: 'Ana', avatar: { initials: 'A' } };
+    const bob = { id: 'u-bob', displayName: 'Bob', avatar: { initials: 'B' } };
+    const calls: string[] = [];
+    let emmaOwner: typeof ana | null = null; // Bob takes Emma's case just before Ana tries
+    let jamesOwner: typeof ana | null = ana;
+    const conversation = (id: string, name: string, owner: typeof ana | null) => ({
+      conversationId: id, visitorName: name, widgetId: 'wg-1', widgetName: 'Website chat', status: 'open', assignedTo: owner, participating: owner?.id === 'u-ana',
+      unreadCount: 0, createdAtUtc: new Date(Date.now() - 20 * 60_000).toISOString(), lastActivityAtUtc: new Date().toISOString(), subject: null,
+    });
+    const page = () => {
+      calls.push('inbox');
+      return json(200, {
+        items: [
+          { conversation: conversation('cv-1', 'Emma Miller', emmaOwner), title: 'Refund', lastMessage: null },
+          { conversation: conversation('cv-2', 'James Wilson', jamesOwner), title: 'Invoice', lastMessage: null },
+        ],
+        total: 2, counts: { open: 2, pending: 0, closed: 0, all: 2, unassignedOpen: emmaOwner ? 0 : 1 },
+      });
+    };
+    mockFetch({
+      ...signedIn,
+      'GET /api/v1/organizations': () => json(200, [acme]),
+      'GET /api/v1/organizations/o-1/members': () => json(200, {
+        members: [ana, bob].map((user) => ({ user, role: 'member', joinedAtUtc: '2026-11-23T10:00:00Z', supportAgent: true })), pendingInvitations: null }),
+      'GET /api/v1/organizations/o-1/support/inbox?status=open&skip=0&take=20': () => page(),
+      'POST /api/v1/support/conversations/cv-1/claim': () => {
+        emmaOwner = bob;
+        return json(409, { title: 'Conflict', status: 409, code: 'support_case_already_claimed' });
+      },
+      'GET /api/v1/support/conversations/cv-2/history': () => json(200, { items: [], nextCursor: null, hasMore: false }),
+      'GET /api/v1/support/conversations/cv-2/notes': () => json(200, []),
+      'GET /api/v1/attachments/limits': () => json(200, { maxFileSize: 10485760, maxPerMessage: 10, allowedExtensions: ['pdf'] }),
+      'PUT /api/v1/support/conversations/cv-2/assignee': (init) => {
+        calls.push(`assign ${String(init?.body)}`);
+        jamesOwner = bob;
+        return json(200, conversation('cv-2', 'James Wilson', bob));
+      },
+    });
+    const user = userEvent.setup();
+    render(<AuthProvider><SupportPage /></AuthProvider>);
+
+    // Bob took Emma's case a moment earlier: Ana is told, and the list shows Bob as the owner.
+    expect(await screen.findByRole('heading', { name: '2 open conversations' })).toBeInTheDocument();
+    const inboxLoads = calls.filter((c) => c === 'inbox').length;
+    await user.click(screen.getByRole('button', { name: 'Take the conversation with Emma Miller' }));
+    expect(await screen.findByText('Someone else has already taken this conversation. It now shows who has it.')).toBeInTheDocument();
+    await vi.waitFor(() => expect(calls.filter((c) => c === 'inbox').length).toBeGreaterThan(inboxLoads));
+    expect(await within(screen.getByText('Emma Miller').closest('button')!).findByText('Bob')).toBeInTheDocument();
+
+    // Ana hands her own case to Bob with a note, guarded by who she saw as the owner.
+    await user.click(screen.getByText('James Wilson').closest('button')!);
+    const assignee = await screen.findByRole('combobox', { name: 'Assigned to' });
+    await user.selectOptions(assignee, 'u-bob');
+    const dialog = screen.getByRole('alertdialog', { name: 'Transfer to Bob?' });
+    await user.type(within(dialog).getByLabelText('Handoff note (optional, internal)'), 'Invoice reissued; waiting for approval.');
+    await user.click(within(dialog).getByRole('button', { name: 'Transfer' }));
+    await vi.waitFor(() => expect(calls).toContain(
+      'assign {"assigneeId":"u-bob","expectedAssigneeId":"u-ana","note":"Invoice reissued; waiting for approval."}'));
+    expect(screen.queryByRole('alertdialog', { name: 'Transfer to Bob?' })).not.toBeInTheDocument();
+  });
+
   it('keeps the preferred desktop chat layout and drafts through stacked fallback and resize', async () => {
     window.history.replaceState(null, '', '/support');
     localStorage.clear();

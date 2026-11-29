@@ -10,6 +10,11 @@
   <data name="method_not_allowed" xml:space="preserve"><value>Este método no está permitido para el recurso solicitado.</value></data>
   <data name="unsupported_media_type" xml:space="preserve"><value>El tipo de contenido de la solicitud no es compatible.</value></data>
   <data name="conflict" xml:space="preserve"><value>La solicitud entra en conflicto con el estado actual del recurso.</value></data>
+  <data name="support_case_already_claimed" xml:space="preserve"><value>Otra persona ya ha tomado esta conversación.</value></data>
+  <data name="support_case_assignment_changed" xml:space="preserve"><value>Otra persona cambió mientras tanto quién atiende esta conversación.</value></data>
+  <data name="storage_migration_not_ready_for_source_cleanup" xml:space="preserve"><value>Solo se pueden eliminar las copias del origen de un cambio completado cuyo destino es el proveedor activo.</value></data>
+  <data name="storage_migration_rollback_window_open" xml:space="preserve"><value>El plazo para revertir aún no ha terminado.</value></data>
+  <data name="storage_migration_rollback_copy_in_progress" xml:space="preserve"><value>Hay una copia para revertir en curso o en pausa.</value></data>
   <data name="domain_rule_violation" xml:space="preserve"><value>La solicitud infringe una regla de negocio.</value></data>
   <data name="service_unavailable" xml:space="preserve"><value>El servicio no está disponible temporalmente.</value></data>
   <data name="internal_error" xml:space="preserve"><value>Se produjo un error inesperado. Indique el identificador de seguimiento al informar de este problema.</value></data>

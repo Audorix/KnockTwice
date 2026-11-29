@@ -528,7 +528,9 @@
     "photo_too_large": "La foto es demasiado grande.",
     "photo_type_invalid": "Use una imagen JPG, PNG o WebP.",
     "handle_invalid": "Ese ID visible no es válido. Use de 3 a 30 letras, dígitos, puntos o guiones bajos.",
-    "handle_taken": "Ese ID visible ya está en uso."
+    "handle_taken": "Ese ID visible ya está en uso.",
+    "support_case_already_claimed": "Otra persona ya ha tomado esta conversación. Ahora se muestra quién la tiene.",
+    "support_case_assignment_changed": "Otra persona cambió mientras tanto quién atiende esta conversación. Ahora se muestra la persona asignada."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1479,7 +1481,14 @@
     "sendReply": "Enviar respuesta",
     "addNote": "Añadir nota",
     "replyHint": "El cliente ve las respuestas.",
-    "noteHint": "Solo su equipo ve las notas."
+    "noteHint": "Solo su equipo ve las notas.",
+    "transfer": {
+      "title": "¿Transferir a {{name}}?",
+      "text": "{{name}} pasa a ser responsable de esta conversación y recibe un aviso. El cliente no recibe ningún aviso.",
+      "note": "Nota de traspaso (opcional, interna)",
+      "notePlaceholder": "Qué se ha hecho y qué queda pendiente…",
+      "confirm": "Transferir"
+    }
   },
   "business": {
     "settingsTitle": "Canales e invitados",

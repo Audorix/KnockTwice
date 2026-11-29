@@ -149,8 +149,20 @@ export async function claimSupportConversation(conversationId: string): Promise<
   return (await sendJson<SupportConversationResponse>('POST', `/api/v1/support/conversations/${id(conversationId)}/claim`))!;
 }
 
-export async function assignSupportConversation(conversationId: string, assigneeId: string | null): Promise<SupportConversationResponse> {
-  return (await sendJson<SupportConversationResponse>('PUT', `/api/v1/support/conversations/${id(conversationId)}/assignee`, { assigneeId }))!;
+/**
+ * Changes the assignee. `expected`: the assignee this change was decided on (null = unassigned); the
+ * server refuses with support_case_assignment_changed when someone else changed it meanwhile.
+ * `note`: an optional handoff note, saved as an internal note.
+ */
+export async function assignSupportConversation(conversationId: string, assigneeId: string | null,
+  options: { expected?: string | null; note?: string } = {}): Promise<SupportConversationResponse> {
+  const body: Record<string, unknown> = { assigneeId };
+  if (options.expected !== undefined) {
+    if (options.expected === null) body.expectUnassigned = true;
+    else body.expectedAssigneeId = options.expected;
+  }
+  if (options.note?.trim()) body.note = options.note.trim();
+  return (await sendJson<SupportConversationResponse>('PUT', `/api/v1/support/conversations/${id(conversationId)}/assignee`, body))!;
 }
 
 export interface SupportInboxFilters {

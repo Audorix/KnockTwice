@@ -380,6 +380,73 @@ public sealed class BusinessTests
         Assert.Equal(2, kinds.Count(k => k == "status_changed"));
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Support_claims_never_take_over_and_transfers_carry_a_private_handoff_note(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db);
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, carlId) = await SignedInAsync(api, "carl@example.org", "Carl");
+        var (dan, danId) = await SignedInAsync(api, "dan@example.org", "Dan");
+        using var _1 = ana; using var _2 = ben; using var _3 = carl; using var _4 = dan;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (carl, "carl@example.org"), (dan, "dan@example.org"));
+        foreach (var agent in new[] { carlId, danId })
+            AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{agent}/support-agent", new { supportAgent = true }));
+
+        // Ben answers the widget; a visitor opens a case.
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/widgets/{widget}",
+            new { allowedOrigins = new[] { "https://shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        using var visitor = api.CreateHttpsClient();
+        var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+        visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+        AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "v1", body = "My parcel never arrived." }, Ct));
+        var conversationId = (await JsonAsync(await carl.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray().Single().GetProperty("conversationId").GetGuid();
+        var claim = $"/api/v1/support/conversations/{conversationId}/claim";
+        var assignee = $"/api/v1/support/conversations/{conversationId}/assignee";
+
+        // Two agents pick it up at the same moment: exactly one gets it, the other is told.
+        var both = await Task.WhenAll(carl.PostAsync(claim), dan.PostAsync(claim));
+        Assert.Equal(1, both.Count(r => r.StatusCode == HttpStatusCode.OK));
+        var lost = both.Single(r => r.StatusCode != HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.Conflict, lost.StatusCode);
+        Assert.Equal("support_case_already_claimed", await ErrorCodeAsync(lost));
+        var winnerName = (await JsonAsync(both.Single(r => r.StatusCode == HttpStatusCode.OK))).GetProperty("assignedTo").GetProperty("displayName").GetString();
+        var (winner, winnerId, loser, loserId) = winnerName == "Carl" ? (carl, carlId, dan, danId) : (dan, danId, carl, carlId);
+        AssertStatus(HttpStatusCode.OK, await winner.PostAsync(claim)); // claiming your own case again changes nothing
+        Assert.Equal("support_case_already_claimed", await ErrorCodeAsync(await loser.PostAsync(claim)));
+        Assert.Equal(winnerName, (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray().Single()
+            .GetProperty("assignedTo").GetProperty("displayName").GetString());
+
+        // A change decided on an outdated assignee is refused.
+        Assert.Equal("support_case_assignment_changed", await ErrorCodeAsync(
+            await loser.SendAsync(HttpMethod.Put, assignee, new { assigneeId = loserId, expectUnassigned = true })));
+        // An invalid handoff note fails before anything changes.
+        Assert.Equal(HttpStatusCode.BadRequest, (await winner.SendAsync(HttpMethod.Put, assignee,
+            new { assigneeId = benId, expectedAssigneeId = winnerId, note = new string('x', 4001) })).StatusCode);
+
+        // The winner hands the case to Ben (a responder). Ben, now owning it, transfers it on with a note.
+        AssertStatus(HttpStatusCode.OK, await winner.SendAsync(HttpMethod.Put, assignee, new { assigneeId = benId, expectedAssigneeId = winnerId }));
+        var transferred = await JsonAsync(await ben.SendAsync(HttpMethod.Put, assignee,
+            new { assigneeId = loserId, expectedAssigneeId = benId, note = "Refund approved, waiting for the bank details." }));
+        Assert.Equal(loserId, transferred.GetProperty("assignedTo").GetProperty("id").GetGuid());
+        // Ben no longer owns it, so he cannot hand it to someone else (taking it himself stays possible).
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.SendAsync(HttpMethod.Put, assignee, new { assigneeId = winnerId })).StatusCode);
+
+        // The handoff note is internal: staff see it, the customer never does.
+        var notes = (await JsonAsync(await loser.GetAsync($"/api/v1/support/conversations/{conversationId}/notes"))).EnumerateArray().ToList();
+        Assert.Contains(notes, n => n.GetProperty("body").GetString() == "Refund approved, waiting for the bank details."
+            && n.GetProperty("author").GetProperty("id").GetGuid() == benId);
+        Assert.DoesNotContain(notes, n => n.GetProperty("body").GetString()!.StartsWith("xxx", StringComparison.Ordinal));
+        var visitorView = await (await visitor.GetAsync("/api/v1/widget/visitor/conversation", Ct)).Content.ReadAsStringAsync(Ct);
+        Assert.DoesNotContain("Refund approved", visitorView, StringComparison.Ordinal);
+        var assignedEvents = (await JsonAsync(await loser.GetAsync($"/api/v1/support/conversations/{conversationId}/history"))).GetProperty("items").EnumerateArray()
+            .Count(i => i.GetProperty("kind").GetString() == "assigned");
+        Assert.Equal(3, assignedEvents); // claimed, handed to Ben, transferred on
+    }
+
     [Fact]
     public async Task Organization_support_permissions_come_from_group_roles_and_deny_overrides_allow()
     {

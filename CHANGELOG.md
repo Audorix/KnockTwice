@@ -8,6 +8,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Safe claiming and handoffs (Release 2, Phase 53).** Taking a support conversation that someone
+  else already has is refused (`support_case_already_claimed`) instead of silently taking it over,
+  so two agents picking up the same case at once never both get it. Assignments can be guarded by
+  the assignee the agent saw (`support_case_assignment_changed`), and transfers carry an optional
+  handoff note saved as an internal note. The current owner can hand a conversation over; the
+  support page offers "Take conversation" only for unassigned cases and asks for a handoff note when
+  transferring.
 - **Removing source copies after a storage migration.** After the rollback window
   (`Attachments:MigrationRollbackWindow`, default 7 days) an administrator can remove the copies a
   completed cutover left in the previous provider. The request and its result are audited. A copy is

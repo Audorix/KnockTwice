@@ -87,7 +87,10 @@ public sealed record SupportConversationResponse(
     string? Subject = null);
 
 /// <param name="AssigneeId">Null unassigns.</param>
-public sealed record AssignSupportConversationRequest(Guid? AssigneeId);
+/// <param name="ExpectedAssigneeId">Apply only if this is still the assignee (null with <paramref name="ExpectUnassigned"/> = only if nobody has it).</param>
+/// <param name="ExpectUnassigned">Apply only if the conversation is still unassigned.</param>
+/// <param name="Note">Optional handoff note, saved as an internal note with the change.</param>
+public sealed record AssignSupportConversationRequest(Guid? AssigneeId, Guid? ExpectedAssigneeId = null, bool ExpectUnassigned = false, string? Note = null);
 
 /// <param name="Status"><c>open</c>, <c>pending</c> or <c>closed</c>.</param>
 public sealed record SetSupportStatusRequest(string? Status);
