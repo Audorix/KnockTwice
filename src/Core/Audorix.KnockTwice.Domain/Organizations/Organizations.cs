@@ -213,6 +213,14 @@ public enum MembershipStatus
 /// is reactivated rather than duplicated. Revocation is the only way out (no hard delete), so
 /// history-dependent rules in later phases can rely on it.
 /// </summary>
+/// <summary>Whether a support agent takes new conversations (Phase 54).</summary>
+public enum SupportAvailability
+{
+    Offline = 0,
+    Available = 1,
+    Away = 2,
+}
+
 public sealed class OrganizationMember
 {
     private OrganizationMember(Guid id, Guid organizationId, Guid userId, OrganizationRole role, DateTimeOffset joinedAtUtc)
@@ -251,6 +259,49 @@ public sealed class OrganizationMember
     {
         Require.ActiveMembership(IsActive);
         IsSupportAgent = isAgent;
+        if (!isAgent)
+        {
+            SupportAvailability = SupportAvailability.Offline;
+        }
+    }
+
+    /// <summary>Default and upper limit of <see cref="SupportCapacity"/> (Phase 54).</summary>
+    public const int DefaultSupportCapacity = 5;
+
+    public const int MaxSupportCapacity = 50;
+
+    /// <summary>
+    /// Whether the person takes new support conversations in this organization (Phase 54). They set
+    /// it themselves; it starts as Offline, so nobody receives conversations without opting in.
+    /// </summary>
+    public SupportAvailability SupportAvailability { get; private set; } = SupportAvailability.Offline;
+
+    /// <summary>Most open conversations the person handles at once in this organization (Phase 54).</summary>
+    public int SupportCapacity { get; private set; } = DefaultSupportCapacity;
+
+    /// <summary>Returns whether it changed.</summary>
+    public bool SetSupportAvailability(SupportAvailability availability)
+    {
+        Require.ActiveMembership(IsActive);
+        availability = Require.Defined(availability);
+        if (SupportAvailability == availability)
+        {
+            return false;
+        }
+
+        SupportAvailability = availability;
+        return true;
+    }
+
+    public void SetSupportCapacity(int capacity)
+    {
+        Require.ActiveMembership(IsActive);
+        if (capacity is < 1 or > MaxSupportCapacity)
+        {
+            throw new DomainRuleException("support_capacity_invalid", $"Capacity must be between 1 and {MaxSupportCapacity} open conversations.");
+        }
+
+        SupportCapacity = capacity;
     }
 
     public static OrganizationMember Join(Guid id, Guid organizationId, Guid userId, OrganizationRole role, DateTimeOffset nowUtc) =>
@@ -272,6 +323,7 @@ public sealed class OrganizationMember
         Status = MembershipStatus.Revoked;
         RevokedAtUtc = Require.Utc(nowUtc);
         IsSupportAgent = false;
+        SupportAvailability = SupportAvailability.Offline;
     }
 
     public void Reactivate(OrganizationRole role, DateTimeOffset nowUtc)

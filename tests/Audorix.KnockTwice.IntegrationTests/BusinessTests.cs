@@ -385,7 +385,8 @@ public sealed class BusinessTests
     public async Task Support_claims_never_take_over_and_transfers_carry_a_private_handoff_note(string provider)
     {
         await using var db = await TestDatabase.CreateAsync(provider);
-        await using var api = await StartAsync(db);
+        // Many visitors from one test address: lift the anonymous-session limit for this test only.
+        await using var api = await StartAsync(db, new() { ["Widgets:AnonymousSessionsPerHourPerAddress"] = "100" });
         var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
         var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
         var (carl, carlId) = await SignedInAsync(api, "carl@example.org", "Carl");
@@ -416,9 +417,29 @@ public sealed class BusinessTests
         var winnerName = (await JsonAsync(both.Single(r => r.StatusCode == HttpStatusCode.OK))).GetProperty("assignedTo").GetProperty("displayName").GetString();
         var (winner, winnerId, loser, loserId) = winnerName == "Carl" ? (carl, carlId, dan, danId) : (dan, danId, carl, carlId);
         AssertStatus(HttpStatusCode.OK, await winner.PostAsync(claim)); // claiming your own case again changes nothing
+
+        // Many races at once (on PostgreSQL concurrent writers can also deadlock; the loser must
+        // still get a clean "already claimed", never a server error).
+        var more = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            using var another = api.CreateHttpsClient();
+            var other = await JsonAsync(await another.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+            another.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", other.GetProperty("token").GetString());
+            AssertStatus(HttpStatusCode.Created, await another.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = $"race-{i}", body = $"Race {i}" }, Ct));
+        }
+        more.AddRange((await JsonAsync(await carl.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray()
+            .Select(item => item.GetProperty("conversationId").GetGuid()).Where(id => id != conversationId));
+        Assert.Equal(8, more.Count);
+        var races = await Task.WhenAll(more.SelectMany(id => new[] { carl, dan }.Select(async agent => (id, response: await agent.PostAsync($"/api/v1/support/conversations/{id}/claim")))));
+        foreach (var race in races.GroupBy(r => r.id))
+        {
+            Assert.Equal(1, race.Count(r => r.response.StatusCode == HttpStatusCode.OK));
+            Assert.Equal(1, race.Count(r => r.response.StatusCode == HttpStatusCode.Conflict));
+        }
         Assert.Equal("support_case_already_claimed", await ErrorCodeAsync(await loser.PostAsync(claim)));
-        Assert.Equal(winnerName, (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray().Single()
-            .GetProperty("assignedTo").GetProperty("displayName").GetString());
+        Assert.Equal(winnerName, (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray()
+            .Single(i => i.GetProperty("conversationId").GetGuid() == conversationId).GetProperty("assignedTo").GetProperty("displayName").GetString());
 
         // A change decided on an outdated assignee is refused.
         Assert.Equal("support_case_assignment_changed", await ErrorCodeAsync(
@@ -445,6 +466,76 @@ public sealed class BusinessTests
         var assignedEvents = (await JsonAsync(await loser.GetAsync($"/api/v1/support/conversations/{conversationId}/history"))).GetProperty("items").EnumerateArray()
             .Count(i => i.GetProperty("kind").GetString() == "assigned");
         Assert.Equal(3, assignedEvents); // claimed, handed to Ben, transferred on
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Support_agents_set_their_availability_managers_set_capacity_and_load_is_counted(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db);
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, carlId) = await SignedInAsync(api, "carl@example.org", "Carl");
+        var (dan, danId) = await SignedInAsync(api, "dan@example.org", "Dan");
+        var (zed, _) = await SignedInAsync(api, "zed@example.org", "Zed");
+        using var _1 = ana; using var _2 = ben; using var _3 = carl; using var _4 = dan; using var _5 = zed;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (carl, "carl@example.org"), (dan, "dan@example.org"));
+        foreach (var agent in new[] { carlId, danId })
+            AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{agent}/support-agent", new { supportAgent = true }));
+        var agents = $"/api/v1/organizations/{org}/support/agents";
+        var myAvailability = $"/api/v1/organizations/{org}/support/me/availability";
+
+        // Agents (and the owner, who manages support) start offline with the default capacity and no load.
+        var list = await JsonAsync(await carl.GetAsync(agents));
+        var rows = list.GetProperty("agents").EnumerateArray().ToDictionary(a => a.GetProperty("user").GetProperty("id").GetGuid());
+        Assert.Equal(new[] { anaId, carlId, danId }.OrderBy(x => x), rows.Keys.OrderBy(x => x));
+        Assert.All(rows.Values, a => Assert.Equal(("offline", 5, 0, 0),
+            (a.GetProperty("availability").GetString(), a.GetProperty("capacity").GetInt32(), a.GetProperty("openCases").GetInt32(), a.GetProperty("pendingCases").GetInt32())));
+
+        // People outside support cannot see or change any of it; outsiders do not learn the organization exists.
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.GetAsync(agents)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.SendAsync(HttpMethod.Put, myAvailability, new { availability = "available" })).StatusCode);
+        Assert.Equal("organization_not_found", await ErrorCodeAsync(await zed.GetAsync(agents)));
+
+        // Each agent sets their own availability.
+        Assert.Equal("available", (await JsonAsync(await carl.SendAsync(HttpMethod.Put, myAvailability, new { availability = "available" }))).GetProperty("availability").GetString());
+        Assert.Equal("away", (await JsonAsync(await dan.SendAsync(HttpMethod.Put, myAvailability, new { availability = "Away" }))).GetProperty("availability").GetString());
+        Assert.Contains("support_availability_invalid", await (await carl.SendAsync(HttpMethod.Put, myAvailability, new { availability = "busy" })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // Capacity: set by people who manage support, 1-50, only for support agents.
+        Assert.Equal(3, (await JsonAsync(await ana.SendAsync(HttpMethod.Put, $"{agents}/{danId}", new { capacity = 3 }))).GetProperty("capacity").GetInt32());
+        Assert.Equal("support_capacity_invalid", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, $"{agents}/{danId}", new { capacity = 0 })));
+        Assert.Equal("support_capacity_invalid", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, $"{agents}/{danId}", new { capacity = 51 })));
+        Assert.Equal("support_agent_not_found", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, $"{agents}/{benId}", new { capacity = 3 })));
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.SendAsync(HttpMethod.Put, $"{agents}/{danId}", new { capacity = 9 })).StatusCode);
+
+        // Load: open conversations count towards capacity; pending ones are shown apart.
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/widgets/{widget}",
+            new { allowedOrigins = new[] { "https://shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        var conversations = new List<Guid>();
+        foreach (var name in new[] { "first", "second" })
+        {
+            using var visitor = api.CreateHttpsClient();
+            var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+            visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+            AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = name, body = $"Question {name}" }, Ct));
+        }
+        conversations.AddRange((await JsonAsync(await carl.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray().Select(i => i.GetProperty("conversationId").GetGuid()));
+        Assert.Equal(2, conversations.Count);
+        foreach (var conversationId in conversations)
+            AssertStatus(HttpStatusCode.OK, await carl.PostAsync($"/api/v1/support/conversations/{conversationId}/claim"));
+        AssertStatus(HttpStatusCode.OK, await carl.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{conversations[1]}/status", new { status = "pending" }));
+        var carlRow = (await JsonAsync(await ana.GetAsync(agents))).GetProperty("agents").EnumerateArray().Single(a => a.GetProperty("user").GetProperty("id").GetGuid() == carlId);
+        Assert.Equal(("available", 1, 1), (carlRow.GetProperty("availability").GetString(), carlRow.GetProperty("openCases").GetInt32(), carlRow.GetProperty("pendingCases").GetInt32()));
+        Assert.True((await JsonAsync(await ana.GetAsync(agents))).GetProperty("canManage").GetBoolean());
+
+        // Taking away the agent role also takes them out of rotation: back to offline when it returns.
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{carlId}/support-agent", new { supportAgent = false }));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{carlId}/support-agent", new { supportAgent = true }));
+        Assert.Equal("offline", (await JsonAsync(await ana.GetAsync(agents))).GetProperty("agents").EnumerateArray()
+            .Single(a => a.GetProperty("user").GetProperty("id").GetGuid() == carlId).GetProperty("availability").GetString());
     }
 
     [Fact]

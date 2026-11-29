@@ -13,6 +13,7 @@ import type {
   SupportNoteResponse,
   SupportStatus,
   TeamMemberResponse,
+  UserSummary,
   TeamResponse,
 } from '../../shared/api/contracts';
 import { getJson, sendJson } from '../../shared/api/httpClient';
@@ -143,6 +144,36 @@ export async function listSupportInbox(organizationId: string, status: SupportSt
   const query = new URLSearchParams({ status });
   if (mine) query.set('mine', 'true');
   return (await getJson<SupportConversationResponse[]>(`${org(organizationId)}/support?${query.toString()}`)).body ?? [];
+}
+
+export type SupportAvailability = 'available' | 'away' | 'offline';
+
+/** Phase 54: an agent's availability, connection, capacity and load. */
+export interface SupportAgentResponse {
+  user: UserSummary;
+  availability: SupportAvailability;
+  online: boolean;
+  capacity: number;
+  openCases: number;
+  pendingCases: number;
+}
+
+export interface SupportAgentsResponse {
+  agents: SupportAgentResponse[];
+  /** The caller may change capacities. */
+  canManage: boolean;
+}
+
+export async function getSupportAgents(organizationId: string): Promise<SupportAgentsResponse> {
+  return (await getJson<SupportAgentsResponse>(`${org(organizationId)}/support/agents`)).body!;
+}
+
+export async function setSupportAvailability(organizationId: string, availability: SupportAvailability): Promise<SupportAgentResponse> {
+  return (await sendJson<SupportAgentResponse>('PUT', `${org(organizationId)}/support/me/availability`, { availability }))!;
+}
+
+export async function setSupportCapacity(organizationId: string, agentUserId: string, capacity: number): Promise<SupportAgentResponse> {
+  return (await sendJson<SupportAgentResponse>('PUT', `${org(organizationId)}/support/agents/${id(agentUserId)}`, { capacity }))!;
 }
 
 export async function claimSupportConversation(conversationId: string): Promise<SupportConversationResponse> {

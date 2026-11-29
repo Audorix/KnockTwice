@@ -250,6 +250,12 @@ inbox; responders see the conversations they take part in.
   (`409 support_case_assignment_changed` otherwise). `note` (up to 4,000 characters) is saved as an
   internal handoff note with the change. Support staff assign anyone eligible; a responder may take
   it themselves or hand over a conversation they own.
+- **Agents (Phase 54):** `GET /api/v1/organizations/{orgId}/support/agents` lists support agents
+  with `availability` (`available`, `away`, `offline`), `online`, `capacity`, `openCases` and
+  `pendingCases`, and `canManage` for the caller (support staff only).
+  `PUT …/support/me/availability { availability }` sets your own availability
+  (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
+  capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
 - `PUT /api/v1/support/conversations/{id}/subject { subject }` sets or clears what it is about
   (internal; `400 subject_invalid` over 120 characters).
 - **Internal notes:** `GET` and `POST /api/v1/support/conversations/{id}/notes { body }` (up to 4,000

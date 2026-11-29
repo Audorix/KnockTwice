@@ -530,7 +530,10 @@
     "handle_invalid": "Ese ID visible no es válido. Use de 3 a 30 letras, dígitos, puntos o guiones bajos.",
     "handle_taken": "Ese ID visible ya está en uso.",
     "support_case_already_claimed": "Otra persona ya ha tomado esta conversación. Ahora se muestra quién la tiene.",
-    "support_case_assignment_changed": "Otra persona cambió mientras tanto quién atiende esta conversación. Ahora se muestra la persona asignada."
+    "support_case_assignment_changed": "Otra persona cambió mientras tanto quién atiende esta conversación. Ahora se muestra la persona asignada.",
+    "support_capacity_invalid": "La capacidad debe estar entre 1 y 50 conversaciones abiertas.",
+    "support_availability_invalid": "Elija disponible, ausente o desconectado.",
+    "support_agent_not_found": "Esta persona no es agente de soporte de la organización."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1488,6 +1491,21 @@
       "note": "Nota de traspaso (opcional, interna)",
       "notePlaceholder": "Qué se ha hecho y qué queda pendiente…",
       "confirm": "Transferir"
+    },
+    "agents": {
+      "yourStatus": "Su estado para nuevas conversaciones",
+      "availability": {
+        "available": "Disponible",
+        "away": "Ausente",
+        "offline": "Desconectado"
+      },
+      "title": "Agentes: {{available}} de {{total}} disponibles",
+      "listLabel": "Agentes de soporte",
+      "none": "Aún no hay agentes de soporte.",
+      "notConnected": "sin conexión",
+      "load": "{{open}} de {{capacity}} abiertas · {{pending}} pendientes",
+      "capacityFor": "Máximo de conversaciones abiertas de {{name}}",
+      "saveCapacity": "Guardar"
     }
   },
   "business": {

@@ -15,6 +15,7 @@ import type {
 } from '../../shared/api/contracts';
 import { Avatar } from '../../shared/components/Avatar';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
+import { SupportAgents } from './SupportAgents';
 import { FormAlert } from '../../shared/components/Field';
 import { NavIcon } from '../../shared/components/NavIcon';
 import { RowMenu } from '../../shared/components/RowMenu';
@@ -73,6 +74,7 @@ function Support() {
 /** Keep the established single-conversation mobile experience and its route behavior. */
 function MobileSupport() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { client } = useRealtime();
   const { query } = useLocation();
   const [organizations, setOrganizations] = useState<OrganizationResponse[] | null>(null);
@@ -187,6 +189,7 @@ function MobileSupport() {
             </select>
           </label>
         )}
+        {organizationId && <SupportAgents organizationId={organizationId} userId={user?.id} />}
       </header>
 
       {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
@@ -581,6 +584,7 @@ function DesktopSupport() {
               </select>
             </label>
           )}
+          {organizationId && <SupportAgents organizationId={organizationId} userId={user?.id} />}
           <div className="cx-support-layout-choice" role="group" aria-label={t('support.desktop.chatCount')}>
             {([2, 4] as const).map((count) => (
               <button key={count} type="button" aria-pressed={preferredChatCount === count}

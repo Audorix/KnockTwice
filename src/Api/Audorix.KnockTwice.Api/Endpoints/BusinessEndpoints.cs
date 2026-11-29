@@ -2,6 +2,7 @@ using Audorix.KnockTwice.Api.Identity;
 using Audorix.KnockTwice.Application.Common;
 using Audorix.KnockTwice.Application.Conversations;
 using Audorix.KnockTwice.Application.Organizations;
+using Audorix.KnockTwice.Application.Realtime;
 using Audorix.KnockTwice.Application.Widgets;
 using Audorix.KnockTwice.Contracts.V1.Business;
 using Audorix.KnockTwice.Domain.Conversations;
@@ -157,6 +158,17 @@ internal static class BusinessEndpoints
         });
     }
 
+    private static SupportAgentResponse ToResponse(SupportAgentView agent, IReadOnlySet<Guid> online) =>
+        new(ToUser(agent.User), agent.Availability.ToString().ToLowerInvariant(), online.Contains(agent.User.Id), agent.Capacity, agent.Load.Open, agent.Load.Pending);
+
+    private static SupportAvailability ParseAvailability(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "available" => SupportAvailability.Available,
+        "away" => SupportAvailability.Away,
+        "offline" => SupportAvailability.Offline,
+        _ => throw new RequestValidationException("availability", "support_availability_invalid"),
+    };
+
     private static void MapSupport(RouteGroupBuilder v1)
     {
         var support = v1.MapGroup("/organizations/{organizationId:guid}/support").RequireAuthorization().WithTags("Support");
@@ -167,6 +179,26 @@ internal static class BusinessEndpoints
             var names = (await widgets.ListForOrganizationAsync(organizationId, ct)).ToDictionary(w => w.Id, w => w.Name);
             return TypedResults.Ok(items.Select(i => ToResponse(i, names)).ToList());
         }).WithSummary("Website conversations: all of them for support agents and administrators, the caller's own for responders. Filter by status (open/pending/closed) and mine=true.");
+
+        support.MapGet("/agents", async (Guid organizationId, HttpContext http, ConversationService service, PresenceDirectory presence, CancellationToken ct) =>
+        {
+            var view = await service.ListSupportAgentsAsync(http.User.RequireUserId(), organizationId, ct);
+            var online = await presence.OnlineAmongAsync(view.Agents.Select(a => a.User.Id).ToList(), ct);
+            return TypedResults.Ok(new SupportAgentsResponse(view.Agents.Select(a => ToResponse(a, online)).ToList(), view.CanManage));
+        }).WithSummary("Support agents with availability (available/away/offline), whether they are connected, capacity and load (open and pending conversations assigned to them). Support staff only.");
+        support.MapPut("/me/availability", async (
+            Guid organizationId, SetSupportAvailabilityRequest request, HttpContext http, ConversationService service, PresenceDirectory presence, CancellationToken ct) =>
+        {
+            var agent = await service.SetSupportAvailabilityAsync(http.User.RequireUserId(), organizationId, ParseAvailability(request.Availability), ct);
+            return TypedResults.Ok(ToResponse(agent, await presence.OnlineAmongAsync([agent.User.Id], ct)));
+        }).WithSummary("Sets whether you take new support conversations in this organization: available, away or offline.");
+        support.MapPut("/agents/{agentUserId:guid}", async (
+            Guid organizationId, Guid agentUserId, SetSupportCapacityRequest request, HttpContext http, ConversationService service, PresenceDirectory presence, CancellationToken ct) =>
+        {
+            var agent = await service.SetSupportCapacityAsync(http.User.RequireUserId(), organizationId, agentUserId,
+                request.Capacity ?? throw new RequestValidationException("capacity", "support_capacity_invalid"), ct);
+            return TypedResults.Ok(ToResponse(agent, await presence.OnlineAmongAsync([agent.User.Id], ct)));
+        }).WithSummary("Sets an agent's capacity: the most open conversations they handle at once (1-50). People who manage support only.");
 
         support.MapGet("/inbox", async (
             Guid organizationId, string? status, bool? mine, string? assignment, string? q, string? sort, int? skip, int? take,

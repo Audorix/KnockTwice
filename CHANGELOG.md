@@ -8,6 +8,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Agent availability and capacity (Release 2, Phase 54).** Support agents set themselves
+  available, away or offline for new conversations (starting offline); people who manage support
+  set each agent's capacity (1-50 open conversations, default 5). The support page shows your
+  status and an agents panel with each agent's availability, connection and load (open and
+  pending conversations). New `organization_members` columns with migrations for both databases.
 - **Safe claiming and handoffs (Release 2, Phase 53).** Taking a support conversation that someone
   else already has is refused (`support_case_already_claimed`) instead of silently taking it over,
   so two agents picking up the same case at once never both get it. Assignments can be guarded by
@@ -187,6 +192,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Fixed
 
+- **PostgreSQL deadlocks between concurrent writers.** When two requests changed the same
+  conversation at once (for example two agents claiming it), PostgreSQL could pick one as a
+  deadlock victim and that request failed with a server error. Such a write is now treated as
+  lost and retried, so the claim that lost answers "already claimed".
 - **Rich-text editor and code copying.** Pasting several lines into the rich-text editor no longer
   makes each line very tall. *Copy code* falls back to the browser's copy command when clipboard
   access is refused, and says "Copy failed" (in red) when copying is not possible at all instead of

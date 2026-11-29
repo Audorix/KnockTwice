@@ -89,6 +89,30 @@ public sealed class BusinessRulesTests
     }
 
     [Fact]
+    public void Support_availability_starts_offline_capacity_is_bounded_and_losing_the_role_goes_offline()
+    {
+        var member = OrganizationMember.Join(Guid.NewGuid(), Org, Ana, OrganizationRole.Member, Now);
+        member.SetSupportAgent(true);
+        Assert.Equal((SupportAvailability.Offline, OrganizationMember.DefaultSupportCapacity), (member.SupportAvailability, member.SupportCapacity));
+
+        Assert.True(member.SetSupportAvailability(SupportAvailability.Available));
+        Assert.False(member.SetSupportAvailability(SupportAvailability.Available));
+        Assert.Throws<DomainRuleException>(() => member.SetSupportAvailability((SupportAvailability)42));
+
+        member.SetSupportCapacity(1);
+        member.SetSupportCapacity(OrganizationMember.MaxSupportCapacity);
+        Assert.Equal("support_capacity_invalid", Assert.Throws<DomainRuleException>(() => member.SetSupportCapacity(0)).Code);
+        Assert.Equal("support_capacity_invalid", Assert.Throws<DomainRuleException>(() => member.SetSupportCapacity(OrganizationMember.MaxSupportCapacity + 1)).Code);
+
+        member.SetSupportAgent(false);
+        Assert.Equal(SupportAvailability.Offline, member.SupportAvailability);
+        member.SetSupportAgent(true);
+        member.SetSupportAvailability(SupportAvailability.Away);
+        member.Revoke(Now);
+        Assert.Equal(SupportAvailability.Offline, member.SupportAvailability);
+    }
+
+    [Fact]
     public void Guest_invitations_expire_and_answer_once()
     {
         var invitation = GuestInvitation.Create(Guid.NewGuid(), Org, Guid.NewGuid(), " Gina@Partner.example ", Ana, Now);

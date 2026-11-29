@@ -4970,6 +4970,96 @@ button.cx-person:hover .cx-person-name {
   box-shadow: none;
 }
 
+/* Phase 54: your availability and the agents panel. */
+.cx-support-agents {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+}
+
+.cx-support-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.25rem 0 0.65rem;
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm);
+  background: var(--cx-surface);
+}
+
+.cx-support-availability .form-select {
+  border: 0;
+  background-color: transparent;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.cx-availability-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.3rem;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--cx-surface);
+  box-shadow: inset 0 0 0 2px var(--cx-text-muted);
+}
+
+.cx-availability-dot.is-available { background: var(--cx-ok); box-shadow: none; }
+.cx-availability-dot.is-away { background: #d4a017; box-shadow: none; }
+
+.cx-support-agents-panel > summary {
+  cursor: pointer;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm);
+  background: var(--cx-surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cx-support-agents-list {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  width: min(26rem, 90vw);
+  max-height: 60vh;
+  overflow: auto;
+  margin-top: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm);
+  background: var(--cx-surface);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+}
+
+.cx-support-agent {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+}
+
+.cx-support-agent + .cx-support-agent { border-top: 1px solid var(--cx-border); }
+
+.cx-support-agent-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cx-support-agent-full { color: var(--bs-danger-text-emphasis); font-weight: 600; }
+
+.cx-support-capacity {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.cx-support-capacity .form-control { width: 4.2rem; }
+
 .cx-support-filters {
   display: flex;
   flex-wrap: wrap;

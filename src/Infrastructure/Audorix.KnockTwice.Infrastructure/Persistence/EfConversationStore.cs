@@ -420,6 +420,19 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
             where c.WorkspaceId == workspaceId
             select c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyDictionary<Guid, SupportLoad>> CountSupportLoadAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var rows = await db.Conversations.AsNoTracking()
+            .Where(c => c.OrganizationId == organizationId && c.Type == ConversationType.Website && c.AssignedToUserId != null
+                && (c.SupportStatus == SupportStatus.Open || c.SupportStatus == SupportStatus.Pending))
+            .GroupBy(c => new { c.AssignedToUserId, c.SupportStatus })
+            .Select(g => new { g.Key.AssignedToUserId, g.Key.SupportStatus, Count = g.Count() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(r => r.AssignedToUserId!.Value).ToDictionary(
+            g => g.Key,
+            g => new SupportLoad(g.Where(r => r.SupportStatus == SupportStatus.Open).Sum(r => r.Count), g.Where(r => r.SupportStatus == SupportStatus.Pending).Sum(r => r.Count)));
+    }
+
     public async Task<IReadOnlyList<Conversation>> ListWebsiteConversationsAsync(Guid organizationId, SupportStatus? status, int limit, CancellationToken cancellationToken)
     {
         var query = db.Conversations.AsNoTracking().Where(c => c.OrganizationId == organizationId && c.Type == ConversationType.Website);

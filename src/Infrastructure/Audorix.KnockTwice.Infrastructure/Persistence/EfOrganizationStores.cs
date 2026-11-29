@@ -12,8 +12,9 @@ namespace Audorix.KnockTwice.Infrastructure.Persistence;
 internal static class SaveHelper
 {
     /// <summary>
-    /// Saves; a rejected write (typically a unique index losing a race) discards the unit of work and
-    /// returns false so the use case can answer with a conflict instead of a server error.
+    /// Saves; a rejected write (typically a unique index losing a race, or a deadlock between two
+    /// concurrent writers) discards the unit of work and returns false so the use case can retry or
+    /// answer with a conflict instead of a server error.
     /// </summary>
     public static async Task<bool> TrySaveChangesAsync(this ChatXDbContext db, CancellationToken cancellationToken)
     {
@@ -24,6 +25,14 @@ internal static class SaveHelper
         }
         catch (DbUpdateException)
         {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+        catch (InvalidOperationException ex) when (ex.InnerException is DbUpdateException)
+        {
+            // PostgreSQL reports a deadlock victim (40P01) or serialization failure as a "transient
+            // failure" wrapping the DbUpdateException. Its transaction was rolled back entirely, so
+            // it is a lost write like any other: discard and let the use case retry or conflict.
             db.ChangeTracker.Clear();
             return false;
         }

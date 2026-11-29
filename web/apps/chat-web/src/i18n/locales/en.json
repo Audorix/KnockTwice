@@ -530,7 +530,10 @@
     "handle_invalid": "That display ID is not valid. Use 3 to 30 letters, digits, dots or underscores.",
     "handle_taken": "That display ID is already taken.",
     "support_case_already_claimed": "Someone else has already taken this conversation. It now shows who has it.",
-    "support_case_assignment_changed": "Someone else changed who handles this conversation in the meantime. It now shows the current assignee."
+    "support_case_assignment_changed": "Someone else changed who handles this conversation in the meantime. It now shows the current assignee.",
+    "support_capacity_invalid": "Capacity must be between 1 and 50 open conversations.",
+    "support_availability_invalid": "Choose available, away or offline.",
+    "support_agent_not_found": "This person is not a support agent of the organization."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1488,6 +1491,21 @@
       "note": "Handoff note (optional, internal)",
       "notePlaceholder": "What has been done, what is still open…",
       "confirm": "Transfer"
+    },
+    "agents": {
+      "yourStatus": "Your status for new conversations",
+      "availability": {
+        "available": "Available",
+        "away": "Away",
+        "offline": "Offline"
+      },
+      "title": "Agents: {{available}} of {{total}} available",
+      "listLabel": "Support agents",
+      "none": "No support agents yet.",
+      "notConnected": "not connected",
+      "load": "{{open}} of {{capacity}} open · {{pending}} pending",
+      "capacityFor": "Most open conversations for {{name}}",
+      "saveCapacity": "Save"
     }
   },
   "business": {

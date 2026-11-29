@@ -158,7 +158,7 @@ permissions (Release 1), and visitor reconnects. The planned phases:
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 53 | Safe claiming and handoffs: no silent take-over, guarded assignment, transfers with a handoff note | **Done** |
-| 54 | Agent availability (available / away / offline) and capacity (maximum open cases), agent load on the support page | Planned |
+| 54 | Agent availability (available / away / offline) and capacity (maximum open cases), agent load on the support page | **Done** |
 | 55 | Automatic routing: new cases to an available agent with spare capacity, otherwise queued and assigned when someone frees up (on the existing routing transport) | Planned |
 | 56 | Business hours, offline intake (message and reply address), readable case references, "waiting for an agent" in the widget | Planned |
 | 57 | Install check per allowed site and an owner test conversation | Planned |

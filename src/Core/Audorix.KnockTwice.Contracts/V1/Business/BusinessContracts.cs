@@ -111,6 +111,15 @@ public sealed record SupportInboxCountsResponse(int Open, int Pending, int Close
 public sealed record SupportInboxPageResponse(IReadOnlyList<SupportInboxItemResponse> Items, int Total, SupportInboxCountsResponse Counts);
 
 /// <summary>An internal note: visible to the support team, never to the customer.</summary>
+/// <summary>Phase 54. <paramref name="Availability"/>: available, away or offline. <paramref name="Online"/>: connected right now.</summary>
+public sealed record SupportAgentResponse(UserSummaryResponse User, string Availability, bool Online, int Capacity, int OpenCases, int PendingCases);
+
+public sealed record SupportAgentsResponse(IReadOnlyList<SupportAgentResponse> Agents, bool CanManage);
+
+public sealed record SetSupportAvailabilityRequest(string? Availability);
+
+public sealed record SetSupportCapacityRequest(int? Capacity);
+
 public sealed record SupportNoteResponse(Guid Id, Guid ConversationId, UserSummaryResponse? Author, string Body, DateTimeOffset CreatedAtUtc);
 
 public sealed record CreateSupportNoteRequest(string? Body);
