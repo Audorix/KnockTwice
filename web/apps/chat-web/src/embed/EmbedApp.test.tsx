@@ -123,6 +123,79 @@ describe('EmbedApp', () => {
     expect(sessionBodies).toHaveLength(1);
   });
 
+  it('outside business hours asks for an email with the message and shows the case reference (Phase 56)', async () => {
+    window.localStorage.clear();
+    const calls: string[] = [];
+    let thread = { conversationId: null as string | null, visitorUserId: 'v-user', items: [] as unknown[], nextCursor: null, hasMore: false,
+      responders: [] as unknown[], lastReadSequence: 0, case: null as unknown };
+    const supportCase = { caseNumber: 7, status: 'open', assignedTo: null, queuePosition: 1, replyEmail: null as string | null };
+    mockFetch({
+      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, { ...config, open: false, opensAtUtc: '2026-11-30T08:00:00Z' }),
+      [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
+        json(200, { token: 'tok-9', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-9', displayName: 'Visitor 9', identified: false }),
+      'GET /api/v1/widget/visitor/conversation': () => json(200, thread),
+      'POST /api/v1/widget/visitor/messages': (init) => {
+        const body = JSON.parse(String(init?.body)) as { body: string };
+        calls.push(`message ${body.body}`);
+        const sent = entry(1, 'v-user', body.body);
+        thread = { ...thread, conversationId: 'c-7', items: [sent], responders: [ben], case: supportCase };
+        return json(201, sent);
+      },
+      'PUT /api/v1/widget/visitor/reply-address': (init) => {
+        const { email } = JSON.parse(String(init?.body)) as { email: string };
+        calls.push(`email ${email}`);
+        supportCase.replyEmail = email;
+        thread = { ...thread, case: supportCase };
+        return json(200, supportCase);
+      },
+    });
+    const user = userEvent.setup();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={fakeBridge().bridge} realtimeFactory={fakeRealtime} />);
+    await user.click(await screen.findByRole('button', { name: 'Open chat' }));
+    expect(await screen.findByText(/We are away right now/)).toBeInTheDocument();
+
+    // The message is not sent without an address to answer at.
+    await user.type(screen.getByLabelText('Write a message'), 'Do you ship to Spain?{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please enter an email address');
+    expect(calls).toEqual([]);
+
+    await user.type(screen.getByLabelText('Your email, so we can answer you'), 'dora@example.org');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(calls).toEqual(['message Do you ship to Spain?', 'email dora@example.org']));
+    expect(await screen.findByText('Your case: #7')).toBeInTheDocument();
+    expect(screen.getByText(/We will also answer at dora@example.org/)).toBeInTheDocument();
+  });
+
+  it('shows the place in the queue while waiting and who answers once assigned (Phase 56)', async () => {
+    window.localStorage.clear();
+    let supportCase: Record<string, unknown> = { caseNumber: 3, status: 'open', assignedTo: null, queuePosition: 2, replyEmail: 'dora@example.org' };
+    let onUpdated: (() => void) | undefined;
+    const thread = () => ({ conversationId: 'c-3', visitorUserId: 'v-user', items: [entry(1, 'v-user', 'Hello?')], nextCursor: null, hasMore: false,
+      responders: [ben], lastReadSequence: 1, case: supportCase });
+    mockFetch({
+      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, { ...config, open: true, opensAtUtc: null }),
+      [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
+        json(200, { token: 'tok-3', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-3', displayName: 'Visitor 3', identified: false }),
+      'GET /api/v1/widget/visitor/conversation': () => json(200, thread()),
+    });
+    const realtime = (_token: () => string, handlers: { onUpdated?: () => void }) => {
+      onUpdated = handlers.onUpdated;
+      return fakeRealtime();
+    };
+    const user = userEvent.setup();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={fakeBridge().bridge} realtimeFactory={realtime} />);
+    await user.click(await screen.findByRole('button', { name: 'Open chat' }));
+    expect(await screen.findByText('Waiting for an agent. You are number 2 in line.')).toBeInTheDocument();
+    expect(screen.getByText('Your case: #3')).toBeInTheDocument();
+
+    // Routing assigned Ben: the case update arrives over the realtime connection.
+    supportCase = { ...supportCase, assignedTo: ben, queuePosition: null };
+    await waitFor(() => expect(onUpdated).toBeDefined());
+    onUpdated!();
+    expect(await screen.findByText('Ben is answering you')).toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for an agent/)).not.toBeInTheDocument();
+  });
+
   it('stays hidden when the widget is unavailable', async () => {
     mockFetch({ [`GET /api/v1/widget/${widgetId}/config`]: () => json(404, { code: 'widget_not_found' }) });
     const { bridge, send } = fakeBridge();

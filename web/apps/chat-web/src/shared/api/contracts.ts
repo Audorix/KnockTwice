@@ -614,6 +614,25 @@ export interface WidgetResponse {
   responders: UserSummary[];
   createdAtUtc: string;
   updatedAtUtc: string;
+  /** Phase 56: when the team answers. */
+  businessHours?: WidgetBusinessHours;
+}
+
+export type Weekday = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
+/** One open day; times `HH:mm` (`24:00` closes at midnight). */
+export interface WidgetBusinessDay {
+  day: Weekday;
+  opens: string;
+  closes: string;
+}
+
+/** Phase 56. `enabled` false: the team answers at any time. Days not listed are closed. */
+export interface WidgetBusinessHours {
+  enabled: boolean;
+  /** IANA id, e.g. Europe/Madrid. */
+  timeZone: string;
+  days: WidgetBusinessDay[];
 }
 
 /** Returned once on creation and on secret rotation. */
@@ -634,6 +653,7 @@ export interface UpdateWidgetRequest {
   allowedOrigins?: string[];
   enabled?: boolean;
   responderIds?: string[];
+  businessHours?: { enabled: boolean; timeZone?: string; days?: WidgetBusinessDay[] };
 }
 
 export interface WidgetConfigResponse {
@@ -646,6 +666,21 @@ export interface WidgetConfigResponse {
   allowAnonymous: boolean;
   /** 0 when attachments are off. */
   maxFileSize: number;
+  /** Phase 56: inside business hours (always true without them). */
+  open?: boolean;
+  /** Phase 56: the next opening while closed. */
+  opensAtUtc?: string | null;
+}
+
+/** Phase 56: the visitor's case. */
+export interface VisitorCaseResponse {
+  /** Shown as #1042. */
+  caseNumber: number | null;
+  status: SupportStatus;
+  assignedTo: UserSummary | null;
+  /** While waiting for an agent: 1 for the next to be assigned. */
+  queuePosition: number | null;
+  replyEmail: string | null;
 }
 
 export interface VisitorSessionResponse {
@@ -664,6 +699,7 @@ export interface VisitorConversationResponse {
   hasMore: boolean;
   responders: UserSummary[];
   lastReadSequence: number;
+  case?: VisitorCaseResponse | null;
 }
 
 // ---- Business communication (Phase 11) ----------------------------------------------------
@@ -766,6 +802,10 @@ export interface SupportConversationResponse {
   lastActivityAtUtc: string;
   /** What the conversation is about, set by support staff. */
   subject?: string | null;
+  /** Phase 56: readable reference, shown as #1042. */
+  caseNumber?: number | null;
+  /** Phase 56: where the visitor asked to be answered by email (not verified). */
+  replyEmail?: string | null;
 }
 
 export interface SupportInboxItemResponse {

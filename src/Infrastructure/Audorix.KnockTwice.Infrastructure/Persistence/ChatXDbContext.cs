@@ -109,14 +109,60 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        AssignCaseNumbersAsync(sync: true, CancellationToken.None).GetAwaiter().GetResult();
         StampCreationTicks();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        await AssignCaseNumbersAsync(sync: false, cancellationToken).ConfigureAwait(false);
         StampCreationTicks();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives new website conversations their case number (Phase 56). The organization's counter is
+    /// raised with one atomic UPDATE … RETURNING per organization, outside the save, so concurrent
+    /// saves never get the same number; a save that then fails leaves a gap, which is harmless.
+    /// An organization added in the same save takes its numbers from its own (new) counter.
+    /// </summary>
+    private async Task AssignCaseNumbersAsync(bool sync, CancellationToken cancellationToken)
+    {
+        var groups = ChangeTracker.Entries<Domain.Conversations.Conversation>()
+            .Where(e => e.State == EntityState.Added && e.Entity.Type == Domain.Conversations.ConversationType.Website
+                && e.Entity.OrganizationId is not null && e.Entity.CaseNumber is null)
+            .Select(e => e.Entity)
+            .GroupBy(c => c.OrganizationId!.Value)
+            .ToList();
+        foreach (var group in groups)
+        {
+            var count = group.Count();
+            long first;
+            var added = ChangeTracker.Entries<Domain.Organizations.Organization>()
+                .FirstOrDefault(e => e.State == EntityState.Added && e.Entity.Id == group.Key);
+            if (added is not null)
+            {
+                first = added.Entity.ReserveSupportCaseNumbers(count);
+            }
+            else
+            {
+                var query = Database.SqlQuery<long>(
+                    $"UPDATE organizations SET support_case_counter = support_case_counter + {count} WHERE id = {group.Key} RETURNING support_case_counter AS \"Value\"");
+                var last = sync ? query.AsEnumerable().ToList() : await query.ToListAsync(cancellationToken).ConfigureAwait(false);
+                if (last.Count != 1)
+                {
+                    continue; // the organization is gone; the save fails on its foreign key
+                }
+
+                first = last[0] - count + 1;
+            }
+
+            foreach (var conversation in group.OrderBy(c => c.CreatedAtUtc).ThenBy(c => c.Id))
+            {
+                conversation.AssignCaseNumber(first++);
+            }
+        }
     }
 
     public DbSet<Search.SearchQueueItem> SearchQueue => Set<Search.SearchQueueItem>();

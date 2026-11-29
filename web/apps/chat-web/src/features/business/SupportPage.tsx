@@ -727,7 +727,10 @@ function SupportListItem({ item, selected, onOpen, onClaim }: {
             <time className="cx-meta" dateTime={at} title={new Date(at).toLocaleString(i18n.language)}>{ago(at, t, i18n.language)}</time>
             {c.unreadCount > 0 && <span className="cx-support-unread"><span className="visually-hidden">{t('support.unread', { count: c.unreadCount })}</span></span>}
           </span>
-          <span className="cx-support-item-title">{item.title ?? t('support.untitled')}</span>
+          <span className="cx-support-item-title">
+            {c.caseNumber ? <span className="cx-support-case-number">{t('support.caseNumber', { number: c.caseNumber })}</span> : null}
+            {item.title ?? t('support.untitled')}
+          </span>
           {item.lastMessage && (
             <span className="cx-support-item-preview">{item.lastMessage.text || t('support.files')}</span>
           )}
@@ -931,7 +934,15 @@ function SupportConversation({
           ) : (
             <h2 className="cx-support-subject">{title}</h2>
           )}
-          <p className="cx-muted mb-0">{c.visitorName} · {channel}</p>
+          <p className="cx-muted mb-0">
+            {c.caseNumber ? `${t('support.caseNumber', { number: c.caseNumber })} · ` : ''}{c.visitorName} · {channel}
+          </p>
+          {c.replyEmail && (
+            <p className="cx-muted small mb-0 cx-support-reply-email">
+              {t('support.replyEmail')} <a href={`mailto:${c.replyEmail}`}>{c.replyEmail}</a>
+              {' '}<span title={t('support.replyEmailHint')}>({t('support.replyEmailUnverified')})</span>
+            </p>
+          )}
         </div>
         <div className="cx-support-head-actions">
           {onToggleMaximize && (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ConversationEntryResponse, MessageAttachmentResponse, UserSummary, WidgetConfigResponse } from '../shared/api/contracts';
+import type { ConversationEntryResponse, MessageAttachmentResponse, UserSummary, VisitorCaseResponse, WidgetConfigResponse } from '../shared/api/contracts';
 import { ApiError } from '../shared/api/httpClient';
 import { RichText } from '../shared/richText';
 import { HostBridge, type HostCommand } from './hostBridge';
@@ -26,7 +26,12 @@ interface Thread {
   lastReadSequence: number;
   nextCursor: string | null;
   hasMore: boolean;
+  /** Phase 56: reference, queue place, who answers, reply address. */
+  supportCase: VisitorCaseResponse | null;
 }
+
+/** A light check before sending; the server validates for real. */
+export const looksLikeEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 /** The `sub` claim of an identity token, read without verification, only to notice a different person. */
 export function tokenSubject(token: string | null | undefined): string | null {
@@ -75,6 +80,8 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [typing, setTyping] = useState<Set<string>>(new Set());
+  const [email, setEmail] = useState('');
+  const [editingEmail, setEditingEmail] = useState(false);
   const hostToken = useRef<string | null>(null);
   const sessionRef = useRef(session);
   const realtime = useRef<VisitorRealtime | null>(null);
@@ -163,6 +170,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
       lastReadSequence: view.lastReadSequence,
       nextCursor: view.nextCursor,
       hasMore: view.hasMore,
+      supportCase: view.case ?? null,
     }));
     return view;
   }, [withSession]);
@@ -181,6 +189,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
           return next;
         }),
       onRead: () => undefined,
+      onUpdated: () => void loadThread().catch(() => undefined),
       onReconnected: () => void loadThread().catch(() => undefined),
     };
     const client = realtimeFactory
@@ -298,11 +307,29 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
     if (list && open) list.scrollTop = list.scrollHeight;
   }, [messages.length, open, typing.size]);
 
+  // ---- Offline intake (Phase 56) ---------------------------------------------------------------------
+  const closed = ready?.open === false;
+  const supportCase = thread?.supportCase ?? null;
+  const waiting = !!thread?.conversationId && supportCase?.status === 'open' && !supportCase.assignedTo;
+  // Anonymous visitors are asked where to answer by email while the team is away or busy.
+  const askEmail = !session?.identified && (closed || waiting) && (!supportCase?.replyEmail || editingEmail);
+  const emailRequired = askEmail && closed && !supportCase?.replyEmail;
+
+  const saveEmail = async (value: string) => {
+    const view = await withSession((token) => widgetApi.setReplyEmail(token, value.trim() || null));
+    setThread((current) => (current ? { ...current, supportCase: view } : current));
+    setEditingEmail(false);
+  };
+
   // ---- Sending ------------------------------------------------------------------------------------
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
     const body = draft.trim();
     if ((!body && files.length === 0) || busy) return;
+    if (emailRequired && !looksLikeEmail(email)) {
+      setProblem(t('embed.emailNeeded'));
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -312,6 +339,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
       setFiles([]);
       void realtime.current?.typing(false);
       setThread((current) => (current ? { ...current, items: mergeEntries(current.items, [sent]) } : current));
+      if (askEmail && looksLikeEmail(email)) await saveEmail(email);
       if (!thread?.conversationId) {
         await loadThread();
         await connect();
@@ -387,7 +415,9 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
           <div className="chatx-header-text">
             <h1 className="chatx-title">{ready.title}</h1>
             <p className="chatx-subtitle">
-              {thread?.responders.length ? t('embed.answeredBy', { names: thread.responders.map((r) => r.displayName).join(', ') }) : t('embed.subtitle')}
+              {supportCase?.assignedTo
+                ? t('embed.assignedTo', { name: supportCase.assignedTo.displayName })
+                : thread?.responders.length ? t('embed.answeredBy', { names: thread.responders.map((r) => r.displayName).join(', ') }) : t('embed.subtitle')}
             </p>
           </div>
           <div className="chatx-avatars" aria-hidden="true">
@@ -397,6 +427,47 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
             <CloseGlyph />
           </button>
         </header>
+
+        {(closed || waiting || supportCase?.caseNumber) && (
+          <div className="chatx-status" role="status">
+            {closed && (
+              <p className="chatx-status-line">
+                {ready.opensAtUtc
+                  ? t('embed.closed', { when: new Date(ready.opensAtUtc).toLocaleString(language, { weekday: 'long', hour: '2-digit', minute: '2-digit' }) })
+                  : t('embed.closedNoTime')}
+              </p>
+            )}
+            {waiting && !closed && (
+              <p className="chatx-status-line">
+                {supportCase?.queuePosition ? t('embed.waitingPosition', { position: supportCase.queuePosition }) : t('embed.waiting')}
+              </p>
+            )}
+            {supportCase?.caseNumber && <p className="chatx-status-case">{t('embed.caseReference', { number: supportCase.caseNumber })}</p>}
+            {supportCase?.replyEmail && !editingEmail && (
+              <p className="chatx-status-case">
+                {t('embed.replyByEmail', { email: supportCase.replyEmail })}{' '}
+                <button type="button" className="chatx-link" onClick={() => { setEmail(supportCase.replyEmail ?? ''); setEditingEmail(true); }}>
+                  {t('embed.changeEmail')}
+                </button>
+              </p>
+            )}
+            {askEmail && thread?.conversationId && (
+              <form className="chatx-email-form" onSubmit={(e) => {
+                e.preventDefault();
+                if (!looksLikeEmail(email)) { setProblem(t('embed.emailNeeded')); return; }
+                setProblem(null);
+                void saveEmail(email).catch((error: unknown) => setProblem(errorText(error)));
+              }}>
+                <label className="chatx-email-label" htmlFor="chatx-reply-email">{t('embed.emailLabel')}</label>
+                <div className="chatx-email-row">
+                  <input id="chatx-reply-email" className="chatx-email" type="email" autoComplete="email" maxLength={254} value={email}
+                    placeholder={t('embed.emailPlaceholder')} onChange={(e) => setEmail(e.target.value)} />
+                  <button type="submit" className="chatx-email-save">{t('embed.saveEmail')}</button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
 
         <div className="chatx-messages" ref={listRef} role="log" aria-live="polite" aria-label={t('embed.messages')}>
           {ready.welcomeMessage && (
@@ -431,6 +502,13 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
         {problem && <p className="chatx-problem" role="alert">{problem}</p>}
 
         <form className="chatx-composer" onSubmit={(e) => void send(e)}>
+          {askEmail && !thread?.conversationId && (
+            <div className="chatx-email-first">
+              <label className="chatx-email-label" htmlFor="chatx-first-email">{emailRequired ? t('embed.emailRequiredLabel') : t('embed.emailLabel')}</label>
+              <input id="chatx-first-email" className="chatx-email" type="email" autoComplete="email" maxLength={254} value={email} required={emailRequired}
+                placeholder={t('embed.emailPlaceholder')} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+          )}
           {files.length > 0 && (
             <ul className="chatx-files" aria-label={t('embed.attached')}>
               {files.map((f) => (

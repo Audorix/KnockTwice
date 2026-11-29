@@ -5266,6 +5266,18 @@ button.cx-person:hover .cx-person-name {
   background: var(--cx-ok);
 }
 
+/* Phase 56: readable case reference before the title. */
+.cx-support-case-number {
+  margin-right: 0.35rem;
+  color: var(--cx-text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-support-reply-email a {
+  word-break: break-all;
+}
+
 .cx-support-item-title {
   overflow: hidden;
   font-weight: 600;
@@ -9703,3 +9715,16 @@ button.cx-person:hover .cx-person-name {
     padding: 1rem 0.75rem;
   }
 }
+
+/* Phase 56: widget business hours. */
+.cx-business-hours-zone { max-width: 20rem; }
+.cx-business-hours-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: 2.25rem;
+}
+.cx-business-hours-day .form-check { min-width: 8.5rem; margin-bottom: 0; }
+.cx-business-hours-times { display: inline-flex; align-items: center; gap: 0.4rem; }
+.cx-business-hours-times .form-control { width: 7.5rem; }

@@ -10,7 +10,7 @@ namespace Audorix.KnockTwice.Application.Conversations;
 public sealed record SupportItemView(Conversation Conversation, bool Participating, int UnreadCount, UserSummary? Assignee);
 
 /// <param name="Status">Null for every status.</param>
-/// <param name="Search">Matched against the customer's name and the subject.</param>
+/// <param name="Search">Matched against the customer's name, the subject and the case number (<c>1042</c> or <c>#1042</c>).</param>
 /// <param name="OldestFirst">Longest-waiting first (least recent activity); otherwise most recent first.</param>
 /// <param name="Assigned">True: assigned to someone; false: unassigned; null: either.</param>
 public sealed record SupportInboxQuery(SupportStatus? Status, bool AssignedToMe, string? Search, bool OldestFirst, int Skip, int Take, bool? Assigned = null);
@@ -105,7 +105,8 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
             .Where(c => fullInbox || (access.CanReadParticipating && mine.GetValueOrDefault(c.Id) is { IsActive: true }))
             .Where(c => string.IsNullOrEmpty(text)
                 || (c.Title?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false)
-                || (c.Subject?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false))
+                || (c.Subject?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false)
+                || MatchesCaseNumber(c, text))
             .ToList();
         var unassignedOpen = visible.Count(c => c.SupportStatus == SupportStatus.Open && c.AssignedToUserId is null);
         var matching = visible

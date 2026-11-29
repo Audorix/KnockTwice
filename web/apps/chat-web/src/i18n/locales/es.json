@@ -531,6 +531,10 @@
     "handle_taken": "Ese ID visible ya está en uso.",
     "support_case_already_claimed": "Otra persona ya ha tomado esta conversación. Ahora se muestra quién la tiene.",
     "support_case_assignment_changed": "Otra persona cambió mientras tanto quién atiende esta conversación. Ahora se muestra la persona asignada.",
+    "widget_business_hours_invalid": "Escribe el horario como 09:00-17:00, con el cierre después de la apertura, una vez por día.",
+    "widget_business_hours_empty": "Elige al menos un día abierto.",
+    "widget_time_zone_invalid": "Elige una zona horaria como Europe/Madrid.",
+    "reply_email_invalid": "Escribe una dirección de correo como nombre@ejemplo.org.",
     "support_capacity_invalid": "La capacidad debe estar entre 1 y 50 conversaciones abiertas.",
     "support_availability_invalid": "Elija disponible, ausente o desconectado.",
     "support_agent_not_found": "Esta persona no es agente de soporte de la organización."
@@ -1177,6 +1181,24 @@
     "pushUnavailable": "Las notificaciones con Knock Twice cerrado no están disponibles en este navegador o en esta instalación."
   },
   "widgets": {
+    "hours": {
+      "title": "Horario de atención",
+      "enabled": "Responder solo en horario de atención",
+      "hint": "Fuera de este horario el chat pide a los visitantes un mensaje y una dirección de correo, y muestra cuándo volvéis.",
+      "timeZone": "Zona horaria",
+      "closed": "Cerrado",
+      "opens": "Apertura del {{day}}",
+      "closes": "Cierre del {{day}}",
+      "days": {
+        "monday": "lunes",
+        "tuesday": "martes",
+        "wednesday": "miércoles",
+        "thursday": "jueves",
+        "friday": "viernes",
+        "saturday": "sábado",
+        "sunday": "domingo"
+      }
+    },
     "title": "Chat del sitio web",
     "intro": "Pon un chat en tu sitio web. Los visitantes escriben a las personas que elijas y sus conversaciones aparecen en la lista de chats de esas personas.",
     "none": "Todavía no hay chats de sitio web.",
@@ -1243,7 +1265,21 @@
     "download": "Descargar {{name}}",
     "notice": "Los mensajes se guardan para que el equipo pueda responderte, también más tarde en este dispositivo.",
     "noticeIdentified": "Sesión iniciada como {{name}}. Los mensajes se guardan para que el equipo pueda responderte.",
+    "assignedTo": "{{name}} te está atendiendo",
+    "closed": "Ahora no estamos. Déjanos un mensaje y tu correo; respondemos a partir del {{when}}.",
+    "closedNoTime": "Ahora no estamos. Déjanos un mensaje y tu correo y responderemos en cuanto volvamos.",
+    "waiting": "Esperando a un agente.",
+    "waitingPosition": "Esperando a un agente. Eres el número {{position}} en la cola.",
+    "caseReference": "Tu caso: #{{number}}",
+    "replyByEmail": "También responderemos a {{email}}.",
+    "changeEmail": "Cambiar",
+    "emailLabel": "Tu correo, por si te vas antes de que respondamos (opcional)",
+    "emailRequiredLabel": "Tu correo, para poder responderte",
+    "emailPlaceholder": "nombre@ejemplo.org",
+    "saveEmail": "Guardar",
+    "emailNeeded": "Escribe una dirección de correo como nombre@ejemplo.org.",
     "errors": {
+      "reply_email_invalid": "Escribe una dirección de correo como nombre@ejemplo.org.",
       "generic": "Algo salió mal. Inténtalo de nuevo.",
       "network": "Parece que no tienes conexión. Inténtalo de nuevo.",
       "tooMany": "Demasiado a la vez. Espera un momento e inténtalo de nuevo.",
@@ -1493,6 +1529,10 @@
       "notePlaceholder": "Qué se ha hecho y qué queda pendiente…",
       "confirm": "Transferir"
     },
+    "caseNumber": "#{{number}}",
+    "replyEmail": "Responder por correo:",
+    "replyEmailUnverified": "indicado por el visitante",
+    "replyEmailHint": "El visitante escribió esta dirección; no está verificada. Todavía no se envían respuestas por correo desde aquí.",
     "agents": {
       "yourStatus": "Su estado para nuevas conversaciones",
       "availability": {

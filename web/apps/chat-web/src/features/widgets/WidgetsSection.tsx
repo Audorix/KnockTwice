@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { BusinessHoursEditor, hoursForm, hoursRequest } from './BusinessHoursEditor';
 import { useTranslation } from 'react-i18next';
 import type { UserSummary, WidgetLanguage, WidgetPosition, WidgetResponse } from '../../shared/api/contracts';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
@@ -137,6 +138,7 @@ function WidgetEditor({
     origins: widget.allowedOrigins.join('\n'),
     responderIds: widget.responders.map((r) => r.id),
     enabled: widget.enabled,
+    hours: hoursForm(widget.businessHours),
   }));
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
@@ -161,6 +163,7 @@ function WidgetEditor({
         allowedOrigins: form.origins.split(/\s+/).map((o) => o.trim()).filter(Boolean),
         responderIds: form.responderIds,
         enabled: form.enabled,
+        businessHours: hoursRequest(form.hours),
       });
       onSaved(result);
       setForm((current) => ({ ...current, origins: result.allowedOrigins.join('\n'), enabled: result.enabled }));
@@ -285,6 +288,8 @@ function WidgetEditor({
           </div>
         ))}
       </fieldset>
+
+      <BusinessHoursEditor value={form.hours} onChange={(hours) => set('hours', hours)} />
 
       <div className="form-check form-switch mb-2">
         <input id="widget-anonymous" className="form-check-input" type="checkbox" role="switch" checked={form.allowAnonymous} onChange={(e) => set('allowAnonymous', e.target.checked)} />

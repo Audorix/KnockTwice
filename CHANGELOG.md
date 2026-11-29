@@ -8,6 +8,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Business hours, offline intake and case references (Release 2, Phase 56).** Website
+  conversations get a readable number per organization (`#1042`), shown to visitors and staff and
+  searchable in the inbox. Widgets can have business hours in a time zone; outside them the chat
+  says when the team is back and asks anonymous visitors for an email address with their message,
+  which staff see on the case. While waiting, visitors see their place in line, and the name of the
+  agent as soon as someone takes the case.
 - **Automatic routing (Release 2, Phase 55).** New website conversations go to an available,
   connected support agent below capacity (fewest open conversations first, then whoever waited
   longest). Otherwise they wait in the queue and are assigned as soon as capacity is freed, an

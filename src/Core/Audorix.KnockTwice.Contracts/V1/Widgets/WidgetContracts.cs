@@ -21,7 +21,20 @@ public sealed record WidgetResponse(
     IReadOnlyList<string> AllowedOrigins,
     IReadOnlyList<UserSummaryResponse> Responders,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    WidgetBusinessHoursResponse? BusinessHours = null);
+
+/// <summary>One open day (Phase 56). <paramref name="Day"/>: <c>monday</c> … <c>sunday</c>; times <c>HH:mm</c> (<c>24:00</c> closes at midnight).</summary>
+public sealed record WidgetBusinessDay(string Day, string Opens, string Closes);
+
+/// <summary>
+/// When the widget's team answers (Phase 56). <paramref name="Enabled"/> false: at any time.
+/// <paramref name="TimeZone"/>: IANA id such as <c>Europe/Madrid</c>. Days not listed are closed.
+/// </summary>
+public sealed record WidgetBusinessHoursResponse(bool Enabled, string TimeZone, IReadOnlyList<WidgetBusinessDay> Days);
+
+/// <summary>Phase 56. <paramref name="Enabled"/> false removes the hours (the time zone is kept when given).</summary>
+public sealed record WidgetBusinessHoursRequest(bool Enabled, string? TimeZone, IReadOnlyList<WidgetBusinessDay>? Days);
 
 /// <summary>Returned once when a widget is created or its secret replaced. Store the secret on your server only.</summary>
 public sealed record WidgetSecretResponse(WidgetResponse Widget, string SigningSecret);
@@ -39,11 +52,26 @@ public sealed record UpdateWidgetRequest(
     bool? AllowAnonymous,
     IReadOnlyList<string>? AllowedOrigins,
     bool? Enabled,
-    IReadOnlyList<Guid>? ResponderIds);
+    IReadOnlyList<Guid>? ResponderIds,
+    WidgetBusinessHoursRequest? BusinessHours = null);
 
 /// <summary>Public widget configuration for the embedded chat. Contains no secrets.</summary>
+/// <param name="Open">Phase 56: inside business hours (always true without them).</param>
+/// <param name="OpensAtUtc">Phase 56: the next opening while closed.</param>
 public sealed record WidgetConfigResponse(
-    Guid Id, string Title, string? WelcomeMessage, string AccentColor, string Position, string DefaultLanguage, bool AllowAnonymous, long MaxFileSize);
+    Guid Id, string Title, string? WelcomeMessage, string AccentColor, string Position, string DefaultLanguage, bool AllowAnonymous, long MaxFileSize,
+    bool Open = true, DateTimeOffset? OpensAtUtc = null);
+
+/// <summary>
+/// The visitor's case (Phase 56). <paramref name="CaseNumber"/>: shown as <c>#1042</c>.
+/// <paramref name="Status"/>: <c>open</c>, <c>pending</c> or <c>closed</c>. <paramref name="QueuePosition"/>:
+/// while waiting for an agent, 1 for the next to be assigned. <paramref name="ReplyEmail"/>: where the
+/// visitor asked to be answered by email.
+/// </summary>
+public sealed record VisitorCaseResponse(long? CaseNumber, string Status, UserSummaryResponse? AssignedTo, int? QueuePosition, string? ReplyEmail);
+
+/// <summary>Phase 56: an address to be answered at by email; null or empty removes it.</summary>
+public sealed record VisitorReplyEmailRequest(string? Email);
 
 /// <summary>Origins allowed to frame the widget (used by the web server for <c>frame-ancestors</c>).</summary>
 public sealed record WidgetFramePolicyResponse(IReadOnlyList<string> FrameAncestors);
@@ -63,6 +91,7 @@ public sealed record VisitorConversationResponse(
     string? NextCursor,
     bool HasMore,
     IReadOnlyList<UserSummaryResponse> Responders,
-    long LastReadSequence);
+    long LastReadSequence,
+    VisitorCaseResponse? Case = null);
 
 public sealed record VisitorMessageRequest(string? ClientMessageId, string? Body, IReadOnlyList<Guid>? AttachmentIds);

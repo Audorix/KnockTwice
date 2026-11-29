@@ -86,4 +86,39 @@ describe('WidgetsSection', () => {
     expect(stage).toHaveAttribute('data-position', 'left');
     expect(stage).toHaveStyle({ '--cx-widget-preview-accent': '#bb2211' });
   });
+  it('edits business hours in the widget time zone (Phase 56)', async () => {
+    let saved: Record<string, unknown> | null = null;
+    const withHours = { ...widget, businessHours: { enabled: true, timeZone: 'Europe/Madrid', days: [{ day: 'monday', opens: '09:00', closes: '17:00' }] } };
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      [`GET /api/v1/organizations/${org}/widgets`]: () => json(200, [withHours]),
+      [`PUT /api/v1/organizations/${org}/widgets/w-1`]: (init) => {
+        saved = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return json(200, { ...withHours, businessHours: saved.businessHours });
+      },
+    });
+    const user = userEvent.setup();
+    render(<WidgetsSection organizationId={org} members={[ana]} />);
+    await user.click(await screen.findByRole('button', { name: 'Configure' }));
+    const editor = screen.getByRole('form', { name: 'Settings of Shop' });
+
+    expect(within(editor).getByLabelText('Answer only during business hours')).toBeChecked();
+    expect(within(editor).getByLabelText('Time zone')).toHaveValue('Europe/Madrid');
+    expect(within(editor).getByLabelText('Monday')).toBeChecked();
+    expect(within(editor).getByLabelText('Tuesday')).not.toBeChecked();
+
+    await user.click(within(editor).getByLabelText('Saturday'));
+    fireEvent.change(within(editor).getByLabelText('Saturday opens'), { target: { value: '10:00' } });
+    fireEvent.change(within(editor).getByLabelText('Saturday closes'), { target: { value: '00:00' } });
+    await user.click(within(editor).getByRole('button', { name: 'Save' }));
+
+    expect(await within(editor).findByText('Saved.')).toBeInTheDocument();
+    expect(saved).toMatchObject({
+      businessHours: {
+        enabled: true,
+        timeZone: 'Europe/Madrid',
+        days: [{ day: 'monday', opens: '09:00', closes: '17:00' }, { day: 'saturday', opens: '10:00', closes: '24:00' }],
+      },
+    });
+  });
 });

@@ -32,6 +32,20 @@ public sealed class Organization
     /// <summary>Whether guests may be invited to channels and keep their access. Switching it off suspends every guest.</summary>
     public bool GuestsEnabled { get; private set; } = true;
 
+    /// <summary>
+    /// The last support case number given out in the organization (Phase 56). Raised atomically in
+    /// the database when website conversations are first saved, so numbers are never shared.
+    /// </summary>
+    public long SupportCaseCounter { get; private set; }
+
+    /// <summary>Takes <paramref name="count"/> case numbers for an organization not saved yet; returns the first.</summary>
+    public long ReserveSupportCaseNumbers(int count)
+    {
+        var first = SupportCaseCounter + 1;
+        SupportCaseCounter += Math.Max(0, count);
+        return first;
+    }
+
     /// <summary>Who may create channels in the organization's workspaces.</summary>
     public ChannelCreationPolicy ChannelCreation { get; private set; } = ChannelCreationPolicy.Members;
 

@@ -28,6 +28,10 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         builder.Property(c => c.Title).HasMaxLength(Conversation.TitleMaxLength);
         builder.Property(c => c.Description).HasMaxLength(Conversation.DescriptionMaxLength);
         builder.Property(c => c.DirectKey).HasMaxLength(120);
+        builder.Property(c => c.ReplyEmail).HasMaxLength(Conversation.ReplyEmailMaxLength);
+
+        // Case numbers (Phase 56) are unique per organization; conversations without one (NULL) repeat.
+        builder.HasIndex(c => new { c.OrganizationId, c.CaseNumber }).IsUnique().HasDatabaseName("ux_conversations_case_number");
 
         // Every history entry increments the sequence; the token turns concurrent writers into a
         // retryable conflict instead of a duplicate number.

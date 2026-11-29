@@ -531,6 +531,10 @@
     "handle_taken": "That display ID is already taken.",
     "support_case_already_claimed": "Someone else has already taken this conversation. It now shows who has it.",
     "support_case_assignment_changed": "Someone else changed who handles this conversation in the meantime. It now shows the current assignee.",
+    "widget_business_hours_invalid": "Enter opening hours like 09:00-17:00, closing after opening, once per day.",
+    "widget_business_hours_empty": "Choose at least one open day.",
+    "widget_time_zone_invalid": "Choose a time zone such as Europe/Madrid.",
+    "reply_email_invalid": "Enter an email address like name@example.org.",
     "support_capacity_invalid": "Capacity must be between 1 and 50 open conversations.",
     "support_availability_invalid": "Choose available, away or offline.",
     "support_agent_not_found": "This person is not a support agent of the organization."
@@ -1177,6 +1181,24 @@
     "pushUnavailable": "Notifications while Knock Twice is closed are not available in this browser or on this installation."
   },
   "widgets": {
+    "hours": {
+      "title": "Business hours",
+      "enabled": "Answer only during business hours",
+      "hint": "Outside these hours the chat asks visitors for a message and an email address, and shows when you are back.",
+      "timeZone": "Time zone",
+      "closed": "Closed",
+      "opens": "{{day}} opens",
+      "closes": "{{day}} closes",
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    },
     "title": "Website chat",
     "intro": "Put a chat on your website. Visitors write to the people you choose, and their conversations appear in those people's chat list.",
     "none": "No website chats yet.",
@@ -1243,7 +1265,21 @@
     "download": "Download {{name}}",
     "notice": "Messages are kept so the team can answer you, also later on this device.",
     "noticeIdentified": "Signed in as {{name}}. Messages are kept so the team can answer you.",
+    "assignedTo": "{{name}} is answering you",
+    "closed": "We are away right now. Leave a message and your email; we answer from {{when}}.",
+    "closedNoTime": "We are away right now. Leave a message and your email and we will answer as soon as we are back.",
+    "waiting": "Waiting for an agent.",
+    "waitingPosition": "Waiting for an agent. You are number {{position}} in line.",
+    "caseReference": "Your case: #{{number}}",
+    "replyByEmail": "We will also answer at {{email}}.",
+    "changeEmail": "Change",
+    "emailLabel": "Your email, in case you leave before we answer (optional)",
+    "emailRequiredLabel": "Your email, so we can answer you",
+    "emailPlaceholder": "name@example.org",
+    "saveEmail": "Save",
+    "emailNeeded": "Please enter an email address like name@example.org.",
     "errors": {
+      "reply_email_invalid": "Please enter an email address like name@example.org.",
       "generic": "Something went wrong. Please try again.",
       "network": "You seem to be offline. Please try again.",
       "tooMany": "That was a lot at once. Please wait a moment and try again.",
@@ -1493,6 +1529,10 @@
       "notePlaceholder": "What has been done, what is still open…",
       "confirm": "Transfer"
     },
+    "caseNumber": "#{{number}}",
+    "replyEmail": "Reply by email:",
+    "replyEmailUnverified": "given by the visitor",
+    "replyEmailHint": "The visitor typed this address; it was not verified. Email replies are not sent from here yet.",
     "agents": {
       "yourStatus": "Your status for new conversations",
       "availability": {

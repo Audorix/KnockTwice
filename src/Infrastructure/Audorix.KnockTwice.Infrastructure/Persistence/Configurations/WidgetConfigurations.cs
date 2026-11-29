@@ -23,6 +23,9 @@ internal sealed class WidgetConfiguration : IEntityTypeConfiguration<Widget>
         builder.Property(w => w.DefaultLanguage).HasMaxLength(8).IsRequired();
         builder.Property(w => w.AllowedOrigins).HasMaxLength(4000).IsRequired();
         builder.Property(w => w.ProtectedSecret).HasMaxLength(1000).IsRequired();
+        builder.Property(w => w.TimeZone).HasMaxLength(Widget.TimeZoneMaxLength).IsRequired();
+        builder.Property(w => w.BusinessHours).HasMaxLength(200);
+        builder.Ignore(w => w.Hours);
         builder.Ignore(w => w.Origins);
         builder.HasIndex(w => w.OrganizationId);
         builder.HasOne<Organization>().WithMany().HasForeignKey(w => w.OrganizationId).OnDelete(DeleteBehavior.Cascade);

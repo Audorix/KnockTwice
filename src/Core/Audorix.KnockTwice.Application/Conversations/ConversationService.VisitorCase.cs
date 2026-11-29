@@ -1,0 +1,60 @@
+using Audorix.KnockTwice.Application.Common;
+using Audorix.KnockTwice.Application.Users;
+using Audorix.KnockTwice.Domain.Conversations;
+
+namespace Audorix.KnockTwice.Application.Conversations;
+
+/// <summary>
+/// What a website visitor sees of their case (Phase 56): its reference, whether it is waiting for
+/// an agent (and how many are ahead), who is answering, and where they asked to be answered by email.
+/// </summary>
+/// <param name="QueuePosition">1 for the next conversation to be assigned; null unless waiting.</param>
+public sealed record VisitorCaseView(long? CaseNumber, SupportStatus Status, UserSummary? AssignedTo, int? QueuePosition, string? ReplyEmail);
+
+public sealed partial class ConversationService
+{
+    /// <summary>The visitor's view of their own website conversation.</summary>
+    public async Task<VisitorCaseView> GetVisitorCaseAsync(Guid visitorUserId, Guid conversationId, CancellationToken cancellationToken)
+    {
+        var (conversation, _) = await RequireAccessAsync(visitorUserId, conversationId, cancellationToken).ConfigureAwait(false);
+        conversation.RequireWebsite();
+        int? position = null;
+        if (conversation is { SupportStatus: SupportStatus.Open, AssignedToUserId: null, OrganizationId: { } organizationId })
+        {
+            var queue = await store.ListQueuedSupportConversationsAsync(organizationId, int.MaxValue, cancellationToken).ConfigureAwait(false);
+            var index = queue.ToList().IndexOf(conversation.Id);
+            position = index < 0 ? null : index + 1;
+        }
+
+        var assignee = conversation.AssignedToUserId is { } id
+            ? (await directory.GetSummariesAsync([id], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(id)
+            : null;
+        return new VisitorCaseView(conversation.CaseNumber, conversation.SupportStatus ?? SupportStatus.Open, assignee, position, conversation.ReplyEmail);
+    }
+
+    /// <summary>The visitor leaves (or, with null, removes) an address to be answered at; support staff are told.</summary>
+    public async Task<VisitorCaseView> SetVisitorReplyEmailAsync(Guid visitorUserId, Guid conversationId, string? email, CancellationToken cancellationToken)
+    {
+        Conversation? updated = null;
+        var changed = false;
+        await MutateAsync(async () =>
+        {
+            var (conversation, _) = await RequireAccessAsync(visitorUserId, conversationId, cancellationToken).ConfigureAwait(false);
+            changed = conversation.SetReplyEmail(email);
+            updated = conversation;
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (changed)
+        {
+            await NotifyStaffAsync(updated!, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await GetVisitorCaseAsync(visitorUserId, conversationId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether inbox search text names this case: <c>1042</c> or <c>#1042</c>.</summary>
+    private static bool MatchesCaseNumber(Conversation conversation, string text) =>
+        conversation.CaseNumber is { } number
+        && long.TryParse(text.TrimStart('#'), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var wanted)
+        && wanted == number;
+}

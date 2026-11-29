@@ -76,6 +76,38 @@ public sealed partial class Widget
 
     public IReadOnlyList<string> Origins => AllowedOrigins.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
+    public const int TimeZoneMaxLength = 64;
+
+    /// <summary>IANA time zone the business hours are read in (Phase 56), e.g. <c>Europe/Madrid</c>.</summary>
+    public string TimeZone { get; private set; } = "UTC";
+
+    /// <summary>Serialized <see cref="WeeklyHours"/>; null when the team answers at any time (Phase 56).</summary>
+    public string? BusinessHours { get; private set; }
+
+    public WeeklyHours? Hours => BusinessHours is null ? null : WeeklyHours.Parse(BusinessHours);
+
+    /// <summary>Sets (or, with null hours, removes) the business hours and their time zone.</summary>
+    public void SetBusinessHours(WeeklyHours? hours, string? timeZone, DateTimeOffset nowUtc)
+    {
+        var zone = string.IsNullOrWhiteSpace(timeZone) ? TimeZone : timeZone.Trim();
+        if (zone.Length > TimeZoneMaxLength || !TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _))
+        {
+            throw new DomainRuleException("widget_time_zone_invalid", "Choose a time zone such as Europe/Madrid.");
+        }
+
+        TimeZone = zone;
+        BusinessHours = hours?.Serialize();
+        UpdatedAtUtc = Require.Utc(nowUtc);
+    }
+
+    /// <summary>Whether the team answers now: always without business hours.</summary>
+    public bool IsOpenAt(DateTimeOffset nowUtc) => Hours is not { } hours || hours.IsOpen(nowUtc, Zone);
+
+    /// <summary>When the team answers next while closed; null while open or without business hours.</summary>
+    public DateTimeOffset? NextOpeningAfter(DateTimeOffset nowUtc) => Hours?.NextOpening(nowUtc, Zone);
+
+    private TimeZoneInfo Zone => TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Utc;
+
     public static Widget Create(Guid id, Guid organizationId, string name, Guid createdByUserId, string protectedSecret, DateTimeOffset nowUtc)
     {
         var widget = new Widget(Require.Id(id), Require.Id(organizationId), Require.Name(name, NameMaxLength, "widget_name"), Require.Id(createdByUserId), Require.Utc(nowUtc));

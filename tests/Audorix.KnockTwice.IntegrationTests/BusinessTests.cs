@@ -641,6 +641,107 @@ public sealed class BusinessTests
         Assert.Equal((2, 2), (carlRow.GetProperty("openCases").GetInt32(), carlRow.GetProperty("capacity").GetInt32()));
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Widgets_keep_business_hours_and_visitors_see_their_case_reference_queue_place_and_agent(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, new() { ["Widgets:AnonymousSessionsPerHourPerAddress"] = "100" });
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana; using var _2 = ben;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{benId}/support-agent", new { supportAgent = true }));
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        var widgetPath = $"/api/v1/organizations/{org}/widgets/{widget}";
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, widgetPath,
+            new { allowedOrigins = new[] { "https://shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        using var anonymous = api.CreateHttpsClient();
+
+        // Without business hours the team answers at any time.
+        var config = await JsonAsync(await anonymous.GetAsync($"/api/v1/widget/{widget}/config", Ct));
+        Assert.True(config.GetProperty("open").GetBoolean());
+
+        // Only open the day after tomorrow (UTC): closed now, with the next opening.
+        var openDay = DateTimeOffset.UtcNow.AddDays(2).DayOfWeek.ToString().ToLowerInvariant();
+        var updated = await JsonAsync(await ana.SendAsync(HttpMethod.Put, widgetPath, new
+        {
+            businessHours = new { enabled = true, timeZone = "UTC", days = new[] { new { day = openDay, opens = "09:00", closes = "17:00" } } },
+        }));
+        var hours = updated.GetProperty("businessHours");
+        Assert.True(hours.GetProperty("enabled").GetBoolean());
+        Assert.Equal(("UTC", openDay, "09:00", "17:00"), (hours.GetProperty("timeZone").GetString(), hours.GetProperty("days")[0].GetProperty("day").GetString(),
+            hours.GetProperty("days")[0].GetProperty("opens").GetString(), hours.GetProperty("days")[0].GetProperty("closes").GetString()));
+        config = await JsonAsync(await anonymous.GetAsync($"/api/v1/widget/{widget}/config", Ct));
+        Assert.False(config.GetProperty("open").GetBoolean());
+        Assert.True(config.GetProperty("opensAtUtc").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(1));
+
+        Assert.Equal("widget_business_hours_invalid", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, widgetPath,
+            new { businessHours = new { enabled = true, days = new[] { new { day = "monday", opens = "17:00", closes = "09:00" } } } })));
+        Assert.Equal("widget_business_hours_invalid", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, widgetPath,
+            new { businessHours = new { enabled = true, days = new[] { new { day = "someday", opens = "09:00", closes = "17:00" } } } })));
+        Assert.Equal("widget_time_zone_invalid", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, widgetPath,
+            new { businessHours = new { enabled = false, timeZone = "Mars/Olympus" } })));
+
+        // Visitors write while closed: each case gets the next number and a place in the queue.
+        async Task<HttpClient> VisitorAsync(string name)
+        {
+            var visitor = api.CreateHttpsClient();
+            var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+            visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+            if (name.Length > 0)
+            {
+                AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = name, body = $"Question {name}" }, Ct));
+            }
+
+            return visitor;
+        }
+
+        async Task<JsonElement> CaseAsync(HttpClient visitor) =>
+            (await JsonAsync(await visitor.GetAsync("/api/v1/widget/visitor/conversation", Ct))).GetProperty("case");
+
+        using var first = await VisitorAsync("first");
+        using var second = await VisitorAsync("second");
+        var firstCase = await CaseAsync(first);
+        Assert.Equal((1L, "open", 1, JsonValueKind.Null), (firstCase.GetProperty("caseNumber").GetInt64(), firstCase.GetProperty("status").GetString(),
+            firstCase.GetProperty("queuePosition").GetInt32(), firstCase.GetProperty("assignedTo").ValueKind));
+        var secondCase = await CaseAsync(second);
+        Assert.Equal((2L, 2), (secondCase.GetProperty("caseNumber").GetInt64(), secondCase.GetProperty("queuePosition").GetInt32()));
+
+        // Offline intake: the visitor leaves a reply address; staff see it with the case number.
+        Assert.Equal("reply_email_invalid", await ErrorCodeAsync(await first.PutAsJsonAsync("/api/v1/widget/visitor/reply-address", new { email = "dora@" }, Ct)));
+        var withEmail = await JsonAsync(await first.PutAsJsonAsync("/api/v1/widget/visitor/reply-address", new { email = " dora@example.org " }, Ct));
+        Assert.Equal("dora@example.org", withEmail.GetProperty("replyEmail").GetString());
+        using (var nobody = await VisitorAsync(string.Empty))
+        {
+            Assert.Equal("conversation_not_found", await ErrorCodeAsync(await nobody.PutAsJsonAsync("/api/v1/widget/visitor/reply-address", new { email = "x@example.org" }, Ct)));
+        }
+
+        var inbox = (await JsonAsync(await ben.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray()
+            .ToDictionary(i => i.GetProperty("caseNumber").GetInt64());
+        Assert.Equal("dora@example.org", inbox[1].GetProperty("replyEmail").GetString());
+        Assert.Equal(JsonValueKind.Null, inbox[2].GetProperty("replyEmail").ValueKind);
+
+        // Staff find a case by its reference; a bare number also matches names that contain it.
+        async Task<List<long>> SearchAsync(string text) =>
+            (await JsonAsync(await ben.GetAsync($"/api/v1/organizations/{org}/support/inbox?q={Uri.EscapeDataString(text)}&take=20"))).GetProperty("items")
+                .EnumerateArray().Select(i => i.GetProperty("conversation").GetProperty("caseNumber").GetInt64()).ToList();
+        Assert.Equal([2L], await SearchAsync("#2"));
+        Assert.Contains(2L, await SearchAsync("2"));
+        Assert.Empty(await SearchAsync("#3"));
+
+        // Once Ben takes the first case its visitor sees who answers, and the second moves up.
+        AssertStatus(HttpStatusCode.OK, await ben.PostAsync($"/api/v1/support/conversations/{inbox[1].GetProperty("conversationId").GetGuid()}/claim"));
+        firstCase = await CaseAsync(first);
+        Assert.Equal((benId, JsonValueKind.Null), (firstCase.GetProperty("assignedTo").GetProperty("id").GetGuid(), firstCase.GetProperty("queuePosition").ValueKind));
+        Assert.Equal(1, (await CaseAsync(second)).GetProperty("queuePosition").GetInt32());
+
+        // Removing the hours opens the widget again.
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, widgetPath, new { businessHours = new { enabled = false } }));
+        config = await JsonAsync(await anonymous.GetAsync($"/api/v1/widget/{widget}/config", Ct));
+        Assert.Equal((true, JsonValueKind.Null), (config.GetProperty("open").GetBoolean(), config.GetProperty("opensAtUtc").ValueKind));
+    }
+
     [Fact]
     public async Task Organization_support_permissions_come_from_group_roles_and_deny_overrides_allow()
     {

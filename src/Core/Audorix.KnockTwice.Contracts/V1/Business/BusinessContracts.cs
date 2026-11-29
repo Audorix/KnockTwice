@@ -84,7 +84,9 @@ public sealed record SupportConversationResponse(
     int UnreadCount,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset LastActivityAtUtc,
-    string? Subject = null);
+    string? Subject = null,
+    long? CaseNumber = null,
+    string? ReplyEmail = null);
 
 /// <param name="AssigneeId">Null unassigns.</param>
 /// <param name="ExpectedAssigneeId">Apply only if this is still the assignee (null with <paramref name="ExpectUnassigned"/> = only if nobody has it).</param>

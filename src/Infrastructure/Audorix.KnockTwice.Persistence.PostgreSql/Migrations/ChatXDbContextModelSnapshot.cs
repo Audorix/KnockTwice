@@ -595,6 +595,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("assigned_to_user_id");
 
+                    b.Property<long?>("CaseNumber")
+                        .HasColumnType("bigint")
+                        .HasColumnName("case_number");
+
                     b.Property<string>("ChannelKey")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
@@ -634,6 +638,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
+
+                    b.Property<string>("ReplyEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("reply_email");
 
                     b.Property<string>("Scope")
                         .IsRequired()
@@ -700,6 +709,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
 
                     b.HasIndex("WorkspaceId")
                         .HasDatabaseName("ix_conversations_workspace_id");
+
+                    b.HasIndex("OrganizationId", "CaseNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_conversations_case_number");
 
                     b.HasIndex("OrganizationId", "WorkspaceId")
                         .HasDatabaseName("ix_conversations_organization_id_workspace_id");
@@ -1651,6 +1664,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("character varying(512)")
                         .HasColumnName("sso_issuer");
 
+                    b.Property<long>("SupportCaseCounter")
+                        .HasColumnType("bigint")
+                        .HasColumnName("support_case_counter");
+
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
@@ -2359,6 +2376,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("allowed_origins");
 
+                    b.Property<string>("BusinessHours")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("business_hours");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
@@ -2398,6 +2420,12 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("protected_secret");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("time_zone");
 
                     b.Property<string>("Title")
                         .IsRequired()

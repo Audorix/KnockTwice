@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Audorix.KnockTwice.Domain;
 using Audorix.KnockTwice.Application.Administration;
 using Audorix.KnockTwice.Application.Attachments;
 using Audorix.KnockTwice.Application.Common;
@@ -21,7 +22,10 @@ public sealed record WidgetWithSecret(WidgetView View, string Secret);
 
 public sealed record WidgetChanges(
     string? Name, string? Title, string? WelcomeMessage, string? AccentColor, WidgetPosition? Position, string? DefaultLanguage, bool? AllowAnonymous,
-    IReadOnlyList<string>? AllowedOrigins, bool? Enabled, IReadOnlyList<Guid>? ResponderIds);
+    IReadOnlyList<string>? AllowedOrigins, bool? Enabled, IReadOnlyList<Guid>? ResponderIds, BusinessHoursChange? BusinessHours = null);
+
+/// <summary>Phase 56. <paramref name="Enabled"/> false: the team answers at any time. Days are English weekday names.</summary>
+public sealed record BusinessHoursChange(bool Enabled, string? TimeZone, IReadOnlyList<(string Day, string Opens, string Closes)>? Days);
 
 /// <summary>
 /// Widget administration by organization owners and administrators (Phase 10). The signing secret
@@ -102,6 +106,11 @@ public sealed class WidgetService(
             changes.AllowedOrigins ?? widget.Origins,
             now);
 
+        if (changes.BusinessHours is { } hours)
+        {
+            widget.SetBusinessHours(hours.Enabled ? WeeklyHours.Create((hours.Days ?? []).Select(ParseDay)) : null, hours.TimeZone, now);
+        }
+
         if (changes.Enabled is { } enabled)
         {
             widget.SetEnabled(enabled, now);
@@ -134,6 +143,11 @@ public sealed class WidgetService(
         return new WidgetWithSecret(await ViewAsync(widget, cancellationToken).ConfigureAwait(false), secret);
     }
 
+    private static (DayOfWeek, string, string) ParseDay((string Day, string Opens, string Closes) day) =>
+        Enum.TryParse<DayOfWeek>(day.Day, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(day.Day, out _)
+            ? (parsed, day.Opens, day.Closes)
+            : throw new DomainRuleException("widget_business_hours_invalid", "Days are monday to sunday.");
+
     private static string NewSecret() => IdentityTokens.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
     private async Task<WidgetView> ViewAsync(Widget widget, CancellationToken cancellationToken)
@@ -163,7 +177,8 @@ public sealed record VisitorPrincipal(Guid SessionId, Guid VisitorId, Guid Widge
 public sealed record VisitorSessionStarted(string Token, DateTimeOffset ExpiresAtUtc, VisitorPrincipal Visitor);
 
 /// <summary>What a visitor sees of its conversation: the history and who answers.</summary>
-public sealed record VisitorConversationView(Guid? ConversationId, HistoryPage History, IReadOnlyList<UserSummary> Responders, long LastReadSequence);
+public sealed record VisitorConversationView(
+    Guid? ConversationId, HistoryPage History, IReadOnlyList<UserSummary> Responders, long LastReadSequence, VisitorCaseView? Case = null);
 
 /// <summary>
 /// The visitor side of a widget (Phase 10, owner decisions): anonymous sessions (if the widget allows
@@ -319,8 +334,20 @@ public sealed class VisitorService(
 
         var history = await conversations.GetHistoryAsync(visitor.UserId, conversationId, beforeSequence, null, cancellationToken).ConfigureAwait(false);
         var detail = await conversations.GetAsync(visitor.UserId, conversationId, cancellationToken).ConfigureAwait(false);
+        var supportCase = await conversations.GetVisitorCaseAsync(visitor.UserId, conversationId, cancellationToken).ConfigureAwait(false);
         return new VisitorConversationView(conversationId, history,
-            detail.Participants.Where(p => !p.Participant.IsVisitor).Select(p => p.User).ToList(), detail.Summary.Me.LastReadSequence);
+            detail.Participants.Where(p => !p.Participant.IsVisitor).Select(p => p.User).ToList(), detail.Summary.Me.LastReadSequence, supportCase);
+    }
+
+    /// <summary>
+    /// The visitor leaves an address to be answered at by email (Phase 56, offline intake). Needs the
+    /// conversation, so the widget sends the message first.
+    /// </summary>
+    public async Task<VisitorCaseView> SetReplyEmailAsync(VisitorPrincipal visitor, string? email, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        var conversationId = await RequireConversationIdAsync(visitor, cancellationToken).ConfigureAwait(false);
+        return await conversations.SetVisitorReplyEmailAsync(visitor.UserId, conversationId, email, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Sends a message, starting the visitor's conversation with the first one.</summary>

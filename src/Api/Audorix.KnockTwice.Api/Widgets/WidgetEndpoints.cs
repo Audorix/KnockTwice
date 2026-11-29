@@ -49,7 +49,10 @@ internal static class WidgetEndpoints
             Guid organizationId, Guid widgetId, UpdateWidgetRequest request, HttpContext http, WidgetService service, CancellationToken ct) =>
         {
             var changes = new WidgetChanges(request.Name, request.Title, request.WelcomeMessage, request.AccentColor, ParsePosition(request.Position),
-                request.DefaultLanguage, request.AllowAnonymous, request.AllowedOrigins, request.Enabled, request.ResponderIds);
+                request.DefaultLanguage, request.AllowAnonymous, request.AllowedOrigins, request.Enabled, request.ResponderIds,
+                request.BusinessHours is { } hours
+                    ? new BusinessHoursChange(hours.Enabled, hours.TimeZone, hours.Days?.Select(d => (d.Day, d.Opens, d.Closes)).ToList())
+                    : null);
             return TypedResults.Ok(ToResponse(await service.UpdateAsync(http.User.RequireUserId(), organizationId, widgetId, changes, ct)));
         }).WithSummary("Changes a widget. Null fields stay unchanged. Switching it on needs an allowed origin and a responder.");
 
@@ -66,11 +69,13 @@ internal static class WidgetEndpoints
     {
         group.WithTags("Widget (visitors)");
 
-        group.MapGet("/{widgetId:guid}/config", async (Guid widgetId, VisitorService visitors, IOptionsSnapshot<AttachmentSettings> attachments, CancellationToken ct) =>
+        group.MapGet("/{widgetId:guid}/config", async (
+            Guid widgetId, VisitorService visitors, IOptionsSnapshot<AttachmentSettings> attachments, TimeProvider time, CancellationToken ct) =>
         {
             var w = await visitors.RequirePublicWidgetAsync(widgetId, ct);
+            var now = time.GetUtcNow();
             return TypedResults.Ok(new WidgetConfigResponse(w.Id, w.Title, w.WelcomeMessage, w.AccentColor, PositionName(w.Position), w.DefaultLanguage, w.AllowAnonymous,
-                attachments.Value.Enabled ? attachments.Value.MaxFileSize : 0));
+                attachments.Value.Enabled ? attachments.Value.MaxFileSize : 0, w.IsOpenAt(now), w.NextOpeningAfter(now)));
         }).WithSummary("Public appearance of an enabled widget. Contains no secrets.");
 
         group.MapGet("/{widgetId:guid}/frame-policy", async (Guid widgetId, HttpContext http, IWidgetStore store, IOptionsSnapshot<WidgetSettings> settings, CancellationToken ct) =>
@@ -110,8 +115,13 @@ internal static class WidgetEndpoints
                 view.History.NextBeforeSequence is { } next ? ConversationEndpoints.EncodeCursor(next) : null,
                 view.History.HasMore,
                 view.Responders.Select(OrganizationEndpoints.ToUser).ToList(),
-                view.LastReadSequence));
-        }).WithSummary("The visitor's conversation (empty until the first message), newest page first; items ascending.");
+                view.LastReadSequence,
+                view.Case is null ? null : ToResponse(view.Case)));
+        }).WithSummary("The visitor's conversation (empty until the first message), newest page first; items ascending. Includes the case: reference, waiting position, who answers.");
+
+        visitor.MapPut("/reply-address", async (VisitorReplyEmailRequest request, HttpContext http, VisitorService visitors, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await visitors.SetReplyEmailAsync(VisitorAuthenticationHandler.RequireVisitor(http.User), request.Email, ct))))
+            .WithSummary("Leaves an email address to be answered at (for example outside business hours). Send the first message before this.");
 
         visitor.MapPost("/messages", async Task<Results<Ok<ConversationEntryResponse>, Created<ConversationEntryResponse>>> (
             VisitorMessageRequest request, HttpContext http, VisitorService visitors, CancellationToken ct) =>
@@ -164,8 +174,14 @@ internal static class WidgetEndpoints
     {
         var w = view.Widget;
         return new WidgetResponse(w.Id, w.OrganizationId, w.Name, w.Title, w.WelcomeMessage, w.AccentColor, PositionName(w.Position), w.DefaultLanguage,
-            w.AllowAnonymous, w.Enabled, w.Origins, view.Responders.Select(OrganizationEndpoints.ToUser).ToList(), w.CreatedAtUtc, w.UpdatedAtUtc);
+            w.AllowAnonymous, w.Enabled, w.Origins, view.Responders.Select(OrganizationEndpoints.ToUser).ToList(), w.CreatedAtUtc, w.UpdatedAtUtc,
+            new WidgetBusinessHoursResponse(w.Hours is not null, w.TimeZone,
+                (w.Hours?.Days ?? []).Select(d => new WidgetBusinessDay(d.Day.ToString().ToLowerInvariant(), d.OpensText, d.ClosesText)).ToList()));
     }
+
+    private static VisitorCaseResponse ToResponse(VisitorCaseView view) =>
+        new(view.CaseNumber, Endpoints.BusinessEndpoints.StatusName(view.Status), view.AssignedTo is null ? null : OrganizationEndpoints.ToUser(view.AssignedTo),
+            view.QueuePosition, view.ReplyEmail);
 
     private static string PositionName(WidgetPosition position) => position == WidgetPosition.Left ? "left" : "right";
 

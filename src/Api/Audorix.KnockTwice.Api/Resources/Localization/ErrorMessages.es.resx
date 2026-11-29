@@ -10,6 +10,10 @@
   <data name="method_not_allowed" xml:space="preserve"><value>Este método no está permitido para el recurso solicitado.</value></data>
   <data name="unsupported_media_type" xml:space="preserve"><value>El tipo de contenido de la solicitud no es compatible.</value></data>
   <data name="conflict" xml:space="preserve"><value>La solicitud entra en conflicto con el estado actual del recurso.</value></data>
+  <data name="widget_business_hours_invalid" xml:space="preserve"><value>Escribe el horario como 09:00-17:00, con el cierre después de la apertura, una vez por día.</value></data>
+  <data name="widget_business_hours_empty" xml:space="preserve"><value>Elige al menos un día abierto.</value></data>
+  <data name="widget_time_zone_invalid" xml:space="preserve"><value>Elige una zona horaria como Europe/Madrid.</value></data>
+  <data name="reply_email_invalid" xml:space="preserve"><value>Escribe una dirección de correo como nombre@ejemplo.org.</value></data>
   <data name="support_capacity_invalid" xml:space="preserve"><value>La capacidad debe estar entre 1 y 50 conversaciones abiertas.</value></data>
   <data name="support_availability_invalid" xml:space="preserve"><value>La disponibilidad debe ser disponible, ausente o desconectado.</value></data>
   <data name="support_agent_not_found" xml:space="preserve"><value>Esta persona no es agente de soporte de la organización.</value></data>

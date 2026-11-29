@@ -3,6 +3,7 @@ import type {
   ConversationReadResponse,
   MessageAttachmentResponse,
   ProblemDocument,
+  VisitorCaseResponse,
   VisitorConversationResponse,
   VisitorSessionResponse,
   WidgetConfigResponse,
@@ -98,6 +99,10 @@ export const widgetApi = {
       token,
       body: { clientMessageId, body, ...(attachmentIds?.length ? { attachmentIds } : {}) },
     }),
+
+  /** Phase 56: where to answer by email. Needs the conversation (send the first message before). */
+  setReplyEmail: (token: string, email: string | null) =>
+    call<VisitorCaseResponse>('PUT', '/api/v1/widget/visitor/reply-address', { token, body: { email } }),
 
   read: (token: string, sequence: number) => call<ConversationReadResponse>('POST', '/api/v1/widget/visitor/read', { token, body: { sequence } }),
 

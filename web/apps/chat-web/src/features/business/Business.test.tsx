@@ -184,7 +184,8 @@ describe('business communication', () => {
     const emma = { id: 'v-emma', displayName: 'Emma Miller', avatar: { initials: 'EM' } };
     const conversation = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
       conversationId: id, visitorName: name, widgetId: 'wg-1', widgetName: 'Website chat', status, assignedTo: null, participating: false,
-      unreadCount: 0, createdAtUtc: new Date(Date.now() - 20 * 60_000).toISOString(), lastActivityAtUtc: new Date().toISOString(), subject: null, ...extra,
+      unreadCount: 0, createdAtUtc: new Date(Date.now() - 20 * 60_000).toISOString(), lastActivityAtUtc: new Date().toISOString(), subject: null,
+      ...(id === 'cv-1' ? { caseNumber: 12, replyEmail: 'emma@example.org' } : {}), ...extra,
     });
     let emmaClaimed = false;
     const items = () => [
@@ -260,6 +261,7 @@ describe('business communication', () => {
     let emmaRow = screen.getByText('Emma Miller').closest('button')!;
     expect(within(emmaRow).getByText('Unassigned')).toBeInTheDocument();
     expect(within(emmaRow).getByText('12 min')).toBeInTheDocument();
+    expect(within(emmaRow).getByText('#12')).toBeInTheDocument();
     expect(screen.getByText('Showing 2 of 2')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Unassigned queue 1' }));
@@ -284,7 +286,8 @@ describe('business communication', () => {
     expect(await screen.findByRole('heading', { name: 'Unable to upload a document' })).toBeInTheDocument();
     expect(await screen.findByText('Hi! The upload stops at 80%.')).toBeInTheDocument();
     expect(screen.getByText('Checking the upload logs.')).toBeInTheDocument();
-    expect(screen.getByText('Emma Miller · Website chat')).toBeInTheDocument();
+    expect(screen.getByText('#12 · Emma Miller · Website chat')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'emma@example.org' })).toHaveAttribute('href', 'mailto:emma@example.org');
 
     // An internal note goes to the team only; a reply joins the conversation first.
     await user.click(screen.getByRole('tab', { name: 'Internal note' }));

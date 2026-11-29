@@ -590,6 +590,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("assigned_to_user_id");
 
+                    b.Property<long?>("CaseNumber")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("case_number");
+
                     b.Property<string>("ChannelKey")
                         .HasMaxLength(120)
                         .HasColumnType("TEXT")
@@ -629,6 +633,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.Property<Guid?>("OrganizationId")
                         .HasColumnType("TEXT")
                         .HasColumnName("organization_id");
+
+                    b.Property<string>("ReplyEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reply_email");
 
                     b.Property<string>("Scope")
                         .IsRequired()
@@ -695,6 +704,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                     b.HasIndex("WorkspaceId")
                         .HasDatabaseName("ix_conversations_workspace_id");
+
+                    b.HasIndex("OrganizationId", "CaseNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_conversations_case_number");
 
                     b.HasIndex("OrganizationId", "WorkspaceId")
                         .HasDatabaseName("ix_conversations_organization_id_workspace_id");
@@ -1646,6 +1659,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("sso_issuer");
 
+                    b.Property<long>("SupportCaseCounter")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("support_case_counter");
+
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at_utc");
@@ -2354,6 +2371,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("allowed_origins");
 
+                    b.Property<string>("BusinessHours")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("business_hours");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at_utc");
@@ -2393,6 +2415,12 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT")
                         .HasColumnName("protected_secret");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("time_zone");
 
                     b.Property<string>("Title")
                         .IsRequired()

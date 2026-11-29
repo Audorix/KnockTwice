@@ -256,6 +256,14 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **Case references, business hours and offline intake (Phase 56):** support conversations carry
+  `caseNumber` (per organization, shown as `#1042`; inbox search accepts `#1042`) and `replyEmail`
+  (typed by the visitor, unverified). Widgets carry `businessHours` (`enabled`, IANA `timeZone`,
+  `days` of `{ day, opens, closes }`; `widget_business_hours_invalid`, `widget_business_hours_empty`,
+  `widget_time_zone_invalid`). The public widget configuration has `open` and `opensAtUtc`. The
+  visitor conversation has `case` (`caseNumber`, `status`, `assignedTo`, `queuePosition`,
+  `replyEmail`); `PUT /api/v1/widget/visitor/reply-address { email }` sets the reply address after the
+  first message (`reply_email_invalid`).
 - **Automatic routing (Phase 55):** new website conversations are assigned to an available,
   connected agent below capacity, or wait unassigned until one is. No new endpoints: becoming
   available or a higher capacity routes waiting conversations before the response. A routed

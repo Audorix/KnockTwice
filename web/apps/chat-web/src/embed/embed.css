@@ -431,3 +431,48 @@ body.chatx-embed > #root {
   color: inherit;
   text-decoration: underline;
 }
+
+/* Phase 56: business hours, queue and reply address. */
+.chatx-status {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--chatx-border);
+  background: var(--chatx-surface-2);
+  color: var(--chatx-text);
+  font-size: 13px;
+}
+.chatx-status p { margin: 0; }
+.chatx-status-line { font-weight: 600; }
+.chatx-status-case { color: var(--chatx-muted); margin-top: 2px; }
+.chatx-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.chatx-email-form, .chatx-email-first { margin-top: 6px; display: grid; gap: 4px; }
+.chatx-email-first { margin: 0 0 8px; }
+.chatx-email-label { font-size: 12px; color: var(--chatx-muted); }
+.chatx-email-row { display: flex; gap: 6px; }
+.chatx-email {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--chatx-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: var(--chatx-surface);
+  color: var(--chatx-text);
+  font: inherit;
+}
+.chatx-email:focus-visible { outline: 2px solid var(--chatx-accent); outline-offset: 1px; }
+.chatx-email-save {
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--chatx-accent);
+  color: var(--chatx-on-accent);
+  font: inherit;
+  cursor: pointer;
+}

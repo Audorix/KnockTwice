@@ -8,6 +8,8 @@ export interface VisitorRealtimeHandlers {
   onMessage: (type: MessageEventType, event: MessageEvent) => void;
   onTyping: (event: TypingStatusChangedEvent) => void;
   onRead: (event: ReceiptEvent) => void;
+  /** Phase 56: the case changed (assigned, status): reload it. Optional for older callers. */
+  onUpdated?: () => void;
   /** Events may have been missed while disconnected: reload the conversation. */
   onReconnected: () => void;
 }
@@ -47,6 +49,7 @@ export class VisitorRealtime {
     }
     hub.on('TypingStatusChanged', (event: TypingStatusChangedEvent) => this.handlers.onTyping(event));
     hub.on('MessageRead', (event: ReceiptEvent) => this.handlers.onRead(event));
+    hub.on('ConversationUpdated', () => this.handlers.onUpdated?.());
     hub.onreconnected(() => this.handlers.onReconnected());
     try {
       await hub.start();

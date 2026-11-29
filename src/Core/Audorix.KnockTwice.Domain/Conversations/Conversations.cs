@@ -228,6 +228,59 @@ public sealed class Conversation
         return true;
     }
 
+    /// <summary>
+    /// Readable case number of a website conversation (Phase 56), counted per organization from 1;
+    /// shown as <c>#1042</c>. Given once when the conversation is first saved.
+    /// </summary>
+    public long? CaseNumber { get; private set; }
+
+    public void AssignCaseNumber(long number)
+    {
+        RequireWebsite();
+        if (number < 1)
+        {
+            throw new DomainRuleException("value_invalid", "Case numbers start at 1.");
+        }
+
+        CaseNumber ??= number;
+    }
+
+    public const int ReplyEmailMaxLength = 254;
+
+    /// <summary>
+    /// Where the visitor asked to be answered by email (Phase 56, offline intake). Typed by the
+    /// visitor and not verified; shown to support staff only.
+    /// </summary>
+    public string? ReplyEmail { get; private set; }
+
+    /// <summary>Sets or (with null or blank) clears the reply address. True when it changed.</summary>
+    public bool SetReplyEmail(string? email)
+    {
+        RequireWebsite();
+        var text = email?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            text = null;
+        }
+        else if (!IsEmailAddress(text))
+        {
+            throw new DomainRuleException("reply_email_invalid", "Enter an email address like name@example.org.");
+        }
+
+        if (ReplyEmail == text)
+        {
+            return false;
+        }
+
+        ReplyEmail = text;
+        return true;
+    }
+
+    private static bool IsEmailAddress(string text) =>
+        text.Length <= ReplyEmailMaxLength && !text.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
+        && System.Net.Mail.MailAddress.TryCreate(text, out var address) && address.Address == text
+        && address.Host.Contains('.', StringComparison.Ordinal) && !address.Host.EndsWith('.');
+
     /// <summary>An organization conversation between a website visitor and the widget's responders; titled with the visitor's name.</summary>
     public static Conversation CreateWebsite(Guid id, Guid organizationId, Guid widgetId, string visitorName, Guid visitorUserId, DateTimeOffset nowUtc) =>
         new(Require.Id(id), ConversationType.Website, ConversationScope.Organization, Require.Id(organizationId),
