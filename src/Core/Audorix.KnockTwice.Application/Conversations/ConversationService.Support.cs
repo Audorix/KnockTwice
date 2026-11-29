@@ -10,10 +10,14 @@ namespace Audorix.KnockTwice.Application.Conversations;
 public sealed record SupportItemView(Conversation Conversation, bool Participating, int UnreadCount, UserSummary? Assignee);
 
 /// <param name="Status">Null for every status.</param>
-/// <param name="Search">Matched against the customer's name, the subject and the case number (<c>1042</c> or <c>#1042</c>).</param>
+/// <param name="Search">Matched against the customer's name, the subject, the tags and the case number (<c>1042</c> or <c>#1042</c>).</param>
 /// <param name="OldestFirst">Longest-waiting first (least recent activity); otherwise most recent first.</param>
 /// <param name="Assigned">True: assigned to someone; false: unassigned; null: either.</param>
-public sealed record SupportInboxQuery(SupportStatus? Status, bool AssignedToMe, string? Search, bool OldestFirst, int Skip, int Take, bool? Assigned = null);
+/// <param name="Priority">Phase 58: only cases of this priority.</param>
+/// <param name="Tag">Phase 58: only cases with this tag.</param>
+/// <param name="PriorityFirst">Phase 58: more urgent cases first, then by <paramref name="OldestFirst"/>.</param>
+public sealed record SupportInboxQuery(SupportStatus? Status, bool AssignedToMe, string? Search, bool OldestFirst, int Skip, int Take, bool? Assigned = null,
+    SupportPriority? Priority = null, string? Tag = null, bool PriorityFirst = false);
 
 /// <summary>Conversations per status under the other filters (assignment, search).</summary>
 public sealed record SupportInboxCounts(int Open, int Pending, int Closed, int All, int UnassignedOpen = 0);
@@ -101,12 +105,16 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         var all = await store.ListWebsiteConversationsAsync(organizationId, null, int.MaxValue, cancellationToken).ConfigureAwait(false);
         var mine = await store.ListParticipationsAsync(userId, all.Select(c => c.Id).ToList(), cancellationToken).ConfigureAwait(false);
         var text = query.Search?.Trim();
+        var tag = Conversation.NormalizeSupportTag(query.Tag);
         var visible = all
             .Where(c => fullInbox || (access.CanReadParticipating && mine.GetValueOrDefault(c.Id) is { IsActive: true }))
             .Where(c => string.IsNullOrEmpty(text)
                 || (c.Title?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (c.Subject?.Contains(text, StringComparison.OrdinalIgnoreCase) ?? false)
+                || c.Tags.Any(t => t.Contains(text, StringComparison.OrdinalIgnoreCase))
                 || MatchesCaseNumber(c, text))
+            .Where(c => query.Priority is null || c.SupportPriority == query.Priority)
+            .Where(c => tag.Length == 0 || c.Tags.Contains(tag, StringComparer.Ordinal))
             .ToList();
         var unassignedOpen = visible.Count(c => c.SupportStatus == SupportStatus.Open && c.AssignedToUserId is null);
         var matching = visible
@@ -121,9 +129,12 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
             unassignedOpen);
 
         var filtered = matching.Where(c => query.Status is null || c.SupportStatus == query.Status).ToList();
+        var byPriority = query.PriorityFirst
+            ? filtered.OrderByDescending(c => c.SupportPriority)
+            : filtered.OrderBy(_ => 0);
         var ordered = query.OldestFirst
-            ? filtered.OrderBy(c => c.LastActivityAtUtc).ThenBy(c => c.Id)
-            : filtered.OrderByDescending(c => c.LastActivityAtUtc).ThenByDescending(c => c.Id);
+            ? byPriority.ThenBy(c => c.LastActivityAtUtc).ThenBy(c => c.Id)
+            : byPriority.ThenByDescending(c => c.LastActivityAtUtc).ThenByDescending(c => c.Id);
         var page = ordered.Skip(Math.Max(0, query.Skip)).Take(query.Take).ToList();
 
         var ids = page.Select(c => c.Id).ToList();

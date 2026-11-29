@@ -538,7 +538,16 @@
     "support_capacity_invalid": "Capacity must be between 1 and 50 open conversations.",
     "support_availability_invalid": "Choose available, away or offline.",
     "support_agent_not_found": "This person is not a support agent of the organization.",
-    "widget_test_needs_enabled": "Switch the widget on and save to try it."
+    "widget_test_needs_enabled": "Switch the widget on and save to try it.",
+    "support_priority_invalid": "The priority must be low, normal, high or urgent.",
+    "support_tag_invalid": "Tags may contain at most 32 characters, no # and no line breaks.",
+    "support_tags_too_many": "A case can have at most 10 tags.",
+    "saved_reply_title_required": "Give the saved reply a title.",
+    "saved_reply_title_too_long": "The title may contain at most 80 characters.",
+    "saved_reply_body_required": "A saved reply needs some text.",
+    "saved_reply_body_invalid": "A saved reply may contain at most 4000 characters.",
+    "saved_replies_too_many": "An organization can keep at most 200 saved replies.",
+    "saved_reply_not_found": "This saved reply no longer exists."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1474,7 +1483,8 @@
     "sort": {
       "label": "Order",
       "oldest": "Oldest waiting",
-      "newest": "Newest activity"
+      "newest": "Newest activity",
+      "priority": "Most urgent first"
     },
     "listTitle": {
       "open_one": "{{count}} open conversation",
@@ -1573,7 +1583,38 @@
       "saveCapacity": "Save"
     },
     "test": "Test",
-    "testHint": "Started from the widget settings to try the widget."
+    "testHint": "Started from the widget settings to try the widget.",
+    "priority": {
+      "label": "Priority",
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "tags": {
+      "label": "Tags",
+      "add": "Add a tag",
+      "placeholder": "Add tag…",
+      "remove": "Remove tag {{tag}}"
+    },
+    "savedReplies": {
+      "button": "Saved replies",
+      "title": "Saved replies",
+      "search": "Search saved replies",
+      "empty": "No saved replies yet. Add the answers your team gives most often.",
+      "noMatch": "No saved reply matches.",
+      "new": "New",
+      "titleLabel": "Title",
+      "bodyLabel": "Reply",
+      "placeholders": "You can use {{customer}}, {{agent}} and {{case}}; they are filled in when the reply is inserted.",
+      "save": "Save",
+      "insert": "Insert {{title}}",
+      "edit": "Edit {{title}}",
+      "delete": "Delete {{title}}",
+      "deleteTitle": "Delete this saved reply?",
+      "deleteConfirm": "“{{title}}” is removed for the whole team.",
+      "deleteAction": "Delete"
+    }
   },
   "business": {
     "settingsTitle": "Channels and guests",

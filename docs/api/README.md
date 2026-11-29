@@ -256,6 +256,14 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **Priorities, tags and saved replies (Phase 58):** support conversations carry `priority`
+  (`low`, `normal`, `high`, `urgent`) and `tags` (lower case, at most 10 of up to 32 characters), set
+  with `PUT /api/v1/support/conversations/{id}/priority { priority }` and `…/tags { tags }`. The inbox
+  takes `priority`, `tag` and `sort=priority` (most urgent first, then longest waiting), and `q` also
+  matches tags. `GET /api/v1/organizations/{orgId}/support/tags` lists tags in use. Saved replies:
+  `GET`/`POST /api/v1/organizations/{orgId}/support/saved-replies`, `PUT`/`DELETE …/{replyId}`
+  (`title`, `body`; `{{customer}}`, `{{agent}}` and `{{case}}` are filled in by the desk). Routing
+  takes more urgent waiting cases first.
 - **Install check and test conversation (Phase 57):** widgets carry `installations`
   (`origin`, `firstSeenAtUtc`, `lastSeenAtUtc`): allowed sites the chat was seen loading on, reported
   by the embedded chat through `GET /api/v1/widget/{id}/config?origin=…` (other origins are ignored;

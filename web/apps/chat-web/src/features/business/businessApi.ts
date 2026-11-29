@@ -11,7 +11,10 @@ import type {
   SupportConversationResponse,
   SupportInboxPageResponse,
   SupportNoteResponse,
+  SavedReplyResponse,
+  SupportPriority,
   SupportStatus,
+  SupportTagResponse,
   TeamMemberResponse,
   UserSummary,
   TeamResponse,
@@ -201,9 +204,12 @@ export interface SupportInboxFilters {
   mine: boolean;
   assignment: 'anyone' | 'assigned' | 'unassigned';
   q: string;
-  sort: 'oldest' | 'newest';
+  /** Phase 58: "priority" is most urgent first, then longest waiting. */
+  sort: 'oldest' | 'newest' | 'priority';
   skip: number;
   take: number;
+  priority?: SupportPriority;
+  tag?: string;
 }
 
 /** One page of the support inbox with totals per status (redesign 2026-11). Defaults stay out of the address. */
@@ -213,6 +219,8 @@ export async function getSupportInbox(organizationId: string, filters: SupportIn
   if (filters.assignment !== 'anyone') query.set('assignment', filters.assignment);
   if (filters.q.trim()) query.set('q', filters.q.trim());
   if (filters.sort !== 'oldest') query.set('sort', filters.sort);
+  if (filters.priority) query.set('priority', filters.priority);
+  if (filters.tag) query.set('tag', filters.tag);
   return (await getJson<SupportInboxPageResponse>(`${org(organizationId)}/support/inbox?${query.toString()}`)).body!;
 }
 
@@ -239,6 +247,36 @@ export async function listSupportNotes(conversationId: string): Promise<SupportN
 
 export async function addSupportNote(conversationId: string, body: string): Promise<SupportNoteResponse> {
   return (await sendJson<SupportNoteResponse>('POST', `${supportConversation(conversationId)}/notes`, { body }))!;
+}
+
+// ---- Phase 58: priority, tags and saved replies ----------------------------------------------------
+
+export async function setSupportPriority(conversationId: string, priority: SupportPriority): Promise<SupportConversationResponse> {
+  return (await sendJson<SupportConversationResponse>('PUT', `${supportConversation(conversationId)}/priority`, { priority }))!;
+}
+
+export async function setSupportTags(conversationId: string, tags: string[]): Promise<SupportConversationResponse> {
+  return (await sendJson<SupportConversationResponse>('PUT', `${supportConversation(conversationId)}/tags`, { tags }))!;
+}
+
+export async function listSupportTags(organizationId: string): Promise<SupportTagResponse[]> {
+  return (await getJson<SupportTagResponse[]>(`${org(organizationId)}/support/tags`)).body ?? [];
+}
+
+export async function listSavedReplies(organizationId: string): Promise<SavedReplyResponse[]> {
+  return (await getJson<SavedReplyResponse[]>(`${org(organizationId)}/support/saved-replies`)).body ?? [];
+}
+
+export async function createSavedReply(organizationId: string, title: string, body: string): Promise<SavedReplyResponse> {
+  return (await sendJson<SavedReplyResponse>('POST', `${org(organizationId)}/support/saved-replies`, { title, body }))!;
+}
+
+export async function updateSavedReply(organizationId: string, replyId: string, title: string, body: string): Promise<SavedReplyResponse> {
+  return (await sendJson<SavedReplyResponse>('PUT', `${org(organizationId)}/support/saved-replies/${id(replyId)}`, { title, body }))!;
+}
+
+export async function deleteSavedReply(organizationId: string, replyId: string): Promise<void> {
+  await sendJson('DELETE', `${org(organizationId)}/support/saved-replies/${id(replyId)}`);
 }
 
 export async function setSupportStatus(conversationId: string, status: SupportStatus): Promise<SupportConversationResponse> {

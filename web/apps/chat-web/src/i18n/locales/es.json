@@ -538,7 +538,16 @@
     "support_capacity_invalid": "La capacidad debe estar entre 1 y 50 conversaciones abiertas.",
     "support_availability_invalid": "Elija disponible, ausente o desconectado.",
     "support_agent_not_found": "Esta persona no es agente de soporte de la organización.",
-    "widget_test_needs_enabled": "Activa el widget y guarda para probarlo."
+    "widget_test_needs_enabled": "Activa el widget y guarda para probarlo.",
+    "support_priority_invalid": "La prioridad debe ser baja, normal, alta o urgente.",
+    "support_tag_invalid": "Las etiquetas pueden tener como máximo 32 caracteres, sin # ni saltos de línea.",
+    "support_tags_too_many": "Un caso puede tener como máximo 10 etiquetas.",
+    "saved_reply_title_required": "Ponle un título a la respuesta guardada.",
+    "saved_reply_title_too_long": "El título puede tener como máximo 80 caracteres.",
+    "saved_reply_body_required": "Una respuesta guardada necesita texto.",
+    "saved_reply_body_invalid": "Una respuesta guardada puede tener como máximo 4000 caracteres.",
+    "saved_replies_too_many": "Una organización puede guardar como máximo 200 respuestas.",
+    "saved_reply_not_found": "Esta respuesta guardada ya no existe."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1474,7 +1483,8 @@
     "sort": {
       "label": "Orden",
       "oldest": "Más tiempo esperando",
-      "newest": "Actividad más reciente"
+      "newest": "Actividad más reciente",
+      "priority": "Más urgentes primero"
     },
     "listTitle": {
       "open_one": "{{count}} conversación abierta",
@@ -1573,7 +1583,38 @@
       "saveCapacity": "Guardar"
     },
     "test": "Prueba",
-    "testHint": "Iniciada desde los ajustes del widget para probarlo."
+    "testHint": "Iniciada desde los ajustes del widget para probarlo.",
+    "priority": {
+      "label": "Prioridad",
+      "low": "Baja",
+      "normal": "Normal",
+      "high": "Alta",
+      "urgent": "Urgente"
+    },
+    "tags": {
+      "label": "Etiquetas",
+      "add": "Añadir una etiqueta",
+      "placeholder": "Añadir etiqueta…",
+      "remove": "Quitar la etiqueta {{tag}}"
+    },
+    "savedReplies": {
+      "button": "Respuestas guardadas",
+      "title": "Respuestas guardadas",
+      "search": "Buscar respuestas guardadas",
+      "empty": "Aún no hay respuestas guardadas. Añade las respuestas que tu equipo da más a menudo.",
+      "noMatch": "Ninguna respuesta guardada coincide.",
+      "new": "Nueva",
+      "titleLabel": "Título",
+      "bodyLabel": "Respuesta",
+      "placeholders": "Puedes usar {{customer}}, {{agent}} y {{case}}; se rellenan al insertar la respuesta.",
+      "save": "Guardar",
+      "insert": "Insertar {{title}}",
+      "edit": "Editar {{title}}",
+      "delete": "Eliminar {{title}}",
+      "deleteTitle": "¿Eliminar esta respuesta guardada?",
+      "deleteConfirm": "«{{title}}» se elimina para todo el equipo.",
+      "deleteAction": "Eliminar"
+    }
   },
   "business": {
     "settingsTitle": "Canales e invitados",

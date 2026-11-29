@@ -798,6 +798,24 @@ export interface GuestResponse {
 /** `closed` is shown as "Resolved"; `pending` waits for the customer (redesign 2026-11). */
 export type SupportStatus = 'open' | 'pending' | 'closed';
 
+/** Phase 58: how urgent a support case is. */
+export type SupportPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+/** Phase 58: a tag in use on the organization's support cases. */
+export interface SupportTagResponse {
+  tag: string;
+  cases: number;
+}
+
+/** Phase 58: a saved reply; {{customer}}, {{agent}} and {{case}} are filled in when inserted. */
+export interface SavedReplyResponse {
+  id: string;
+  title: string;
+  body: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
 export interface SupportConversationResponse {
   conversationId: string;
   visitorName: string;
@@ -817,6 +835,10 @@ export interface SupportConversationResponse {
   replyEmail?: string | null;
   /** Phase 57: started by an owner or administrator from the widget settings. */
   isTest?: boolean;
+  /** Phase 58. */
+  priority?: SupportPriority;
+  /** Phase 58: lower case. */
+  tags?: string[];
 }
 
 export interface SupportInboxItemResponse {

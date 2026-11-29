@@ -13,6 +13,15 @@
   <data name="widget_business_hours_invalid" xml:space="preserve"><value>Escribe el horario como 09:00-17:00, con el cierre después de la apertura, una vez por día.</value></data>
   <data name="widget_business_hours_empty" xml:space="preserve"><value>Elige al menos un día abierto.</value></data>
   <data name="widget_time_zone_invalid" xml:space="preserve"><value>Elige una zona horaria como Europe/Madrid.</value></data>
+  <data name="support_priority_invalid" xml:space="preserve"><value>La prioridad debe ser baja, normal, alta o urgente.</value></data>
+  <data name="support_tag_invalid" xml:space="preserve"><value>Las etiquetas pueden tener como máximo 32 caracteres, sin # ni saltos de línea.</value></data>
+  <data name="support_tags_too_many" xml:space="preserve"><value>Un caso puede tener como máximo 10 etiquetas.</value></data>
+  <data name="saved_reply_title_required" xml:space="preserve"><value>Ponle un título a la respuesta guardada.</value></data>
+  <data name="saved_reply_title_too_long" xml:space="preserve"><value>El título puede tener como máximo 80 caracteres.</value></data>
+  <data name="saved_reply_body_required" xml:space="preserve"><value>Una respuesta guardada necesita texto.</value></data>
+  <data name="saved_reply_body_invalid" xml:space="preserve"><value>Una respuesta guardada puede tener como máximo 4000 caracteres.</value></data>
+  <data name="saved_replies_too_many" xml:space="preserve"><value>Una organización puede guardar como máximo 200 respuestas.</value></data>
+  <data name="saved_reply_not_found" xml:space="preserve"><value>Esta respuesta guardada ya no existe.</value></data>
   <data name="widget_test_needs_enabled" xml:space="preserve"><value>Activa el widget y guarda para probarlo.</value></data>
   <data name="reply_email_invalid" xml:space="preserve"><value>Escribe una dirección de correo como nombre@ejemplo.org.</value></data>
   <data name="support_capacity_invalid" xml:space="preserve"><value>La capacidad debe estar entre 1 y 50 conversaciones abiertas.</value></data>

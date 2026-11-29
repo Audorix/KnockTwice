@@ -810,6 +810,88 @@ public sealed class BusinessTests
         Assert.Empty(await SeenAsync());
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Support_cases_take_priorities_and_tags_and_the_team_keeps_saved_replies(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, new() { ["Widgets:AnonymousSessionsPerHourPerAddress"] = "100" });
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, _) = await SignedInAsync(api, "carl@example.org", "Carl");
+        using var _1 = ana; using var _2 = ben; using var _3 = carl;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (carl, "carl@example.org"));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{benId}/support-agent", new { supportAgent = true }));
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/widgets/{widget}",
+            new { allowedOrigins = new[] { "https://shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        for (var i = 1; i <= 3; i++)
+        {
+            using var visitor = api.CreateHttpsClient();
+            var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+            visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+            AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = $"m{i}", body = $"Question {i}" }, Ct));
+        }
+
+        var support = $"/api/v1/organizations/{org}/support";
+        var cases = (await JsonAsync(await ben.GetAsync(support))).EnumerateArray()
+            .ToDictionary(i => i.GetProperty("caseNumber").GetInt64(), i => i.GetProperty("conversationId").GetGuid());
+        string CasePath(long number) => $"/api/v1/support/conversations/{cases[number]}";
+        var first = await JsonAsync(await ben.GetAsync(support));
+        Assert.All(first.EnumerateArray(), i => Assert.Equal(("normal", 0), (i.GetProperty("priority").GetString(), i.GetProperty("tags").GetArrayLength())));
+
+        // Priority: internal, one of four.
+        var urgent = await JsonAsync(await ben.SendAsync(HttpMethod.Put, $"{CasePath(3)}/priority", new { priority = "urgent" }));
+        Assert.Equal("urgent", urgent.GetProperty("priority").GetString());
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, $"{CasePath(2)}/priority", new { priority = "high" }));
+        Assert.Equal("support_priority_invalid", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"{CasePath(1)}/priority", new { priority = "asap" })));
+
+        // Tags: normalized, limited, suggested by use.
+        var tagged = await JsonAsync(await ben.SendAsync(HttpMethod.Put, $"{CasePath(1)}/tags", new { tags = new[] { "Billing", " late  delivery ", "billing" } }));
+        Assert.Equal(["billing", "late delivery"], tagged.GetProperty("tags").EnumerateArray().Select(t => t.GetString()));
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, $"{CasePath(3)}/tags", new { tags = new[] { "billing" } }));
+        Assert.Equal("support_tag_invalid", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"{CasePath(2)}/tags", new { tags = new[] { "#2" } })));
+        Assert.Equal("support_tags_too_many", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"{CasePath(2)}/tags",
+            new { tags = Enumerable.Range(1, 11).Select(i => $"t{i}").ToArray() })));
+        var tags = (await JsonAsync(await ben.GetAsync($"{support}/tags"))).EnumerateArray()
+            .Select(t => (t.GetProperty("tag").GetString(), t.GetProperty("cases").GetInt32())).ToList();
+        Assert.Equal([("billing", 2), ("late delivery", 1)], tags);
+
+        // The inbox filters by tag and priority, searches tags and sorts the most urgent first.
+        async Task<List<long>> InboxAsync(string query) =>
+            (await JsonAsync(await ben.GetAsync($"{support}/inbox?status=open&take=20&{query}"))).GetProperty("items").EnumerateArray()
+                .Select(i => i.GetProperty("conversation").GetProperty("caseNumber").GetInt64()).ToList();
+        Assert.Equal([1L, 3L], (await InboxAsync("tag=Billing")).Order());
+        Assert.Equal([3L], await InboxAsync("priority=urgent"));
+        Assert.Equal([1L], await InboxAsync("q=delivery"));
+        Assert.Equal([3L, 2L, 1L], await InboxAsync("sort=priority"));
+        Assert.Equal("support_priority_invalid", await ErrorCodeAsync(await ben.GetAsync($"{support}/inbox?priority=soon")));
+
+        // A member outside support cannot change cases.
+        Assert.False((await carl.SendAsync(HttpMethod.Put, $"{CasePath(1)}/priority", new { priority = "low" })).IsSuccessStatusCode);
+        Assert.False((await carl.SendAsync(HttpMethod.Put, $"{CasePath(1)}/tags", new { tags = new[] { "x" } })).IsSuccessStatusCode);
+
+        // Saved replies: kept by the people who manage support, read by the support area.
+        var created = await ben.PostAsync($"{support}/saved-replies", new { title = "  Password   reset ", body = "Hi {{customer}}, use the reset link." });
+        AssertStatus(HttpStatusCode.Created, created);
+        var reply = await JsonAsync(created);
+        var replyPath = $"{support}/saved-replies/{reply.GetProperty("id").GetGuid()}";
+        Assert.Equal("Password reset", reply.GetProperty("title").GetString());
+        Assert.Equal("saved_reply_title_required", await ErrorCodeAsync(await ben.PostAsync($"{support}/saved-replies", new { title = " ", body = "x" })));
+        Assert.Equal("saved_reply_body_required", await ErrorCodeAsync(await ben.PostAsync($"{support}/saved-replies", new { title = "Empty", body = " " })));
+        AssertStatus(HttpStatusCode.Forbidden, await carl.PostAsync($"{support}/saved-replies", new { title = "Mine", body = "Text" }));
+        AssertStatus(HttpStatusCode.Forbidden, await carl.SendAsync(HttpMethod.Delete, replyPath));
+
+        var updated = await JsonAsync(await ana.SendAsync(HttpMethod.Put, replyPath, new { title = "Reset your password", body = "Hi {{customer}}, here is the link." }));
+        Assert.Equal("Reset your password", updated.GetProperty("title").GetString());
+        var listed = Assert.Single((await JsonAsync(await ben.GetAsync($"{support}/saved-replies"))).EnumerateArray());
+        Assert.Equal("Hi {{customer}}, here is the link.", listed.GetProperty("body").GetString());
+
+        AssertStatus(HttpStatusCode.NoContent, await ben.SendAsync(HttpMethod.Delete, replyPath));
+        Assert.Empty((await JsonAsync(await ben.GetAsync($"{support}/saved-replies"))).EnumerateArray());
+        Assert.Equal("saved_reply_not_found", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Delete, replyPath)));
+    }
+
     [Fact]
     public async Task Organization_support_permissions_come_from_group_roles_and_deny_overrides_allow()
     {

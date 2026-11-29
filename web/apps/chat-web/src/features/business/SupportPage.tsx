@@ -32,6 +32,7 @@ import { ReactionPicker } from '../conversations/reactionsAndThreads';
 import { listMembers, listOrganizations } from '../organizations/organizationsApi';
 import { useRealtime } from '../realtime/RealtimeContext';
 import * as api from './businessApi';
+import { CaseTags, fillSavedReply, PriorityChip, PrioritySelect, SavedReplies } from './CaseTools';
 
 /** Organizations whose support inbox the user works: support agents and owners/administrators. */
 export { supportOrganizations } from '../../app/navigationRules';
@@ -270,7 +271,7 @@ function MobileSupport() {
             <span className="cx-support-spacer" />
             <label className="visually-hidden" htmlFor="support-sort">{t('support.sort.label')}</label>
             <select id="support-sort" className="form-select cx-support-select" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              {(['oldest', 'newest'] as const).map((s) => <option key={s} value={s}>{t(`support.sort.${s}`)}</option>)}
+              {(['oldest', 'newest', 'priority'] as const).map((s) => <option key={s} value={s}>{t(`support.sort.${s}`)}</option>)}
             </select>
           </form>
 
@@ -313,7 +314,7 @@ function MobileSupport() {
 
             <section className="cx-support-detail" aria-label={t('support.conversationLabel')}>
               {selectedId && selectedItem ? (
-                <SupportConversation key={selectedId} item={selectedItem} agents={agents} memberIds={memberIds}
+                <SupportConversation key={selectedId} organizationId={organizationId} item={selectedItem} agents={agents} memberIds={memberIds}
                   onBack={() => go({ id: null })} onChanged={reload} onError={setError} />
               ) : (
                 <div className="cx-support-placeholder">
@@ -641,7 +642,7 @@ function DesktopSupport() {
                 </select>
                 <label className="visually-hidden" htmlFor="support-desk-sort">{t('support.sort.label')}</label>
                 <select id="support-desk-sort" className="form-select" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
-                  {(['oldest', 'newest'] as const).map((value) => <option key={value} value={value}>{t(`support.sort.${value}`)}</option>)}
+                  {(['oldest', 'newest', 'priority'] as const).map((value) => <option key={value} value={value}>{t(`support.sort.${value}`)}</option>)}
                 </select>
               </div>
             </div>
@@ -695,7 +696,7 @@ function DesktopSupport() {
               return <section key={id} className={`cx-support-chat-pane${visible ? ' is-visible' : ' is-parked'}${focusedId === id ? ' is-focused' : ''}${maximizedId === id ? ' is-maximized' : ''}`}
                 aria-label={item ? t('support.desktop.chatWith', { name: item.conversation.visitorName }) : t('support.conversationLabel')}
                 aria-hidden={!visible} onFocusCapture={() => setFocusedId(id)} onPointerDownCapture={() => setFocusedId(id)}>
-                {item ? <SupportConversation item={item} agents={agents} memberIds={memberIds} isVisible={visible}
+                {item ? <SupportConversation organizationId={organizationId} item={item} agents={agents} memberIds={memberIds} isVisible={visible}
                   isMaximized={maximizedId === id} onToggleMaximize={() => { setFocusedId(id); setMaximizedId((current) => current === id ? null : id); }}
                   onBack={() => closeConversation(id)} onChanged={reload} onError={setError} />
                   : <div className="cx-support-placeholder"><NavIcon name="headset" size={28} /><p className="cx-muted mb-0">{t('auth.working')}</p></div>}
@@ -734,6 +735,7 @@ function SupportListItem({ item, selected, onOpen, onClaim }: {
           <span className="cx-support-item-title">
             {c.caseNumber ? <span className="cx-support-case-number">{t('support.caseNumber', { number: c.caseNumber })}</span> : null}
             {c.isTest ? <span className="cx-support-test" title={t('support.testHint')}>{t('support.test')}</span> : null}
+            <PriorityChip priority={c.priority} />
             {item.title ?? t('support.untitled')}
           </span>
           {item.lastMessage && (
@@ -748,6 +750,7 @@ function SupportListItem({ item, selected, onOpen, onClaim }: {
               <NavIcon name="user" size={14} />
               {c.assignedTo ? (c.assignedTo.id === user?.id ? t('support.assignedToYou') : c.assignedTo.displayName) : t('support.unassigned')}
             </span>
+            {(c.tags ?? []).slice(0, 3).map((tag) => <span key={tag} className="cx-support-chip cx-support-tag-chip">{tag}</span>)}
           </span>
         </span>
       </button>
@@ -778,6 +781,7 @@ type Line =
   | { kind: 'note'; at: string; key: string; note: SupportNoteResponse };
 
 function SupportConversation({
+  organizationId,
   item,
   agents,
   memberIds,
@@ -788,6 +792,7 @@ function SupportConversation({
   onChanged,
   onError,
 }: {
+  organizationId: string;
   item: SupportInboxItemResponse;
   agents: UserSummary[];
   memberIds: Set<string>;
@@ -989,6 +994,8 @@ function SupportConversation({
       <div className="cx-support-state">
         <span className={`cx-support-status is-${c.status}`}>{t(`support.statuses.${c.status}`)}</span>
         <span className="cx-support-state-divider" aria-hidden="true" />
+        <PrioritySelect value={c.priority ?? 'normal'} onChange={(priority) => void act(() => api.setSupportPriority(id, priority))} />
+        <span className="cx-support-state-divider" aria-hidden="true" />
         <label className="cx-support-assignee">
           {c.assignedTo ? <Avatar user={c.assignedTo} size="sm" /> : <span className="cx-support-nobody"><NavIcon name="user" size={14} /></span>}
           <span className="visually-hidden">{t('support.assignee')}</span>
@@ -1002,6 +1009,7 @@ function SupportConversation({
         <span className="cx-support-state-divider" aria-hidden="true" />
         <span className="cx-meta">{t('support.started', { when: dayAndTime(c.createdAtUtc, t, i18n.language) })}</span>
       </div>
+      <CaseTags organizationId={organizationId} tags={c.tags ?? []} onChange={(tags) => act(() => api.setSupportTags(id, tags))} />
 
       {transferTo && (
         <ConfirmDialog
@@ -1064,7 +1072,7 @@ function SupportConversation({
         )}
       </div>
 
-      <Composer conversationId={id} customer={customerFirst} ensureJoined={ensureJoined}
+      <Composer conversationId={id} organizationId={organizationId} caseNumber={c.caseNumber ?? null} customer={customerFirst} ensureJoined={ensureJoined}
         onSent={() => {
           onChanged();
           void load().catch(onError);
@@ -1140,18 +1148,23 @@ const supportDraftStore = new Map<string, Partial<Record<'reply' | 'note', strin
 
 function Composer({
   conversationId,
+  organizationId,
+  caseNumber,
   customer,
   ensureJoined,
   onSent,
   onError,
 }: {
   conversationId: string;
+  organizationId: string;
+  caseNumber: number | null;
   customer: string;
   ensureJoined: () => Promise<void>;
   onSent: () => void;
   onError: (error: unknown) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
   const [text, setText] = useState(() => supportDraftStore.get(conversationId)?.reply ?? '');
   const [busy, setBusy] = useState(false);
@@ -1279,6 +1292,8 @@ function Composer({
           />
         )}
         <ReactionPicker compact label={t('messages.insertEmoji')} onPick={insert} />
+        <SavedReplies organizationId={organizationId}
+          onInsert={(body) => insert(fillSavedReply(body, { customer, agent: user?.displayName ?? '', caseNumber }))} />
         <span className="cx-composer-divider" aria-hidden="true" />
         <div className="cx-format-bar" role="toolbar" aria-label={t('format.label')}>
           {([['bold', 'B'], ['italic', 'I'], ['list', '•']] as const).map(([action, glyph]) => (

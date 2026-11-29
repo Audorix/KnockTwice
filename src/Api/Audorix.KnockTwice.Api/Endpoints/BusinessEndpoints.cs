@@ -201,12 +201,13 @@ internal static class BusinessEndpoints
         }).WithSummary("Sets an agent's capacity: the most open conversations they handle at once (1-50). People who manage support only.");
 
         support.MapGet("/inbox", async (
-            Guid organizationId, string? status, bool? mine, string? assignment, string? q, string? sort, int? skip, int? take,
+            Guid organizationId, string? status, bool? mine, string? assignment, string? q, string? sort, int? skip, int? take, string? priority, string? tag,
             HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
         {
-            var oldest = sort?.Trim().ToLowerInvariant() switch
+            var normalizedSort = sort?.Trim().ToLowerInvariant();
+            var oldest = normalizedSort switch
             {
-                null or "" or "oldest" => true,
+                null or "" or "oldest" or "priority" => true,
                 "newest" => false,
                 _ => throw new RequestValidationException("sort", "sort_invalid"),
             };
@@ -218,13 +219,36 @@ internal static class BusinessEndpoints
                 _ => throw new RequestValidationException("assignment", "value_invalid"),
             };
             var page = await service.ListInboxPageAsync(http.User.RequireUserId(), organizationId,
-                new SupportInboxQuery(ParseStatus(status), mine == true, q, oldest, skip ?? 0, take ?? 25, assigned), ct);
+                new SupportInboxQuery(ParseStatus(status), mine == true, q, oldest, skip ?? 0, take ?? 25, assigned,
+                    ParsePriority(priority), tag, PriorityFirst: normalizedSort == "priority"), ct);
             var names = (await widgets.ListForOrganizationAsync(organizationId, ct)).ToDictionary(w => w.Id, w => w.Name);
             return TypedResults.Ok(new SupportInboxPageResponse(
                 page.Items.Select(i => ToResponse(i, names)).ToList(),
                 page.Total,
                 new SupportInboxCountsResponse(page.Counts.Open, page.Counts.Pending, page.Counts.Closed, page.Counts.All, page.Counts.UnassignedOpen)));
-        }).WithSummary("One page of the support inbox: status (open/pending/closed/all), mine=true, assignment (anyone/assigned/unassigned), q (customer name or subject), sort (oldest: longest waiting first, or newest), skip and take (1-100). Includes totals per status and each conversation's newest message.");
+        }).WithSummary("One page of the support inbox: status (open/pending/closed/all), mine=true, assignment (anyone/assigned/unassigned), q (customer name, subject, tag or #case), priority (low/normal/high/urgent), tag, sort (oldest: longest waiting first, newest, or priority: most urgent first, then longest waiting), skip and take (1-100). Includes totals per status and each conversation's newest message.");
+
+        support.MapGet("/tags", async (Guid organizationId, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListSupportTagsAsync(http.User.RequireUserId(), organizationId, ct)).Select(t => new SupportTagResponse(t.Tag, t.Cases)).ToList()))
+            .WithSummary("Tags in use on the support cases you can see, most used first (Phase 58).");
+
+        support.MapGet("/saved-replies", async (Guid organizationId, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListSavedRepliesAsync(http.User.RequireUserId(), organizationId, ct)).Select(ToResponse).ToList()))
+            .WithSummary("The organization's saved replies by title (everyone in the support area; Phase 58).");
+        support.MapPost("/saved-replies", async (Guid organizationId, SaveSavedReplyRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+        {
+            var reply = await service.CreateSavedReplyAsync(http.User.RequireUserId(), organizationId, request.Title, request.Body, ct);
+            return TypedResults.Created($"/api/v1/organizations/{organizationId}/support/saved-replies/{reply.Id}", ToResponse(reply));
+        }).WithSummary("Adds a saved reply (people who manage support cases). Placeholders {{customer}}, {{agent}} and {{case}} are filled in when inserted.");
+        support.MapPut("/saved-replies/{replyId:guid}", async (
+            Guid organizationId, Guid replyId, SaveSavedReplyRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await service.UpdateSavedReplyAsync(http.User.RequireUserId(), organizationId, replyId, request.Title, request.Body, ct))))
+            .WithSummary("Changes a saved reply (people who manage support cases).");
+        support.MapDelete("/saved-replies/{replyId:guid}", async (Guid organizationId, Guid replyId, HttpContext http, ConversationService service, CancellationToken ct) =>
+        {
+            await service.DeleteSavedReplyAsync(http.User.RequireUserId(), organizationId, replyId, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Removes a saved reply (people who manage support cases).");
 
         var conversation = v1.MapGroup("/support/conversations/{conversationId:guid}").RequireAuthorization().WithTags("Support");
         conversation.MapPost("/claim", async (Guid conversationId, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
@@ -245,6 +269,15 @@ internal static class BusinessEndpoints
             Guid conversationId, SetSupportSubjectRequest request, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
             TypedResults.Ok(await RespondAsync(await service.SetSupportSubjectAsync(http.User.RequireUserId(), conversationId, request.Subject, ct), widgets, ct)))
             .WithSummary("Sets or clears what the conversation is about (internal; the customer does not see it).");
+        conversation.MapPut("/priority", async (
+            Guid conversationId, SetSupportPriorityRequest request, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
+            TypedResults.Ok(await RespondAsync(await service.SetSupportPriorityAsync(http.User.RequireUserId(), conversationId,
+                ParsePriority(request.Priority) ?? throw new Domain.DomainRuleException("support_priority_invalid", "The priority must be low, normal, high or urgent."), ct), widgets, ct)))
+            .WithSummary("Sets how urgent the case is: low, normal, high or urgent (internal; routing takes more urgent cases first).");
+        conversation.MapPut("/tags", async (
+            Guid conversationId, SetSupportTagsRequest request, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
+            TypedResults.Ok(await RespondAsync(await service.SetSupportTagsAsync(http.User.RequireUserId(), conversationId, request.Tags, ct), widgets, ct)))
+            .WithSummary("Replaces the case's tags (internal): at most 10, up to 32 characters each, stored in lower case.");
         conversation.MapPost("/join", async (Guid conversationId, HttpContext http, ConversationService service, IWidgetStore widgets, CancellationToken ct) =>
             TypedResults.Ok(await RespondAsync(await service.JoinSupportAsync(http.User.RequireUserId(), conversationId, ct), widgets, ct)))
             .WithSummary("Joins the conversation (whole history) to reply, without changing who it is assigned to.");
@@ -309,8 +342,28 @@ internal static class BusinessEndpoints
             c.WidgetId is { } w ? widgetNames.GetValueOrDefault(w) : null,
             StatusName(c.SupportStatus),
             item.Assignee is null ? null : ToUser(item.Assignee), item.Participating, item.UnreadCount, c.CreatedAtUtc, c.LastActivityAtUtc, c.Subject,
-            c.CaseNumber, c.ReplyEmail, c.IsTest);
+            c.CaseNumber, c.ReplyEmail, c.IsTest, PriorityName(c.SupportPriority), c.Tags);
     }
+
+    internal static string PriorityName(SupportPriority priority) => priority switch
+    {
+        SupportPriority.Low => "low",
+        SupportPriority.High => "high",
+        SupportPriority.Urgent => "urgent",
+        _ => "normal",
+    };
+
+    private static SupportPriority? ParsePriority(string? priority) => priority?.Trim().ToLowerInvariant() switch
+    {
+        null or "" or "any" => null,
+        "low" => SupportPriority.Low,
+        "normal" => SupportPriority.Normal,
+        "high" => SupportPriority.High,
+        "urgent" => SupportPriority.Urgent,
+        _ => throw new Domain.DomainRuleException("support_priority_invalid", "The priority must be low, normal, high or urgent."),
+    };
+
+    private static SavedReplyResponse ToResponse(SavedReply reply) => new(reply.Id, reply.Title, reply.Body, reply.CreatedAtUtc, reply.UpdatedAtUtc);
 
     internal static string StatusName(SupportStatus? status) => status switch
     {

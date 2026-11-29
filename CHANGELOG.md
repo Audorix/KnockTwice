@@ -8,6 +8,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Priorities, tags and saved replies (Release 2, Phase 58).** Support cases have a priority
+  (low to urgent) and tags; the inbox marks urgent cases, sorts the most urgent first and filters by
+  priority or tag, and routing takes urgent cases first. The team keeps shared saved replies and
+  inserts them into a reply with the customer's name, the agent's name and the case number filled in.
 - **Install check and owner test conversation (Release 2, Phase 57).** The widget settings show, for
   each allowed website, when the chat last loaded there or that it was not seen yet. Owners and
   administrators can start a test conversation right in the settings, chatting as a test visitor in

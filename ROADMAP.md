@@ -162,7 +162,7 @@ permissions (Release 1), and visitor reconnects. The planned phases:
 | 55 | Automatic routing: new cases to an available agent with spare capacity, otherwise queued and assigned when someone frees up (on the existing routing transport) | **Done** |
 | 56 | Business hours, offline intake (message and reply address), readable case references, "waiting for an agent" in the widget | **Done** |
 | 57 | Install check per allowed site and an owner test conversation | **Done** |
-| 58 | Priorities, tags, saved replies | Planned |
+| 58 | Priorities, tags, saved replies | **Done** |
 | 59 | First-response targets, metrics (first response, abandonment, handoffs), supervisor view of queue age and agent load | Planned |
 | 60 | Customer portal: verified visitors see and resume their cases | Planned |
 | 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | Planned |

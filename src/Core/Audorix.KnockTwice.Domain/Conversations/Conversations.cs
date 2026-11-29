@@ -36,6 +36,15 @@ public enum SupportStatus
     Pending = 3,
 }
 
+/// <summary>How urgent a support case is (Phase 58). New cases are <see cref="Normal"/>.</summary>
+public enum SupportPriority
+{
+    Low = 1,
+    Normal = 2,
+    High = 3,
+    Urgent = 4,
+}
+
 /// <summary>Ownership scope (ADR-021, accepted): personal conversations authorize by participation; organization conversations also need active organization membership.</summary>
 public enum ConversationScope
 {
@@ -214,6 +223,80 @@ public sealed class Conversation
 
     /// <summary>What a support conversation is about (redesign 2026-11), set by support staff; null until then.</summary>
     public string? Subject { get; private set; }
+
+    /// <summary>Phase 58: how urgent the case is; routing takes more urgent cases first.</summary>
+    public SupportPriority SupportPriority { get; private set; } = SupportPriority.Normal;
+
+    /// <summary>True when it changed.</summary>
+    public bool SetSupportPriority(SupportPriority priority)
+    {
+        RequireWebsite();
+        if (!Enum.IsDefined(priority))
+        {
+            throw new DomainRuleException("support_priority_invalid", "The priority must be low, normal, high or urgent.");
+        }
+
+        if (SupportPriority == priority)
+        {
+            return false;
+        }
+
+        SupportPriority = priority;
+        return true;
+    }
+
+    public const int MaxSupportTags = 10;
+    public const int SupportTagMaxLength = 32;
+
+    /// <summary>Phase 58: the case's tags, lower case, one per line (see <see cref="Tags"/>).</summary>
+    public string SupportTags { get; private set; } = string.Empty;
+
+    public IReadOnlyList<string> Tags => SupportTags.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// Replaces the tags: trimmed, inner spaces collapsed, lower case, duplicates and blanks dropped,
+    /// order kept. At most <see cref="MaxSupportTags"/> of up to <see cref="SupportTagMaxLength"/>
+    /// characters. True when they changed.
+    /// </summary>
+    public bool SetSupportTags(IEnumerable<string?>? tags)
+    {
+        RequireWebsite();
+        var normalized = new List<string>();
+        foreach (var tag in tags ?? [])
+        {
+            var text = NormalizeSupportTag(tag);
+            if (text.Length > 0 && !normalized.Contains(text, StringComparer.Ordinal))
+            {
+                normalized.Add(text);
+            }
+        }
+
+        if (normalized.Count > MaxSupportTags)
+        {
+            throw new DomainRuleException("support_tags_too_many", $"A case may have at most {MaxSupportTags} tags.");
+        }
+
+        var joined = string.Join('\n', normalized);
+        if (SupportTags == joined)
+        {
+            return false;
+        }
+
+        SupportTags = joined;
+        return true;
+    }
+
+    /// <summary>The form tags are kept in; empty for a blank tag.</summary>
+    public static string NormalizeSupportTag(string? tag)
+    {
+        var text = string.Join(' ', (tag ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+        if (text.Length > SupportTagMaxLength || text.Any(char.IsControl) || text.Contains('#', StringComparison.Ordinal))
+        {
+            throw new DomainRuleException("support_tag_invalid", $"Tags may contain at most {SupportTagMaxLength} characters, no # and no line breaks.");
+        }
+
+        return text;
+    }
 
     /// <summary>Sets or (with null or blank) clears the subject. True when it changed.</summary>
     public bool SetSubject(string? subject)

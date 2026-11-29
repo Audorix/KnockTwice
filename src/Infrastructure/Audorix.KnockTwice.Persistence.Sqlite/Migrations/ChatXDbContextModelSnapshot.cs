@@ -654,10 +654,24 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("subject");
 
+                    b.Property<int>("SupportPriority")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(2)
+                        .HasColumnName("support_priority");
+
                     b.Property<string>("SupportStatus")
                         .HasMaxLength(16)
                         .HasColumnType("TEXT")
                         .HasColumnName("support_status");
+
+                    b.Property<string>("SupportTags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(330)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("")
+                        .HasColumnName("support_tags");
 
                     b.Property<string>("Title")
                         .HasMaxLength(100)
@@ -1213,6 +1227,53 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasDatabaseName("ix_saved_messages_user_id_saved_ticks");
 
                     b.ToTable("saved_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.SavedReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_saved_replies");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_saved_replies_organization_id");
+
+                    b.ToTable("saved_replies", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ScheduledMessage", b =>
@@ -3557,6 +3618,16 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_saved_messages_conversation_events_conversation_id_entry_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.SavedReply", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_saved_replies_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ScheduledMessage", b =>

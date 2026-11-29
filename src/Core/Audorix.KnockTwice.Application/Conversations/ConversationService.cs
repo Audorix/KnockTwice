@@ -103,6 +103,19 @@ public interface IConversationStore
     /// <summary>The conversation's internal notes, oldest first.</summary>
     Task<IReadOnlyList<SupportNote>> ListSupportNotesAsync(Guid conversationId, CancellationToken cancellationToken);
 
+    // ---- Saved replies (Phase 58) -------------------------------------------------------------
+
+    void Add(SavedReply reply);
+
+    void Remove(SavedReply reply);
+
+    Task<IReadOnlyList<SavedReply>> ListSavedRepliesAsync(Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>Tracked, for changes.</summary>
+    Task<SavedReply?> FindSavedReplyAsync(Guid replyId, CancellationToken cancellationToken);
+
+    Task<int> CountSavedRepliesAsync(Guid organizationId, CancellationToken cancellationToken);
+
     // ---- Reactions and threads (Phase 16) -----------------------------------------------------
 
     void Add(MessageReaction reaction);

@@ -92,4 +92,45 @@ public sealed class SupportDeskRulesTests
         Assert.True(conversation.SetReplyEmail(" "));
         Assert.Null(conversation.ReplyEmail);
     }
+
+    [Fact]
+    public void Cases_start_normal_and_only_website_cases_take_a_priority()
+    {
+        var conversation = Conversation.CreateWebsite(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Visitor", Guid.NewGuid(), Monday);
+        Assert.Equal(SupportPriority.Normal, conversation.SupportPriority);
+        Assert.True(conversation.SetSupportPriority(SupportPriority.Urgent));
+        Assert.False(conversation.SetSupportPriority(SupportPriority.Urgent));
+        Assert.Equal("support_priority_invalid", Assert.Throws<DomainRuleException>(() => conversation.SetSupportPriority((SupportPriority)9)).Code);
+        var group = Conversation.CreateGroup(Guid.NewGuid(), ConversationScope.Organization, Guid.NewGuid(), "Team", Guid.NewGuid(), Monday);
+        Assert.Throws<DomainRuleException>(() => group.SetSupportPriority(SupportPriority.High));
+    }
+
+    [Fact]
+    public void Tags_are_kept_trimmed_in_lower_case_without_duplicates()
+    {
+        var conversation = Conversation.CreateWebsite(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Visitor", Guid.NewGuid(), Monday);
+        Assert.True(conversation.SetSupportTags(["  Late   Delivery ", "billing", "BILLING", "", null]));
+        Assert.Equal(["late delivery", "billing"], conversation.Tags);
+        Assert.False(conversation.SetSupportTags(["late delivery", "Billing"]));
+        Assert.Equal("support_tag_invalid", Assert.Throws<DomainRuleException>(() => conversation.SetSupportTags([new string('x', 33)])).Code);
+        Assert.Equal("support_tag_invalid", Assert.Throws<DomainRuleException>(() => conversation.SetSupportTags(["#12"])).Code);
+        Assert.Equal("support_tags_too_many", Assert.Throws<DomainRuleException>(() => conversation.SetSupportTags(Enumerable.Range(1, 11).Select(i => $"t{i}"))).Code);
+        Assert.Equal(["late delivery", "billing"], conversation.Tags);
+        Assert.True(conversation.SetSupportTags([]));
+        Assert.Empty(conversation.Tags);
+    }
+
+    [Fact]
+    public void Saved_replies_need_a_title_and_text()
+    {
+        var reply = SavedReply.Create(Guid.NewGuid(), Guid.NewGuid(), "  Password   reset ", "Hi {{customer}},\r\nuse the link.\n", Guid.NewGuid(), Monday);
+        Assert.Equal(("Password reset", "Hi {{customer}},\nuse the link."), (reply.Title, reply.Body));
+        var editor = Guid.NewGuid();
+        reply.Update("Reset", "New text", editor, Monday.AddHours(1));
+        Assert.Equal((editor, Monday.AddHours(1)), (reply.UpdatedByUserId, reply.UpdatedAtUtc));
+        Assert.Equal("saved_reply_title_required", Assert.Throws<DomainRuleException>(() => reply.Update(" ", "x", editor, Monday)).Code);
+        Assert.Equal("saved_reply_title_too_long", Assert.Throws<DomainRuleException>(() => reply.Update(new string('t', 81), "x", editor, Monday)).Code);
+        Assert.Equal("saved_reply_body_required", Assert.Throws<DomainRuleException>(() => reply.Update("t", "  ", editor, Monday)).Code);
+        Assert.Equal("saved_reply_body_invalid", Assert.Throws<DomainRuleException>(() => reply.Update("t", new string('b', 4001), editor, Monday)).Code);
+    }
 }

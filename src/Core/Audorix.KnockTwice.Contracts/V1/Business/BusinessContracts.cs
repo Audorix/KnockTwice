@@ -87,7 +87,26 @@ public sealed record SupportConversationResponse(
     string? Subject = null,
     long? CaseNumber = null,
     string? ReplyEmail = null,
-    bool IsTest = false);
+    bool IsTest = false,
+    string Priority = "normal",
+    IReadOnlyList<string>? Tags = null);
+
+/// <param name="Priority"><c>low</c>, <c>normal</c>, <c>high</c> or <c>urgent</c>.</param>
+public sealed record SetSupportPriorityRequest(string? Priority);
+
+/// <summary>Replaces the case's tags (Phase 58): at most 10, each up to 32 characters; stored in lower case.</summary>
+public sealed record SetSupportTagsRequest(IReadOnlyList<string?>? Tags);
+
+/// <summary>A tag used on the organization's support cases and on how many.</summary>
+public sealed record SupportTagResponse(string Tag, int Cases);
+
+/// <summary>
+/// A saved reply (Phase 58). <paramref name="Body"/> may contain <c>{{customer}}</c>, <c>{{agent}}</c>
+/// and <c>{{case}}</c>, which the desk fills in when the reply is inserted.
+/// </summary>
+public sealed record SavedReplyResponse(Guid Id, string Title, string Body, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
+
+public sealed record SaveSavedReplyRequest(string? Title, string? Body);
 
 /// <param name="AssigneeId">Null unassigns.</param>
 /// <param name="ExpectedAssigneeId">Apply only if this is still the assignee (null with <paramref name="ExpectUnassigned"/> = only if nobody has it).</param>

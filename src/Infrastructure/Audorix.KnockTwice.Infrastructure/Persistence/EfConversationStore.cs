@@ -438,11 +438,12 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
         var rows = await db.Conversations.AsNoTracking()
             .Where(c => c.OrganizationId == organizationId && c.Type == ConversationType.Website
                 && c.SupportStatus == SupportStatus.Open && c.AssignedToUserId == null)
-            .Select(c => new { c.Id, c.CreatedAtUtc })
+            .Select(c => new { c.Id, c.CreatedAtUtc, c.SupportPriority })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        // Ordered in memory: SQLite cannot order by DateTimeOffset. Version 7 ids break ties by creation.
-        return rows.OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id).Take(limit).Select(r => r.Id).ToList();
+        // Ordered in memory: SQLite cannot order by DateTimeOffset. More urgent cases first (Phase 58),
+        // then the longest waiting; version 7 ids break ties by creation.
+        return rows.OrderByDescending(r => r.SupportPriority).ThenBy(r => r.CreatedAtUtc).ThenBy(r => r.Id).Take(limit).Select(r => r.Id).ToList();
     }
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationsWithQueuedSupportAsync(CancellationToken cancellationToken) =>
@@ -494,6 +495,19 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
     }
 
     public void Add(SupportNote note) => db.SupportNotes.Add(note);
+
+    public void Add(SavedReply reply) => db.SavedReplies.Add(reply);
+
+    public void Remove(SavedReply reply) => db.SavedReplies.Remove(reply);
+
+    public async Task<IReadOnlyList<SavedReply>> ListSavedRepliesAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        await db.SavedReplies.AsNoTracking().Where(r => r.OrganizationId == organizationId).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<SavedReply?> FindSavedReplyAsync(Guid replyId, CancellationToken cancellationToken) =>
+        db.SavedReplies.FirstOrDefaultAsync(r => r.Id == replyId, cancellationToken);
+
+    public Task<int> CountSavedRepliesAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        db.SavedReplies.CountAsync(r => r.OrganizationId == organizationId, cancellationToken);
 
     public async Task<IReadOnlyList<SupportNote>> ListSupportNotesAsync(Guid conversationId, CancellationToken cancellationToken)
     {

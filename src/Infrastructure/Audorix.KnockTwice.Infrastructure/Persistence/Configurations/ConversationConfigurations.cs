@@ -62,6 +62,9 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(c => c.AssignedToUserId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(c => c.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(c => c.Subject).HasMaxLength(Conversation.SubjectMaxLength);
+        builder.Property(c => c.SupportPriority).HasDefaultValue(SupportPriority.Normal).HasSentinel((SupportPriority)0);
+        builder.Property(c => c.SupportTags).HasMaxLength((Conversation.SupportTagMaxLength + 1) * Conversation.MaxSupportTags).IsRequired().HasDefaultValue(string.Empty);
+        builder.Ignore(c => c.Tags);
     }
 }
 
@@ -76,6 +79,19 @@ internal sealed class SupportNoteConfiguration : IEntityTypeConfiguration<Suppor
         builder.HasIndex(n => n.ConversationId);
         builder.HasOne<Conversation>().WithMany().HasForeignKey(n => n.ConversationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(n => n.AuthorUserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SavedReplyConfiguration : IEntityTypeConfiguration<SavedReply>
+{
+    public void Configure(EntityTypeBuilder<SavedReply> builder)
+    {
+        builder.ToTable("saved_replies");
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Title).HasMaxLength(SavedReply.TitleMaxLength);
+        builder.Property(r => r.Body).HasMaxLength(SavedReply.BodyMaxLength);
+        builder.HasIndex(r => r.OrganizationId);
+        builder.HasOne<Domain.Organizations.Organization>().WithMany().HasForeignKey(r => r.OrganizationId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

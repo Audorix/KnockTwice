@@ -72,6 +72,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Conversations.SupportNote> SupportNotes => Set<Domain.Conversations.SupportNote>();
 
+    /// <summary>Phase 58: an organization's saved replies for support.</summary>
+    public DbSet<Domain.Conversations.SavedReply> SavedReplies => Set<Domain.Conversations.SavedReply>();
+
     public DbSet<Application.Messaging.OutboxMessage> OutboxMessages => Set<Application.Messaging.OutboxMessage>();
 
     public DbSet<Domain.Attachments.Attachment> Attachments => Set<Domain.Attachments.Attachment>();
