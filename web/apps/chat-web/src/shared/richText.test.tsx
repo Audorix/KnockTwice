@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useRef, useState } from 'react';
@@ -78,6 +78,34 @@ describe('RichText (Phase 19)', () => {
     await user.click(screen.getByRole('button', { name: 'Copy code' }));
     await waitFor(async () => expect(await navigator.clipboard.readText()).toBe('  keep spaces\nline two'));
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('falls back to the copy command when clipboard access is refused, and says when copying failed', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Write permission denied.'));
+    const copied: string[] = [];
+    const execCommand = vi.fn(() => {
+      copied.push(document.body.querySelector<HTMLTextAreaElement>('textarea[readonly]')?.value ?? '');
+      return true;
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand });
+    try {
+      const { unmount } = render(<RichText text={'```text\n  keep spaces\nline two\n```'} />);
+      await user.click(screen.getByRole('button', { name: 'Copy code' }));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      expect(copied).toEqual(['  keep spaces\nline two']);
+      expect(document.body.querySelector('textarea[readonly]')).toBeNull();
+      unmount();
+
+      execCommand.mockReturnValue(false);
+      render(<RichText text={'```\nx\n```'} />);
+      await user.click(screen.getByRole('button', { name: 'Copy code' }));
+      expect(await screen.findByRole('button', { name: 'Copy failed — select the code to copy it' })).toHaveClass('is-failed');
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+      vi.restoreAllMocks();
+    }
   });
 
   it('never interprets HTML and only links safe addresses', () => {

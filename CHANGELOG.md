@@ -180,6 +180,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Fixed
 
+- **Rich-text editor and code copying.** Pasting several lines into the rich-text editor no longer
+  makes each line very tall. *Copy code* falls back to the browser's copy command when clipboard
+  access is refused, and says "Copy failed" (in red) when copying is not possible at all instead of
+  doing nothing.
 - **The two-node staging stack starts.** `docker/compose.scaleout.yaml` failed on every start: the
   web container needed HAProxy's `api` alias before HAProxy ran, and HAProxy could not resolve the
   web container. HAProxy now resolves its servers at run time and the web container starts after it.

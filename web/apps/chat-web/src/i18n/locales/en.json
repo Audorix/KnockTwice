@@ -58,6 +58,7 @@
     "insertCode": "Insert code",
     "copyCode": "Copy code",
     "copiedCode": "Copied",
+    "copyFailed": "Copy failed — select the code to copy it",
     "richTextEditor": "Rich text editor",
     "richTextView": "Rich text editor view",
     "richTextContent": "Message content",

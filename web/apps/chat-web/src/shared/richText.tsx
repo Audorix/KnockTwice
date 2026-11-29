@@ -208,7 +208,7 @@ export function RichText({ text, mentions, className }: { text: string; mentions
         switch (block.kind) {
           case 'code':
             return <CodeBlock key={key} text={block.text} language={block.language} languageLabel={block.language === 'text' || !block.language ? t('format.plainText') : block.language}
-              copyLabel={t('format.copyCode')} copiedLabel={t('format.copiedCode')} />;
+              copyLabel={t('format.copyCode')} copiedLabel={t('format.copiedCode')} failedLabel={t('format.copyFailed')} />;
           case 'quote':
             return <blockquote key={key} className="cx-rich-quote">{lines(block.lines, mentions, key)}</blockquote>;
           case 'list': {
@@ -223,23 +223,47 @@ export function RichText({ text, mentions, className }: { text: string; mentions
   );
 }
 
-function CodeBlock({ text, language, languageLabel, copyLabel, copiedLabel }: { text: string; language: string; languageLabel: string; copyLabel: string; copiedLabel: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
+/** Copies text to the clipboard; returns whether it worked. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
+      return true;
     }
+  } catch {
+    // Refused (permission, or a page without clipboard access): try the older copy command below.
+  }
+  try {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.append(box);
+    box.select();
+    const copied = document.execCommand('copy');
+    box.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+function CodeBlock({ text, language, languageLabel, copyLabel, copiedLabel, failedLabel }:
+  { text: string; language: string; languageLabel: string; copyLabel: string; copiedLabel: string; failedLabel: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copy = async () => {
+    const copied = await copyText(text);
+    setState(copied ? 'copied' : 'failed');
+    window.setTimeout(() => setState('idle'), copied ? 1800 : 4000);
   };
+  const label = state === 'copied' ? copiedLabel : state === 'failed' ? failedLabel : copyLabel;
   return (
     <div className="cx-code-block" data-language={language || undefined}>
       <div className="cx-code-header">
         <span className="cx-code-language">{languageLabel}</span>
-        <button type="button" className="cx-code-copy" onClick={() => void copy()} aria-label={copied ? copiedLabel : copyLabel}>
-          {copied ? copiedLabel : copyLabel}
+        <button type="button" className={`cx-code-copy${state === 'failed' ? ' is-failed' : ''}`} onClick={() => void copy()} aria-label={label} aria-live="polite">
+          {label}
         </button>
       </div>
       <pre><code>{highlightCode(text, language)}</code></pre>

@@ -843,6 +843,11 @@ body {
   border-color: var(--cx-primary);
 }
 
+.cx-code-copy.is-failed {
+  color: var(--bs-danger-text-emphasis);
+  border-color: rgba(var(--bs-danger-rgb), 0.45);
+}
+
 .cx-rich .cx-code-block pre code {
   padding: 0;
   background: none;
@@ -904,10 +909,8 @@ body {
   cursor: text;
 }
 
-.cx-rich-editor-surface .cx-rich {
-  min-height: min(22rem, 44vh);
-}
-
+/* The surface itself has the minimum height (.cx-rich-editor-content). Pasting several lines makes
+   the browser repeat the inner .cx-rich wrapper once per line, so it must not carry a height. */
 .cx-rich-editor-surface .cx-rich > :first-child { margin-top: 0; }
 .cx-rich-editor-surface .cx-rich > :last-child { margin-bottom: 0; }
 .cx-rich-editor-surface .cx-code-header { display: none; }

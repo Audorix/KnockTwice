@@ -63,8 +63,10 @@ Also noticed:
 
 - Pasting several lines into an empty rich-text editor makes each line very tall: the browser copies
   the editor's wrapper element per line, and `.cx-rich-editor-surface .cx-rich` has a 22rem minimum
-  height (`styles/theme.css`). The resulting Markdown is correct.
-- When the browser refuses clipboard access, Copy code does nothing visible (no "Copied", no error).
+  height (`styles/theme.css`). The resulting Markdown is correct. Fixed: the height now applies to the
+  editor surface only.
+- When the browser refuses clipboard access, Copy code did nothing visible. Fixed: it falls back to
+  the browser's copy command and otherwise shows "Copy failed".
 - On phone widths the composer hides the Code block button on purpose (`styles/design.css`); the
   rich-text editor button stays available.
 

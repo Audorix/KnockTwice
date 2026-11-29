@@ -58,6 +58,7 @@
     "insertCode": "Insertar código",
     "copyCode": "Copiar código",
     "copiedCode": "Copiado",
+    "copyFailed": "No se pudo copiar: seleccione el código para copiarlo",
     "richTextEditor": "Editor de texto enriquecido",
     "richTextView": "Vista del editor de texto enriquecido",
     "richTextContent": "Contenido del mensaje",
