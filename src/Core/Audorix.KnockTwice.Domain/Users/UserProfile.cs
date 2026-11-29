@@ -147,9 +147,13 @@ public sealed partial class UserProfile
     /// <summary>Stable seed so the illustrated avatar is consistent across devices.</summary>
     public string? GeneratedAvatarSeed { get; private set; }
 
+    /// <summary>
+    /// Styles that can be chosen. "open-peeps" was offered until 1.1 and removed because its drawing
+    /// data alone is a 93 kB download; profiles that saved it keep it, and clients draw it with Lorelei.
+    /// </summary>
     public static readonly IReadOnlySet<string> GeneratedAvatarStyles = new HashSet<string>(StringComparer.Ordinal)
     {
-        "identicon", "lorelei", "open-peeps", "pixel-art", "shapes", "thumbs",
+        "identicon", "lorelei", "pixel-art", "shapes", "thumbs",
     };
 
     /// <summary>Uses a new photo; returns the key of the one it replaces (to delete), if any.</summary>

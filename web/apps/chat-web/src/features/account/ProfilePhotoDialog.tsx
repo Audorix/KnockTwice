@@ -10,7 +10,7 @@ import * as api from '../auth/authApi';
 import { errorMessage } from '../auth/errors';
 import { ImageCropDialog } from '../media/ImageCropDialog';
 
-const choices = ['identicon', 'lorelei', 'open-peeps', 'pixel-art', 'shapes', 'thumbs'] as const;
+const choices = ['identicon', 'lorelei', 'pixel-art', 'shapes', 'thumbs'] as const;
 type StyleChoice = (typeof choices)[number];
 
 /** Photo and locally generated avatar choices share one profile dialog. */

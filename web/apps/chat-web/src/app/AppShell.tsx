@@ -22,7 +22,7 @@ import { NotificationToasts, useNotifications } from '../features/notifications/
 import { NavIcon, type NavIconName } from '../shared/components/NavIcon';
 import { listOrganizations } from '../features/organizations/organizationsApi';
 import { canAdminister, supportOrganizations } from './navigationRules';
-import { currentLanguage, selectLanguage, supportedLanguages } from '../i18n/i18n';
+import { currentLanguage, loadTextSections, selectLanguage, supportedLanguages } from '../i18n/i18n';
 import { chooseLocalTheme, currentResolvedTheme } from '../shared/theme';
 
 /**
@@ -37,7 +37,8 @@ const OrganizationsPage = page(() => import('../features/organizations/Organizat
 const OrganizationPage = page(() => import('../features/organizations/OrganizationPage'), 'OrganizationPage');
 const PrivateChatPage = page(() => import('../features/private/PrivateChatPage'), 'PrivateChatPage');
 const PersonPage = page(() => import('../features/contacts/ContactProfile'), 'PersonPage');
-const AdminPage = page(() => import('../features/admin/AdminPage'), 'AdminPage');
+// The administration texts load with the page (they are not in the up-front download).
+const AdminPage = page(async () => (await Promise.all([import('../features/admin/AdminPage'), loadTextSections('admin')]))[0], 'AdminPage');
 const ChannelsPage = page(() => import('../features/business/ChannelsPage'), 'ChannelsPage');
 const ChannelPage = page(() => import('../features/business/ChannelPage'), 'ChannelPage');
 const SupportPage = page(() => import('../features/business/SupportPage'), 'SupportPage');

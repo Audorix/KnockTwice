@@ -163,6 +163,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
+- **Smaller first download (bundle budget met again).** The administration and setup-wizard texts
+  now load with their pages instead of up front (`src/i18n/locales/admin/` and `setup/`), and the
+  setup wizard itself loads only when setup is required. Initial JavaScript drops from 187.2 kB to
+  175.0 kB gzip (budget 180 kB).
+- **The Open Peeps avatar style was removed.** Its drawing data alone was a 93 kB download, over the
+  80 kB per-file budget. Five styles remain; profiles that saved Open Peeps are drawn with Lorelei
+  from the same seed, and the API no longer accepts it as a new choice.
 - **Code base renamed to Audorix.KnockTwice.** Namespaces, projects, folders and the solution
   (`Audorix.KnockTwice.slnx`) now use the product name. Installations are not affected: the database,
   sign-ins, website-chat signing secrets and push subscriptions carry over unchanged, and the API

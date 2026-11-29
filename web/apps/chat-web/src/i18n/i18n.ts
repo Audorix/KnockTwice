@@ -17,25 +17,72 @@ export const languageStorageKey = 'chatx.language';
  * preference); i18next waits for them before switching, so no untranslated keys are shown.
  */
 export const resources = {
-  en: { translation: en },
+  // A copy: area sections are merged into the store later and must not change the imported module.
+  en: { translation: { ...en } },
 } as const;
 
 type LazyLanguage = Exclude<SupportedLanguage, typeof fallbackLanguage>;
 
-const lazyTranslations: Record<LazyLanguage, () => Promise<{ default: ResourceKey }>> = {
+type TextLoader = () => Promise<{ default: ResourceKey }>;
+
+const lazyTranslations: Record<LazyLanguage, TextLoader> = {
   es: () => import('./locales/es.json'),
 };
+
+/**
+ * Texts used by one area only. They are not part of the up-front download: an area loads its
+ * section with its own code (see loadTextSections), for the current language and the fallback.
+ * Keys keep their usual paths (for example `admin.title`).
+ */
+export type TextSection = 'admin' | 'setup';
+
+const sectionLoaders: Record<TextSection, Record<SupportedLanguage, TextLoader>> = {
+  admin: { en: () => import('./locales/admin/en.json'), es: () => import('./locales/admin/es.json') },
+  setup: { en: () => import('./locales/setup/en.json'), es: () => import('./locales/setup/es.json') },
+};
+
+const sectionRequests = new Map<TextSection, Promise<void>>();
+
+async function readSections(language: SupportedLanguage, sections: Iterable<TextSection>): Promise<Record<string, unknown>> {
+  const parts = await Promise.all([...sections].map((section) => sectionLoaders[section][language]()));
+  return Object.assign({}, ...parts.map((part) => part.default as Record<string, unknown>));
+}
+
+async function loadSection(section: TextSection): Promise<void> {
+  // The current language, the fallback, and any other language already loaded in this session.
+  const languages = new Set<SupportedLanguage>([fallbackLanguage, currentLanguage()]);
+  for (const language of supportedLanguages) if (i18n.hasResourceBundle(language, 'translation')) languages.add(language);
+  await Promise.all([...languages].map(async (language) => {
+    const texts = (await sectionLoaders[section][language]()).default;
+    i18n.addResourceBundle(language, 'translation', texts, true, true);
+  }));
+}
+
+/** Makes the texts of these areas available; resolves when they can be used. Safe to call repeatedly. */
+export function loadTextSections(...sections: TextSection[]): Promise<void> {
+  return Promise.all(sections.map((section) => {
+    let request = sectionRequests.get(section);
+    if (!request) {
+      request = loadSection(section).catch((error: unknown) => {
+        sectionRequests.delete(section);
+        throw error;
+      });
+      sectionRequests.set(section, request);
+    }
+    return request;
+  })).then(() => undefined);
+}
 
 const lazyLocales: BackendModule = {
   type: 'backend',
   init: () => {},
   read: (language, namespace, callback) => {
     if (namespace !== 'translation') return callback(null, {});
-    if (language === fallbackLanguage) return callback(null, en);
-    const load = lazyTranslations[language as LazyLanguage];
-    if (!load) return callback(null, {});
-    load().then(
-      (module) => callback(null, module.default),
+    if (!isSupportedLanguage(language)) return callback(null, {});
+    // A language loaded later also gets the sections of the areas already opened.
+    const base: Promise<{ default: ResourceKey }> = language === fallbackLanguage ? Promise.resolve({ default: en }) : lazyTranslations[language as LazyLanguage]();
+    Promise.all([base, readSections(language, sectionRequests.keys())]).then(
+      ([module, sections]) => callback(null, { ...(module.default as Record<string, unknown>), ...sections }),
       (error: unknown) => callback(error instanceof Error ? error : new Error(String(error)), null),
     );
   },

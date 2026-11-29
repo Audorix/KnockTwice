@@ -8,14 +8,16 @@ const palette = 6;
 const styleLoaders: Record<string, () => Promise<{ default: unknown }>> = {
   identicon: () => import('@dicebear/styles/identicon.json'),
   lorelei: () => import('@dicebear/styles/lorelei.json'),
-  'open-peeps': () => import('@dicebear/styles/open-peeps.json'),
   'pixel-art': () => import('@dicebear/styles/pixel-art.json'),
   shapes: () => import('@dicebear/styles/shapes.json'),
   thumbs: () => import('@dicebear/styles/thumbs.json'),
 };
+/** Removed styles still saved on some profiles, drawn with a current style from the same seed. */
+const retiredStyles: Record<string, string> = { 'open-peeps': 'lorelei' };
 const generatedCache = new Map<string, string>();
 
-async function renderGeneratedAvatar(style: string, seed: string): Promise<string> {
+async function renderGeneratedAvatar(savedStyle: string, seed: string): Promise<string> {
+  const style = retiredStyles[savedStyle] ?? savedStyle;
   const key = `${style}:${seed}`;
   const cached = generatedCache.get(key);
   if (cached) return cached;

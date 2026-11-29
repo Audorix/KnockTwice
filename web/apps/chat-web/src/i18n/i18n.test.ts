@@ -1,7 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import i18n, { initI18n, languageStorageKey, selectLanguage, toSupportedLanguage } from './i18n';
+import i18n, { initI18n, languageStorageKey, loadTextSections, selectLanguage, toSupportedLanguage } from './i18n';
 import en from './locales/en.json';
 import es from './locales/es.json';
+import adminEn from './locales/admin/en.json';
+import adminEs from './locales/admin/es.json';
+import setupEn from './locales/setup/en.json';
+import setupEs from './locales/setup/es.json';
 
 function keysOf(value: unknown, prefix = ''): string[] {
   if (typeof value !== 'object' || value === null) return [prefix];
@@ -15,6 +19,19 @@ describe('localization', () => {
 
   it('English and Spanish resources define exactly the same keys', () => {
     expect(keysOf(es).sort()).toEqual(keysOf(en).sort());
+    expect(keysOf(adminEs).sort()).toEqual(keysOf(adminEn).sort());
+    expect(keysOf(setupEs).sort()).toEqual(keysOf(setupEn).sort());
+  });
+
+  it('keeps area texts out of the up-front files and loads them for a language chosen later', async () => {
+    expect(Object.keys(en)).not.toContain('admin');
+    expect(Object.keys(en)).not.toContain('setup');
+    await loadTextSections('admin');
+    await i18n.changeLanguage('en');
+    expect(i18n.t('admin.providers.migration.title')).toBe(adminEn.admin.providers.migration.title);
+    await i18n.changeLanguage('es');
+    expect(i18n.t('admin.providers.migration.title')).toBe(adminEs.admin.providers.migration.title);
+    await i18n.changeLanguage('en');
   });
 
   it('maps regional and unsupported tags to a supported language', () => {

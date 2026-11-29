@@ -47,7 +47,9 @@ Follow [docs/development/getting-started.md](docs/development/getting-started.md
 
 **Both languages.** Every user-visible text exists in English and Spanish:
 
-- `web/apps/chat-web/src/i18n/locales/{en,es}.json`;
+- `web/apps/chat-web/src/i18n/locales/{en,es}.json` (loaded up front), or the section files of an
+  area that loads its texts on demand: `locales/admin/{en,es}.json` (administration) and
+  `locales/setup/{en,es}.json` (setup wizard), registered in `src/i18n/i18n.ts`;
 - API error titles in `src/Api/Audorix.KnockTwice.Api/Resources/Localization/ErrorMessages*.resx`.
 
 New error codes are lower_snake_case, stable, and get translations.

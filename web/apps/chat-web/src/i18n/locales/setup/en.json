@@ -1,0 +1,140 @@
+{
+  "setup": {
+    "title": "Setup",
+    "progress": "Setup progress",
+    "back": "Back",
+    "next": "Continue",
+    "steps": {
+      "database": "Database",
+      "email": "Email",
+      "administrator": "Administrator",
+      "options": "Options",
+      "review": "Review"
+    },
+    "code": {
+      "title": "Welcome to Knock Twice",
+      "intro": "This installation has not been set up yet. The wizard chooses the database, configures email and creates the first administrator. Nothing is saved until the last step.",
+      "label": "Setup code",
+      "hint": "Shown in a banner in the API console when it starts without a completed setup, and saved to App_Data/setup-code.txt in the API project folder.",
+      "submit": "Start setup"
+    },
+    "database": {
+      "title": "Database",
+      "provider": "Database type",
+      "providers": {
+        "Sqlite": "SQLite",
+        "PostgreSql": "PostgreSQL"
+      },
+      "hints": {
+        "Sqlite": "A single file. Good for development and small single-server installations.",
+        "PostgreSql": "Recommended for production and for running more than one API instance."
+      },
+      "path": "Database file",
+      "pathHint": "Relative paths are resolved against the API's content root. The file is created if it does not exist.",
+      "host": "Server",
+      "port": "Port",
+      "name": "Database name",
+      "nameHint": "Created during setup if it does not exist (the account needs permission to create databases).",
+      "username": "User name",
+      "password": "Password",
+      "sslMode": "Encryption (SSL)",
+      "ssl": {
+        "Prefer": "Use when the server supports it",
+        "Require": "Required",
+        "Disable": "Off"
+      },
+      "test": "Test connection",
+      "connected": "Connected. The existing database will be upgraded to the current schema.",
+      "will_be_created": "Connection works. The database will be created during setup.",
+      "locked": "The database is configured by environment variables or command-line arguments ({{provider}}) and cannot be changed here."
+    },
+    "email": {
+      "title": "Email",
+      "intro": "Used for email confirmation and password recovery. A local SMTP server such as Mailpit (localhost:1025) works for development.",
+      "provider": "Email provider",
+      "providers": {
+        "Smtp": "SMTP server",
+        "Postmark": "Postmark"
+      },
+      "fromAddress": "Sender address",
+      "fromName": "Sender name",
+      "host": "SMTP host",
+      "port": "Port",
+      "security": "Connection security",
+      "securityModes": {
+        "None": "None (local servers only)",
+        "StartTls": "STARTTLS (required)",
+        "StartTlsWhenAvailable": "STARTTLS when available",
+        "SslOnConnect": "TLS on connect",
+        "Auto": "Automatic"
+      },
+      "username": "User name",
+      "password": "Password",
+      "credentialsHint": "Leave both empty if the server needs no sign-in.",
+      "postmarkToken": "Postmark server token",
+      "testRecipient": "Send a test email to",
+      "test": "Send test email",
+      "testSent": "A test email was sent to {{email}}."
+    },
+    "administrator": {
+      "title": "Administrator account",
+      "intro": "This account administers the installation. Its email address is confirmed automatically.",
+      "confirm": "Confirm password"
+    },
+    "options": {
+      "title": "Options",
+      "developmentMode": "Development mode",
+      "developmentModeHint": "New accounts are confirmed immediately and no confirmation email is sent. Use this only on your own machine, never on an installation others can reach.",
+      "publicBaseUrl": "Web app address",
+      "publicBaseUrlHint": "Where people open Knock Twice. Used for links in emails.",
+      "defaultLanguage": "Default language",
+      "captcha": "Human verification",
+      "captchaProviders": {
+        "Turnstile": "Cloudflare Turnstile",
+        "None": "Off"
+      },
+      "siteKey": "Site key",
+      "secretKey": "Secret key",
+      "keysConfigured": "Keys are already configured. Leave both fields empty to keep them.",
+      "keysRequired": "Create a widget in the Cloudflare dashboard and paste its keys."
+    },
+    "review": {
+      "title": "Review and install",
+      "intro": "Setup will prepare the database, create the administrator and save these settings. The API then restarts.",
+      "database": "Database",
+      "lockedDatabase": "Configured by the environment",
+      "email": "Email",
+      "administrator": "Administrator",
+      "mode": "Mode",
+      "development": "Development (no email confirmation)",
+      "production": "Standard (email confirmation required)",
+      "install": "Install"
+    },
+    "reasons": {
+      "unreachable": "The database server could not be reached. Check the server name, port and firewall.",
+      "authentication_failed": "The server rejected the user name or password.",
+      "connection_failed": "The database could not be opened with these settings.",
+      "migration_failed": "The database could not be prepared. The API console has the details.",
+      "setting_invalid": "These settings are not valid:"
+    },
+    "phase": {
+      "installing": {
+        "title": "Installing",
+        "body": "Preparing the database and creating the administrator…"
+      },
+      "restarting": {
+        "title": "Restarting",
+        "body": "Setup is saved. Waiting for the API to restart…"
+      },
+      "done": {
+        "title": "Setup complete",
+        "body": "Knock Twice is ready. Sign in as {{email}}.",
+        "signIn": "Go to sign in"
+      },
+      "slow": {
+        "title": "Almost done",
+        "body": "Setup is saved, but the API has not finished restarting. Check the API console, then continue."
+      }
+    }
+  }
+}

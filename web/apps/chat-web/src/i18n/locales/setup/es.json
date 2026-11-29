@@ -1,0 +1,140 @@
+{
+  "setup": {
+    "title": "Instalación",
+    "progress": "Progreso de la instalación",
+    "back": "Atrás",
+    "next": "Continuar",
+    "steps": {
+      "database": "Base de datos",
+      "email": "Correo",
+      "administrator": "Administrador",
+      "options": "Opciones",
+      "review": "Revisión"
+    },
+    "code": {
+      "title": "Bienvenido a Knock Twice",
+      "intro": "Esta instalación aún no está configurada. El asistente elige la base de datos, configura el correo y crea el primer administrador. No se guarda nada hasta el último paso.",
+      "label": "Código de instalación",
+      "hint": "Aparece en un recuadro en la consola de la API cuando se inicia sin una instalación completada y se guarda en App_Data/setup-code.txt, en la carpeta del proyecto de la API.",
+      "submit": "Iniciar la instalación"
+    },
+    "database": {
+      "title": "Base de datos",
+      "provider": "Tipo de base de datos",
+      "providers": {
+        "Sqlite": "SQLite",
+        "PostgreSql": "PostgreSQL"
+      },
+      "hints": {
+        "Sqlite": "Un único archivo. Adecuado para desarrollo e instalaciones pequeñas en un solo servidor.",
+        "PostgreSql": "Recomendado para producción y para ejecutar más de una instancia de la API."
+      },
+      "path": "Archivo de base de datos",
+      "pathHint": "Las rutas relativas se resuelven desde la raíz de contenido de la API. El archivo se crea si no existe.",
+      "host": "Servidor",
+      "port": "Puerto",
+      "name": "Nombre de la base de datos",
+      "nameHint": "Se crea durante la instalación si no existe (la cuenta necesita permiso para crear bases de datos).",
+      "username": "Usuario",
+      "password": "Contraseña",
+      "sslMode": "Cifrado (SSL)",
+      "ssl": {
+        "Prefer": "Usar si el servidor lo admite",
+        "Require": "Obligatorio",
+        "Disable": "Desactivado"
+      },
+      "test": "Probar la conexión",
+      "connected": "Conectado. La base de datos existente se actualizará al esquema actual.",
+      "will_be_created": "La conexión funciona. La base de datos se creará durante la instalación.",
+      "locked": "La base de datos está configurada mediante variables de entorno o argumentos de línea de comandos ({{provider}}) y no se puede cambiar aquí."
+    },
+    "email": {
+      "title": "Correo",
+      "intro": "Se usa para confirmar correos y recuperar contraseñas. Para desarrollo sirve un servidor SMTP local como Mailpit (localhost:1025).",
+      "provider": "Proveedor de correo",
+      "providers": {
+        "Smtp": "Servidor SMTP",
+        "Postmark": "Postmark"
+      },
+      "fromAddress": "Dirección del remitente",
+      "fromName": "Nombre del remitente",
+      "host": "Host SMTP",
+      "port": "Puerto",
+      "security": "Seguridad de la conexión",
+      "securityModes": {
+        "None": "Ninguna (solo servidores locales)",
+        "StartTls": "STARTTLS (obligatorio)",
+        "StartTlsWhenAvailable": "STARTTLS si está disponible",
+        "SslOnConnect": "TLS al conectar",
+        "Auto": "Automática"
+      },
+      "username": "Usuario",
+      "password": "Contraseña",
+      "credentialsHint": "Deje ambos vacíos si el servidor no requiere inicio de sesión.",
+      "postmarkToken": "Token del servidor de Postmark",
+      "testRecipient": "Enviar un correo de prueba a",
+      "test": "Enviar correo de prueba",
+      "testSent": "Se envió un correo de prueba a {{email}}."
+    },
+    "administrator": {
+      "title": "Cuenta de administrador",
+      "intro": "Esta cuenta administra la instalación. Su correo electrónico se confirma automáticamente.",
+      "confirm": "Confirme la contraseña"
+    },
+    "options": {
+      "title": "Opciones",
+      "developmentMode": "Modo de desarrollo",
+      "developmentModeHint": "Las cuentas nuevas se confirman de inmediato y no se envía correo de confirmación. Úselo solo en su propio equipo, nunca en una instalación a la que otras personas puedan acceder.",
+      "publicBaseUrl": "Dirección de la aplicación web",
+      "publicBaseUrlHint": "Donde las personas abren Knock Twice. Se usa en los enlaces de los correos.",
+      "defaultLanguage": "Idioma predeterminado",
+      "captcha": "Verificación humana",
+      "captchaProviders": {
+        "Turnstile": "Cloudflare Turnstile",
+        "None": "Desactivada"
+      },
+      "siteKey": "Clave del sitio",
+      "secretKey": "Clave secreta",
+      "keysConfigured": "Las claves ya están configuradas. Deje ambos campos vacíos para conservarlas.",
+      "keysRequired": "Cree un widget en el panel de Cloudflare y pegue sus claves."
+    },
+    "review": {
+      "title": "Revisar e instalar",
+      "intro": "La instalación preparará la base de datos, creará el administrador y guardará estos ajustes. Después la API se reinicia.",
+      "database": "Base de datos",
+      "lockedDatabase": "Configurada por el entorno",
+      "email": "Correo",
+      "administrator": "Administrador",
+      "mode": "Modo",
+      "development": "Desarrollo (sin confirmación de correo)",
+      "production": "Estándar (confirmación de correo obligatoria)",
+      "install": "Instalar"
+    },
+    "reasons": {
+      "unreachable": "No se pudo contactar con el servidor de base de datos. Revise el nombre del servidor, el puerto y el cortafuegos.",
+      "authentication_failed": "El servidor rechazó el usuario o la contraseña.",
+      "connection_failed": "No se pudo abrir la base de datos con estos ajustes.",
+      "migration_failed": "No se pudo preparar la base de datos. La consola de la API tiene los detalles.",
+      "setting_invalid": "Estos ajustes no son válidos:"
+    },
+    "phase": {
+      "installing": {
+        "title": "Instalando",
+        "body": "Preparando la base de datos y creando el administrador…"
+      },
+      "restarting": {
+        "title": "Reiniciando",
+        "body": "La instalación está guardada. Esperando a que la API se reinicie…"
+      },
+      "done": {
+        "title": "Instalación completada",
+        "body": "Knock Twice está listo. Inicie sesión como {{email}}.",
+        "signIn": "Ir a iniciar sesión"
+      },
+      "slow": {
+        "title": "Casi listo",
+        "body": "La instalación está guardada, pero la API aún no terminó de reiniciarse. Revise la consola de la API y continúe."
+      }
+    }
+  }
+}

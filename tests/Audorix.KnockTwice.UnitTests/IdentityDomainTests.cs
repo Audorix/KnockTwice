@@ -68,6 +68,7 @@ public sealed class IdentityDomainTests
 
     [Theory]
     [InlineData("unknown", "seed", "avatar_style_invalid")]
+    [InlineData("open-peeps", "seed", "avatar_style_invalid")]
     [InlineData("lorelei", null, "avatar_seed_invalid")]
     [InlineData(null, "seed", "avatar_seed_invalid")]
     public void Profile_rejects_invalid_generated_avatar(string? style, string? seed, string code)
