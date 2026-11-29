@@ -742,6 +742,74 @@ public sealed class BusinessTests
         Assert.Equal((true, JsonValueKind.Null), (config.GetProperty("open").GetBoolean(), config.GetProperty("opensAtUtc").ValueKind));
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Widgets_report_the_sites_they_load_on_and_owners_follow_a_test_conversation_to_the_inbox(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, new() { ["Widgets:AnonymousSessionsPerHourPerAddress"] = "100" });
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana; using var _2 = ben;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{benId}/support-agent", new { supportAgent = true }));
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        var widgetPath = $"/api/v1/organizations/{org}/widgets/{widget}";
+        using var anonymous = api.CreateHttpsClient();
+
+        // A switched-off widget cannot be tried; only managers may start a test.
+        Assert.Equal("widget_test_needs_enabled", await ErrorCodeAsync(await ana.PostAsync($"{widgetPath}/test-session", new { language = "en" })));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, widgetPath,
+            new { allowedOrigins = new[] { "https://shop.example.org", "https://www.shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        Assert.False((await ben.PostAsync($"{widgetPath}/test-session", new { language = "en" })).IsSuccessStatusCode);
+
+        // The installation's own pages may frame the chat for the test.
+        var policy = await anonymous.GetAsync($"/api/v1/widget/{widget}/frame-policy", Ct);
+        Assert.Equal("'self' https://shop.example.org https://www.shop.example.org", Assert.Single(policy.Headers.GetValues("X-ChatX-Frame-Ancestors")));
+
+        // Install check: a page view on an allowed site marks it; other sites are ignored, repeats are throttled.
+        async Task<List<(string Origin, DateTimeOffset Last)>> SeenAsync() =>
+            (await JsonAsync(await ana.GetAsync(widgetPath))).GetProperty("installations").EnumerateArray()
+                .Select(i => (i.GetProperty("origin").GetString()!, i.GetProperty("lastSeenAtUtc").GetDateTimeOffset())).ToList();
+        Assert.Empty(await SeenAsync());
+        AssertStatus(HttpStatusCode.OK, await anonymous.GetAsync($"/api/v1/widget/{widget}/config?origin={Uri.EscapeDataString("https://SHOP.example.org")}", Ct));
+        AssertStatus(HttpStatusCode.OK, await anonymous.GetAsync($"/api/v1/widget/{widget}/config?origin={Uri.EscapeDataString("https://evil.example")}", Ct));
+        AssertStatus(HttpStatusCode.OK, await anonymous.GetAsync($"/api/v1/widget/{widget}/config", Ct));
+        var seen = Assert.Single(await SeenAsync());
+        Assert.Equal("https://shop.example.org", seen.Origin);
+        AssertStatus(HttpStatusCode.OK, await anonymous.GetAsync($"/api/v1/widget/{widget}/config?origin={Uri.EscapeDataString("https://shop.example.org")}", Ct));
+        Assert.Equal(seen, Assert.Single(await SeenAsync()));
+
+        // The owner chats as a test visitor; the case reaches the inbox marked as a test.
+        var started = await JsonAsync(await ana.PostAsync($"{widgetPath}/test-session", new { language = "en" }));
+        Assert.Equal(("Test visitor", false), (started.GetProperty("displayName").GetString(), started.GetProperty("identified").GetBoolean()));
+        using var tester = api.CreateHttpsClient();
+        tester.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", started.GetProperty("token").GetString());
+        AssertStatus(HttpStatusCode.Created, await tester.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "t1", body = "Testing the chat" }, Ct));
+        var testCase = (await JsonAsync(await tester.GetAsync("/api/v1/widget/visitor/conversation", Ct))).GetProperty("case");
+        Assert.Equal(1L, testCase.GetProperty("caseNumber").GetInt64());
+
+        using var real = api.CreateHttpsClient();
+        var session = await JsonAsync(await real.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://www.shop.example.org" }, Ct));
+        real.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+        AssertStatus(HttpStatusCode.Created, await real.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "r1", body = "A real question" }, Ct));
+
+        var inbox = (await JsonAsync(await ben.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray()
+            .ToDictionary(i => i.GetProperty("caseNumber").GetInt64());
+        Assert.Equal((true, "Test visitor"), (inbox[1].GetProperty("isTest").GetBoolean(), inbox[1].GetProperty("visitorName").GetString()));
+        Assert.False(inbox[2].GetProperty("isTest").GetBoolean());
+
+        // Tests work for widgets that only serve signed-in customers, and end with their session.
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, widgetPath, new { allowAnonymous = false }));
+        AssertStatus(HttpStatusCode.OK, await ana.PostAsync($"{widgetPath}/test-session", new { language = "es" }));
+        AssertStatus(HttpStatusCode.NoContent, await tester.DeleteAsync("/api/v1/widget/visitor/session", Ct));
+        AssertStatus(HttpStatusCode.Unauthorized, await tester.GetAsync("/api/v1/widget/visitor/conversation", Ct));
+
+        // Sites no longer allowed drop out of the check.
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, widgetPath, new { allowedOrigins = new[] { "https://www.shop.example.org" } }));
+        Assert.Empty(await SeenAsync());
+    }
+
     [Fact]
     public async Task Organization_support_permissions_come_from_group_roles_and_deny_overrides_allow()
     {

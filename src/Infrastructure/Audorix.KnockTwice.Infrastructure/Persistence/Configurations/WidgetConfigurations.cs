@@ -44,6 +44,17 @@ internal sealed class WidgetResponderConfiguration : IEntityTypeConfiguration<Wi
     }
 }
 
+internal sealed class WidgetInstallationConfiguration : IEntityTypeConfiguration<WidgetInstallation>
+{
+    public void Configure(EntityTypeBuilder<WidgetInstallation> builder)
+    {
+        builder.ToTable("widget_installations");
+        builder.HasKey(i => new { i.WidgetId, i.Origin });
+        builder.Property(i => i.Origin).HasMaxLength(WidgetInstallation.OriginMaxLength);
+        builder.HasOne<Widget>().WithMany().HasForeignKey(i => i.WidgetId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class VisitorConfiguration : IEntityTypeConfiguration<Visitor>
 {
     public void Configure(EntityTypeBuilder<Visitor> builder)

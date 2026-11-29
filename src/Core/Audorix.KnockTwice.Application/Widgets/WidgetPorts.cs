@@ -56,6 +56,11 @@ public interface IWidgetStore
 
     void Add(VisitorSession session);
 
+    /// <summary>Phase 57: records that the widget loaded on <paramref name="origin"/> (an allowed, normalized origin).</summary>
+    Task RecordInstallationSeenAsync(Guid widgetId, string origin, DateTimeOffset nowUtc, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<WidgetInstallation>> ListInstallationsAsync(Guid widgetId, CancellationToken cancellationToken);
+
     Task<Widget?> FindAsync(Guid widgetId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Widget>> ListForOrganizationAsync(Guid organizationId, CancellationToken cancellationToken);

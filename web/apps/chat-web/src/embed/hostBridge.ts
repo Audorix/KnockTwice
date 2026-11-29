@@ -9,12 +9,16 @@ export type HostCommand =
   | { type: 'identify'; identityToken: string }
   | { type: 'logout' }
   | { type: 'open' }
-  | { type: 'close' };
+  | { type: 'close' }
+  /** Phase 57: the widget settings hand the frame a test visitor session. */
+  | { type: 'test'; session: { token: string; displayName: string; expiresAtUtc: string } };
 
 export type FrameEvent =
   | { type: 'ready' }
   | { type: 'state'; open: boolean; position: 'left' | 'right'; hidden: boolean }
-  | { type: 'unread'; count: number };
+  | { type: 'unread'; count: number }
+  /** Phase 57, test mode only: the test conversation exists. */
+  | { type: 'conversation'; conversationId: string; caseNumber: number | null; waiting: boolean };
 
 /**
  * The embedding page's origin. Chromium and WebKit report it (ancestorOrigins); elsewhere the
@@ -35,7 +39,7 @@ export function resolveParentOrigin(search: URLSearchParams, location: Location 
 
 export function isHostCommand(value: unknown): value is HostCommand {
   if (!value || typeof value !== 'object') return false;
-  const data = value as { source?: unknown; type?: unknown; identityToken?: unknown };
+  const data = value as { source?: unknown; type?: unknown; identityToken?: unknown; session?: unknown };
   if (data.source !== 'chatx-host') return false;
   switch (data.type) {
     case 'init':
@@ -46,6 +50,10 @@ export function isHostCommand(value: unknown): value is HostCommand {
     case 'open':
     case 'close':
       return true;
+    case 'test': {
+      const session = data.session as { token?: unknown; displayName?: unknown; expiresAtUtc?: unknown } | null | undefined;
+      return !!session && typeof session.token === 'string' && typeof session.displayName === 'string' && typeof session.expiresAtUtc === 'string';
+    }
     default:
       return false;
   }

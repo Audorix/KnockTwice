@@ -17,6 +17,40 @@ internal sealed class EfWidgetStore(ChatXDbContext db) : IWidgetStore
 
     public void Add(VisitorSession session) => db.VisitorSessions.Add(session);
 
+    public async Task RecordInstallationSeenAsync(Guid widgetId, string origin, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        // Called while the (read-only) widget configuration is served, so nothing else is pending.
+        var existing = await db.WidgetInstallations.AsNoTracking()
+            .FirstOrDefaultAsync(i => i.WidgetId == widgetId && i.Origin == origin, cancellationToken).ConfigureAwait(false);
+        if (existing is null)
+        {
+            var added = db.WidgetInstallations.Add(WidgetInstallation.FirstSeen(widgetId, origin, nowUtc));
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateException)
+            {
+                // Another server recorded it first; that is the same news.
+            }
+            finally
+            {
+                added.State = EntityState.Detached;
+            }
+
+            return;
+        }
+
+        if (existing.SeenAgain(nowUtc))
+        {
+            await db.WidgetInstallations.Where(i => i.WidgetId == widgetId && i.Origin == origin)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.LastSeenAtUtc, existing.LastSeenAtUtc), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<IReadOnlyList<WidgetInstallation>> ListInstallationsAsync(Guid widgetId, CancellationToken cancellationToken) =>
+        await db.WidgetInstallations.AsNoTracking().Where(i => i.WidgetId == widgetId).ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public Task<Widget?> FindAsync(Guid widgetId, CancellationToken cancellationToken) =>
         db.Widgets.FirstOrDefaultAsync(w => w.Id == widgetId, cancellationToken);
 

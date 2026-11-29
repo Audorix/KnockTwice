@@ -22,7 +22,17 @@ public sealed record WidgetResponse(
     IReadOnlyList<UserSummaryResponse> Responders,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
-    WidgetBusinessHoursResponse? BusinessHours = null);
+    WidgetBusinessHoursResponse? BusinessHours = null,
+    IReadOnlyList<WidgetInstallationResponse>? Installations = null);
+
+/// <summary>
+/// Phase 57, install check: the widget loaded on this allowed website (reported by the visitor's
+/// browser when the chat loads; refreshed every few minutes). Allowed origins not listed were not seen yet.
+/// </summary>
+public sealed record WidgetInstallationResponse(string Origin, DateTimeOffset FirstSeenAtUtc, DateTimeOffset LastSeenAtUtc);
+
+/// <summary>Phase 57: language of the test visitor (<c>en</c> or <c>es</c>).</summary>
+public sealed record WidgetTestSessionRequest(string? Language);
 
 /// <summary>One open day (Phase 56). <paramref name="Day"/>: <c>monday</c> … <c>sunday</c>; times <c>HH:mm</c> (<c>24:00</c> closes at midnight).</summary>
 public sealed record WidgetBusinessDay(string Day, string Opens, string Closes);

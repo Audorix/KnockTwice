@@ -44,7 +44,7 @@ describe('EmbedApp', () => {
     let thread = { conversationId: null as string | null, visitorUserId: 'v-user', items: [] as unknown[], nextCursor: null, hasMore: false, responders: [] as unknown[], lastReadSequence: 0 };
     const sessionBodies: unknown[] = [];
     const fetchMock = mockFetch({
-      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, config),
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, config),
       [`POST /api/v1/widget/${widgetId}/sessions`]: (init) => {
         sessionBodies.push(JSON.parse(String(init?.body)));
         return json(200, { token: 'tok-1', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-1', displayName: 'Visitor 1A2B', identified: false });
@@ -92,7 +92,7 @@ describe('EmbedApp', () => {
   it('identifies visitors the host vouches for and reports unread replies to the host', async () => {
     const sessionBodies: Record<string, unknown>[] = [];
     mockFetch({
-      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, { ...config, position: 'left' }),
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, { ...config, position: 'left' }),
       [`POST /api/v1/widget/${widgetId}/sessions`]: (init) => {
         sessionBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
         return json(200, { token: 'tok-2', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-2', displayName: 'Dora', identified: true });
@@ -130,7 +130,7 @@ describe('EmbedApp', () => {
       responders: [] as unknown[], lastReadSequence: 0, case: null as unknown };
     const supportCase = { caseNumber: 7, status: 'open', assignedTo: null, queuePosition: 1, replyEmail: null as string | null };
     mockFetch({
-      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, { ...config, open: false, opensAtUtc: '2026-11-30T08:00:00Z' }),
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, { ...config, open: false, opensAtUtc: '2026-11-30T08:00:00Z' }),
       [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
         json(200, { token: 'tok-9', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-9', displayName: 'Visitor 9', identified: false }),
       'GET /api/v1/widget/visitor/conversation': () => json(200, thread),
@@ -173,7 +173,7 @@ describe('EmbedApp', () => {
     const thread = () => ({ conversationId: 'c-3', visitorUserId: 'v-user', items: [entry(1, 'v-user', 'Hello?')], nextCursor: null, hasMore: false,
       responders: [ben], lastReadSequence: 1, case: supportCase });
     mockFetch({
-      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, { ...config, open: true, opensAtUtc: null }),
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, { ...config, open: true, opensAtUtc: null }),
       [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
         json(200, { token: 'tok-3', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-3', displayName: 'Visitor 3', identified: false }),
       'GET /api/v1/widget/visitor/conversation': () => json(200, thread()),
@@ -197,7 +197,7 @@ describe('EmbedApp', () => {
   });
 
   it('stays hidden when the widget is unavailable', async () => {
-    mockFetch({ [`GET /api/v1/widget/${widgetId}/config`]: () => json(404, { code: 'widget_not_found' }) });
+    mockFetch({ [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(404, { code: 'widget_not_found' }) });
     const { bridge, send } = fakeBridge();
     const { container } = render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={bridge} realtimeFactory={fakeRealtime} />);
     await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'state', open: false, position: 'right', hidden: true }));
@@ -242,5 +242,60 @@ describe('host bridge', () => {
     expect(tokenSubject('garbage')).toBeNull();
     expect(textOn('#0b6e66')).toBe('#ffffff');
     expect(textOn('#ffd34d')).toBe('#111827');
+  });
+});
+
+describe('EmbedApp test mode (Phase 57)', () => {
+  beforeAll(async () => {
+    await initI18n();
+  });
+
+  it('chats with the test session the widget settings hand over, never stores it and reports the conversation', async () => {
+    window.localStorage.clear();
+    let thread = { conversationId: null as string | null, visitorUserId: 'v-user', items: [] as unknown[], nextCursor: null, hasMore: false, responders: [] as unknown[], lastReadSequence: 0, case: null as unknown };
+    const fetchMock = mockFetch({
+      // The settings page is not one of the widget's websites: no origin is reported.
+      [`GET /api/v1/widget/${widgetId}/config`]: () => json(200, config),
+      'GET /api/v1/widget/visitor/conversation': (init) => {
+        expect(header(init, 'Authorization')).toBe('Bearer test-tok');
+        return json(200, thread);
+      },
+      'POST /api/v1/widget/visitor/messages': (init) => {
+        const sent = entry(1, 'v-user', (JSON.parse(String(init?.body)) as { body: string }).body);
+        thread = { ...thread, conversationId: 'c-9', items: [sent], case: { caseNumber: 7, status: 'open', assignedTo: null, queuePosition: 1, replyEmail: null } };
+        return json(201, sent);
+      },
+    });
+    const { bridge, send, command } = fakeBridge();
+    const user = userEvent.setup();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={window.location.origin} language="en" bridge={bridge} test realtimeFactory={fakeRealtime} />);
+    await screen.findByRole('button', { name: 'Open chat' });
+
+    command({ type: 'test', session: { token: 'test-tok', displayName: 'Test visitor', expiresAtUtc: '2099-01-01T00:00:00Z' } });
+    expect(await screen.findByText('Test conversation: your team sees it marked Test.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Write a message'), 'Testing the chat{Enter}');
+    expect(await screen.findByText('Testing the chat')).toBeInTheDocument();
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ type: 'conversation', conversationId: 'c-9', caseNumber: 7, waiting: true }));
+    expect(screen.getByText('Your case: #7')).toBeInTheDocument();
+    expect(window.localStorage.getItem(`chatx.widget.${widgetId}`)).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/sessions'))).toBe(false);
+  });
+
+  it('accepts test commands only with a complete session', () => {
+    expect(isHostCommand({ source: 'chatx-host', type: 'test', session: { token: 't', displayName: 'Test visitor', expiresAtUtc: '2099-01-01T00:00:00Z' } })).toBe(true);
+    expect(isHostCommand({ source: 'chatx-host', type: 'test', session: { token: 't' } })).toBe(false);
+    expect(isHostCommand({ source: 'chatx-host', type: 'test' })).toBe(false);
+  });
+
+  it('ignores test commands outside test mode', async () => {
+    window.localStorage.clear();
+    mockFetch({ [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, config) });
+    const { bridge, command } = fakeBridge();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={bridge} realtimeFactory={fakeRealtime} />);
+    await screen.findByRole('button', { name: 'Open chat' });
+    command({ type: 'test', session: { token: 'test-tok', displayName: 'Test visitor', expiresAtUtc: '2099-01-01T00:00:00Z' } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole('button', { name: 'Open chat' })).toBeInTheDocument();
+    expect(window.localStorage.getItem(`chatx.widget.${widgetId}`)).toBeNull();
   });
 });

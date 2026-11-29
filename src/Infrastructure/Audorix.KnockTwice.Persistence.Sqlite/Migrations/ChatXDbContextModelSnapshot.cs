@@ -621,6 +621,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_demo");
 
+                    b.Property<bool>("IsTest")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_test");
+
                     b.Property<DateTimeOffset>("LastActivityAtUtc")
                         .HasColumnType("TEXT")
                         .HasColumnName("last_activity_at_utc");
@@ -2274,6 +2278,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("external_subject");
 
+                    b.Property<bool>("IsTest")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_test");
+
                     b.Property<DateTimeOffset>("LastSeenAtUtc")
                         .HasColumnType("TEXT")
                         .HasColumnName("last_seen_at_utc");
@@ -2447,6 +2455,31 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasDatabaseName("ix_widgets_organization_id");
 
                     b.ToTable("widgets", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Widgets.WidgetInstallation", b =>
+                {
+                    b.Property<Guid>("WidgetId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("widget_id");
+
+                    b.Property<string>("Origin")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("origin");
+
+                    b.Property<DateTimeOffset>("FirstSeenAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("first_seen_at_utc");
+
+                    b.Property<DateTimeOffset>("LastSeenAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_seen_at_utc");
+
+                    b.HasKey("WidgetId", "Origin")
+                        .HasName("pk_widget_installations");
+
+                    b.ToTable("widget_installations", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Widgets.WidgetResponder", b =>
@@ -3854,6 +3887,16 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_widgets_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Widgets.WidgetInstallation", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Widgets.Widget", null)
+                        .WithMany()
+                        .HasForeignKey("WidgetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_widget_installations_widgets_widget_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Widgets.WidgetResponder", b =>

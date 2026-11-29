@@ -98,6 +98,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Widgets.VisitorSession> VisitorSessions => Set<Domain.Widgets.VisitorSession>();
 
+    /// <summary>Phase 57: where each widget was seen loading.</summary>
+    public DbSet<Domain.Widgets.WidgetInstallation> WidgetInstallations => Set<Domain.Widgets.WidgetInstallation>();
+
     /// <summary>Data Protection key ring, shared by all API instances using this database.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

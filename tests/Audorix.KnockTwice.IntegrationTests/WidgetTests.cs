@@ -59,7 +59,7 @@ public sealed class WidgetTests
         var config = await JsonAsync(await anonymous.GetAsync($"/api/v1/widget/{widgetId}/config", Ct));
         Assert.Equal(("Chat with us", true), (config.GetProperty("title").GetString(), config.GetProperty("allowAnonymous").GetBoolean()));
         var policy = await anonymous.GetAsync($"/api/v1/widget/{widgetId}/frame-policy", Ct);
-        Assert.Equal(Shop, policy.Headers.GetValues("X-ChatX-Frame-Ancestors").Single());
+        Assert.Equal($"'self' {Shop}", policy.Headers.GetValues("X-ChatX-Frame-Ancestors").Single());
         var unknown = await anonymous.GetAsync($"/api/v1/widget/{Guid.NewGuid()}/frame-policy", Ct);
         Assert.Equal("'none'", unknown.Headers.GetValues("X-ChatX-Frame-Ancestors").Single());
 

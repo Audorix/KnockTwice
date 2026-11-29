@@ -62,6 +62,16 @@ internal static class WidgetEndpoints
             return TypedResults.Ok(new WidgetSecretResponse(ToResponse(rotated.View), rotated.Secret));
         }).WithSummary("Replaces the signing secret. Identity tokens signed with the old secret stop working at once.");
 
+        widgets.MapPost("/{widgetId:guid}/test-session", async (
+            Guid organizationId, Guid widgetId, WidgetTestSessionRequest? request, HttpContext http, WidgetService service, VisitorService visitors, CancellationToken ct) =>
+        {
+            var view = await service.GetAsync(http.User.RequireUserId(), organizationId, widgetId, ct);
+            var started = await visitors.StartTestSessionAsync(view.Widget, request?.Language, ct);
+            http.Response.Headers.CacheControl = "no-store";
+            var v = started.Visitor;
+            return TypedResults.Ok(new VisitorSessionResponse(started.Token, started.ExpiresAtUtc, v.VisitorId, v.DisplayName, v.Identified));
+        }).WithSummary("Starts a test visitor session to try the widget from its settings (Phase 57). The widget must be on; the conversation is marked as a test.");
+
         return v1;
     }
 
@@ -70,22 +80,25 @@ internal static class WidgetEndpoints
         group.WithTags("Widget (visitors)");
 
         group.MapGet("/{widgetId:guid}/config", async (
-            Guid widgetId, VisitorService visitors, IOptionsSnapshot<AttachmentSettings> attachments, TimeProvider time, CancellationToken ct) =>
+            Guid widgetId, string? origin, VisitorService visitors, IOptionsSnapshot<AttachmentSettings> attachments, TimeProvider time, CancellationToken ct) =>
         {
             var w = await visitors.RequirePublicWidgetAsync(widgetId, ct);
+            await visitors.ReportPageViewAsync(w, origin, ct);
             var now = time.GetUtcNow();
             return TypedResults.Ok(new WidgetConfigResponse(w.Id, w.Title, w.WelcomeMessage, w.AccentColor, PositionName(w.Position), w.DefaultLanguage, w.AllowAnonymous,
                 attachments.Value.Enabled ? attachments.Value.MaxFileSize : 0, w.IsOpenAt(now), w.NextOpeningAfter(now)));
-        }).WithSummary("Public appearance of an enabled widget. Contains no secrets.");
+        }).WithSummary("Public appearance of an enabled widget. Contains no secrets. With origin (the embedding page), allowed websites are marked as seen for the install check.");
 
         group.MapGet("/{widgetId:guid}/frame-policy", async (Guid widgetId, HttpContext http, IWidgetStore store, IOptionsSnapshot<WidgetSettings> settings, CancellationToken ct) =>
         {
             var widget = settings.Value.Enabled ? await store.FindAsync(widgetId, ct) : null;
             IReadOnlyList<string> origins = widget is { Enabled: true } ? widget.Origins : [];
-            http.Response.Headers[FrameAncestorsHeader] = origins.Count == 0 ? "'none'" : string.Join(' ', origins);
+            // Phase 57: an enabled widget may also be framed by this installation's own pages, for the
+            // owner's test conversation in the widget settings.
+            http.Response.Headers[FrameAncestorsHeader] = origins.Count == 0 ? "'none'" : string.Join(' ', ["'self'", .. origins]);
             http.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new WidgetFramePolicyResponse(origins));
-        }).WithSummary("Origins allowed to frame the widget; the web server turns them into frame-ancestors. Unknown or disabled widgets allow none.");
+        }).WithSummary("Origins allowed to frame the widget; the web server turns them into frame-ancestors ('self' is added for the test conversation). Unknown or disabled widgets allow none.");
 
         group.MapPost("/{widgetId:guid}/sessions", async (Guid widgetId, VisitorSessionRequest request, HttpContext http, VisitorService visitors, CancellationToken ct) =>
         {
@@ -176,7 +189,8 @@ internal static class WidgetEndpoints
         return new WidgetResponse(w.Id, w.OrganizationId, w.Name, w.Title, w.WelcomeMessage, w.AccentColor, PositionName(w.Position), w.DefaultLanguage,
             w.AllowAnonymous, w.Enabled, w.Origins, view.Responders.Select(OrganizationEndpoints.ToUser).ToList(), w.CreatedAtUtc, w.UpdatedAtUtc,
             new WidgetBusinessHoursResponse(w.Hours is not null, w.TimeZone,
-                (w.Hours?.Days ?? []).Select(d => new WidgetBusinessDay(d.Day.ToString().ToLowerInvariant(), d.OpensText, d.ClosesText)).ToList()));
+                (w.Hours?.Days ?? []).Select(d => new WidgetBusinessDay(d.Day.ToString().ToLowerInvariant(), d.OpensText, d.ClosesText)).ToList()),
+            view.SeenOn.OrderBy(i => i.Origin, StringComparer.Ordinal).Select(i => new WidgetInstallationResponse(i.Origin, i.FirstSeenAtUtc, i.LastSeenAtUtc)).ToList());
     }
 
     private static VisitorCaseResponse ToResponse(VisitorCaseView view) =>

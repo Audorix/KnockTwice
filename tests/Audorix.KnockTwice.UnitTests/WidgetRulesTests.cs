@@ -66,6 +66,46 @@ public sealed class WidgetRulesTests
         Assert.Equal("widget_origin_invalid", Assert.Throws<DomainRuleException>(() => Widget.NormalizeOrigin(input)).Code);
 
     [Fact]
+    public void Page_views_match_the_allowed_origin_they_stand_for()
+    {
+        var widget = Widget.Create(WidgetId, Guid.NewGuid(), "Shop", Guid.NewGuid(), "protected", Now);
+        widget.Update("Shop", "Chat", null, "#2563eb", WidgetPosition.Right, "auto", true, ["https://shop.example.org", "https://shop.example.org:8443"], Now);
+        Assert.Equal("https://shop.example.org", widget.MatchOrigin("https://SHOP.example.org:443/"));
+        Assert.Equal("https://shop.example.org:8443", widget.MatchOrigin("https://shop.example.org:8443"));
+        Assert.Null(widget.MatchOrigin("https://www.shop.example.org"));
+        Assert.Null(widget.MatchOrigin("not an origin"));
+    }
+
+    [Fact]
+    public void Installations_keep_normalized_origins_and_refresh_at_most_every_few_minutes()
+    {
+        var seen = WidgetInstallation.FirstSeen(WidgetId, "https://shop.example.org", Now);
+        Assert.Equal((Now, Now), (seen.FirstSeenAtUtc, seen.LastSeenAtUtc));
+        Assert.False(seen.SeenAgain(Now.AddMinutes(4)));
+        Assert.Equal(Now, seen.LastSeenAtUtc);
+        Assert.True(seen.SeenAgain(Now.Add(WidgetInstallation.RefreshInterval)));
+        Assert.Equal((Now, Now.Add(WidgetInstallation.RefreshInterval)), (seen.FirstSeenAtUtc, seen.LastSeenAtUtc));
+
+        Assert.Equal("widget_origin_invalid", Assert.Throws<DomainRuleException>(() => WidgetInstallation.FirstSeen(WidgetId, "https://SHOP.example.org", Now)).Code);
+        Assert.Equal("widget_origin_invalid", Assert.Throws<DomainRuleException>(() => WidgetInstallation.FirstSeen(WidgetId, "https://shop.example.org/page", Now)).Code);
+    }
+
+    [Fact]
+    public void Test_visitors_are_anonymous_and_only_website_conversations_can_be_tests()
+    {
+        var visitor = Visitor.CreateTest(Guid.NewGuid(), WidgetId, Guid.NewGuid(), "Test visitor", Now);
+        Assert.Equal((true, false), (visitor.IsTest, visitor.IsIdentified));
+        Assert.False(Visitor.CreateAnonymous(Guid.NewGuid(), WidgetId, Guid.NewGuid(), "Visitor 1A2B", Now).IsTest);
+
+        var website = Domain.Conversations.Conversation.CreateWebsite(Guid.NewGuid(), Guid.NewGuid(), WidgetId, "Test visitor", visitor.UserId, Now);
+        Assert.False(website.IsTest);
+        website.MarkAsTest();
+        Assert.True(website.IsTest);
+        var group = Domain.Conversations.Conversation.CreateGroup(Guid.NewGuid(), Domain.Conversations.ConversationScope.Organization, Guid.NewGuid(), "Team", Guid.NewGuid(), Now);
+        Assert.Equal("conversation_not_website", Assert.Throws<DomainRuleException>(group.MarkAsTest).Code);
+    }
+
+    [Fact]
     public void Only_listed_origins_may_embed()
     {
         var widget = Widget.Create(WidgetId, Guid.NewGuid(), "Shop", Guid.NewGuid(), "protected", Now);

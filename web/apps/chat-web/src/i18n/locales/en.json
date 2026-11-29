@@ -537,7 +537,8 @@
     "reply_email_invalid": "Enter an email address like name@example.org.",
     "support_capacity_invalid": "Capacity must be between 1 and 50 open conversations.",
     "support_availability_invalid": "Choose available, away or offline.",
-    "support_agent_not_found": "This person is not a support agent of the organization."
+    "support_agent_not_found": "This person is not a support agent of the organization.",
+    "widget_test_needs_enabled": "Switch the widget on and save to try it."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1244,7 +1245,27 @@
     "snippet": "Embed code",
     "identityHint": "To recognise signed-in customers, your server signs a token (HS256 JWT with the signing secret; claims sub, name, email, aud = {{id}}, iat, exp of at most one hour) and your page calls ChatXWidget.identify(token). Call ChatXWidget.logout() when they sign out.",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "install": {
+      "title": "Install check",
+      "refresh": "Check again",
+      "seen": "Chat loaded {{when}}",
+      "notSeen": "Not seen yet",
+      "hint": "A website is marked when the chat loads on one of its pages (updated every few minutes).",
+      "hintNone": "Not seen on any website yet. Open a page with the embed code on one of these websites, then check again. The address must match exactly, including https:// and www.",
+      "off": "The widget is off, so the chat does not load anywhere yet. Switch it on and save to check."
+    },
+    "test": {
+      "title": "Try it yourself",
+      "hint": "Chat as a test visitor right here. The conversation reaches your team like a real one (routing and the support inbox) and is marked Test.",
+      "start": "Start a test conversation",
+      "restart": "Start over",
+      "end": "End the test",
+      "needsEnabled": "Switch the widget on and save to try it.",
+      "frame": "Test conversation with {{name}}",
+      "openCase": "Open case #{{number}} in the support inbox",
+      "openCaseNoNumber": "Open it in the support inbox"
+    }
   },
   "embed": {
     "open": "Open chat",
@@ -1278,6 +1299,7 @@
     "emailPlaceholder": "name@example.org",
     "saveEmail": "Save",
     "emailNeeded": "Please enter an email address like name@example.org.",
+    "testNote": "Test conversation: your team sees it marked Test.",
     "errors": {
       "reply_email_invalid": "Please enter an email address like name@example.org.",
       "generic": "Something went wrong. Please try again.",
@@ -1289,7 +1311,8 @@
       "widget_not_found": "This chat is not available right now.",
       "widget_no_responders": "Nobody is available to answer right now.",
       "attachment_too_large": "That file is too large.",
-      "attachment_type_not_allowed": "That type of file cannot be sent."
+      "attachment_type_not_allowed": "That type of file cannot be sent.",
+      "widget_test_ended": "This test has ended. Start a new one from the widget settings."
     }
   },
   "channels": {
@@ -1548,7 +1571,9 @@
       "load": "{{open}} of {{capacity}} open · {{pending}} pending",
       "capacityFor": "Most open conversations for {{name}}",
       "saveCapacity": "Save"
-    }
+    },
+    "test": "Test",
+    "testHint": "Started from the widget settings to try the widget."
   },
   "business": {
     "settingsTitle": "Channels and guests",

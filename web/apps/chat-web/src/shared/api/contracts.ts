@@ -616,6 +616,15 @@ export interface WidgetResponse {
   updatedAtUtc: string;
   /** Phase 56: when the team answers. */
   businessHours?: WidgetBusinessHours;
+  /** Phase 57: allowed websites the chat was seen loading on (others: not seen yet). */
+  installations?: WidgetInstallation[];
+}
+
+/** Phase 57, install check: reported by the visitor's browser when the chat loads; refreshed every few minutes. */
+export interface WidgetInstallation {
+  origin: string;
+  firstSeenAtUtc: string;
+  lastSeenAtUtc: string;
 }
 
 export type Weekday = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
@@ -806,6 +815,8 @@ export interface SupportConversationResponse {
   caseNumber?: number | null;
   /** Phase 56: where the visitor asked to be answered by email (not verified). */
   replyEmail?: string | null;
+  /** Phase 57: started by an owner or administrator from the widget settings. */
+  isTest?: boolean;
 }
 
 export interface SupportInboxItemResponse {

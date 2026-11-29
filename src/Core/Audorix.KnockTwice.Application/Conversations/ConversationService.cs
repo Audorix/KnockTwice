@@ -439,7 +439,8 @@ public sealed partial class ConversationService(
     /// still active members of the widget's organization. Responders are told like for any new conversation.
     /// </summary>
     public async Task<Conversation> CreateWebsiteConversationAsync(
-        Guid organizationId, Guid widgetId, Guid visitorUserId, string visitorName, IReadOnlyCollection<Guid> responderIds, CancellationToken cancellationToken)
+        Guid organizationId, Guid widgetId, Guid visitorUserId, string visitorName, IReadOnlyCollection<Guid> responderIds, CancellationToken cancellationToken,
+        bool isTest = false)
     {
         var responders = new List<Guid>();
         foreach (var id in responderIds.Distinct())
@@ -457,6 +458,11 @@ public sealed partial class ConversationService(
 
         var now = time.GetUtcNow();
         var conversation = Conversation.CreateWebsite(Guid.CreateVersion7(now), organizationId, widgetId, visitorName, visitorUserId, now);
+        if (isTest)
+        {
+            conversation.MarkAsTest();
+        }
+
         var created = ConversationEvent.Record(Guid.CreateVersion7(now), conversation, ConversationEventKind.Created, visitorUserId, null, null, now);
         store.Add(conversation);
         store.Add(created);

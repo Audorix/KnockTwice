@@ -25,6 +25,7 @@ internal sealed class VisitorAuthenticationHandler(
     private const string SessionIdClaim = "chatx:vsid";
     private const string WidgetIdClaim = "chatx:widget";
     private const string IdentifiedClaim = "chatx:identified";
+    private const string TestClaim = "chatx:test";
     private const string TokenItem = "chatx.visitor-token";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -52,6 +53,7 @@ internal sealed class VisitorAuthenticationHandler(
                 new Claim(SessionIdClaim, visitor.SessionId.ToString()),
                 new Claim(WidgetIdClaim, visitor.WidgetId.ToString()),
                 new Claim(IdentifiedClaim, visitor.Identified ? "true" : "false"),
+                new Claim(TestClaim, visitor.IsTest ? "true" : "false"),
             ],
             SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
@@ -79,7 +81,7 @@ internal sealed class VisitorAuthenticationHandler(
         }
 
         return new VisitorPrincipal(sessionId, visitorId, widgetId, userId, user.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
-            user.FindFirstValue(IdentifiedClaim) == "true");
+            user.FindFirstValue(IdentifiedClaim) == "true", user.FindFirstValue(TestClaim) == "true");
     }
 
     public static string? CurrentToken(HttpContext context) => context.Items[TokenItem] as string;

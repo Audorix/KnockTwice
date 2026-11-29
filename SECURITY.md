@@ -80,7 +80,8 @@ Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/ADR.md](do
 
 **Website chat**
 
-- Runs in a sandboxed iframe that only the listed origins may frame (`frame-ancestors`).
+- Runs in a sandboxed iframe that only the listed origins may frame (`frame-ancestors`), plus the
+  installation's own pages while the widget is on, for the owner's test conversation.
 - `postMessage` is checked by source window and origin.
 - Visitors use bearer tokens (only their hashes are stored) and never cookies.
 - Identity tokens are HS256 JWTs signed by the website's server: algorithm pinned, audience

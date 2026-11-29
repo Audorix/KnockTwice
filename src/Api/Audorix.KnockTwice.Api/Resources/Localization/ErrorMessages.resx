@@ -13,6 +13,7 @@
   <data name="widget_business_hours_invalid" xml:space="preserve"><value>Enter opening hours like 09:00-17:00, closing after opening, once per day.</value></data>
   <data name="widget_business_hours_empty" xml:space="preserve"><value>Choose at least one open day.</value></data>
   <data name="widget_time_zone_invalid" xml:space="preserve"><value>Choose a time zone such as Europe/Madrid.</value></data>
+  <data name="widget_test_needs_enabled" xml:space="preserve"><value>Switch the widget on and save to try it.</value></data>
   <data name="reply_email_invalid" xml:space="preserve"><value>Enter an email address like name@example.org.</value></data>
   <data name="support_capacity_invalid" xml:space="preserve"><value>Capacity must be between 1 and 50 open conversations.</value></data>
   <data name="support_availability_invalid" xml:space="preserve"><value>Availability must be available, away or offline.</value></data>

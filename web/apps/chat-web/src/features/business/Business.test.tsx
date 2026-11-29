@@ -191,7 +191,7 @@ describe('business communication', () => {
     const items = () => [
       { conversation: conversation('cv-1', 'Emma Miller', { subject: 'Unable to upload a document', unreadCount: 1, ...(emmaClaimed ? { assignedTo: ana, participating: true } : {}) }), title: 'Unable to upload a document',
         lastMessage: { text: 'It stops at 80% every time.', fromCustomer: true, sentAtUtc: new Date(Date.now() - 12 * 60_000).toISOString() } },
-      { conversation: conversation('cv-2', 'James Wilson', { assignedTo: ana, widgetName: 'In-app' }), title: 'Invite link has expired',
+      { conversation: conversation('cv-2', 'James Wilson', { assignedTo: ana, widgetName: 'In-app', isTest: true }), title: 'Invite link has expired',
         lastMessage: { text: 'Could you send me a new invitation?', fromCustomer: true, sentAtUtc: new Date(Date.now() - 18 * 60_000).toISOString() } },
     ];
     const page = () => json(200, { items: items(), total: 2, counts: { open: 2, pending: 3, closed: 10, all: 15, unassignedOpen: emmaClaimed ? 0 : 1 } });
@@ -287,6 +287,8 @@ describe('business communication', () => {
     expect(await screen.findByText('Hi! The upload stops at 80%.')).toBeInTheDocument();
     expect(screen.getByText('Checking the upload logs.')).toBeInTheDocument();
     expect(screen.getByText('#12 · Emma Miller · Website chat')).toBeInTheDocument();
+    // Phase 57: a test conversation from the widget settings is marked.
+    expect(screen.getAllByTitle('Started from the widget settings to try the widget.')[0]).toHaveTextContent('Test');
     expect(screen.getByRole('link', { name: 'emma@example.org' })).toHaveAttribute('href', 'mailto:emma@example.org');
 
     // An internal note goes to the team only; a reply joins the conversation first.

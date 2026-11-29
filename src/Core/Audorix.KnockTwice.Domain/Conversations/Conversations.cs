@@ -156,6 +156,16 @@ public sealed class Conversation
 
     public void MarkAsDemo() => IsDemo = true;
 
+    /// <summary>
+    /// Phase 57: a website conversation an owner or administrator started from the widget settings to
+    /// try the widget. Handled like any other case, marked "Test" for staff.
+    /// </summary>
+    public bool IsTest { get; private set; }
+
+    public void MarkAsTest() => IsTest = Type == ConversationType.Website
+        ? true
+        : throw new DomainRuleException("conversation_not_website", "Only website conversations can be test conversations.");
+
     /// <summary>The website widget a <see cref="ConversationType.Website"/> conversation came from.</summary>
     public Guid? WidgetId { get; private set; }
 

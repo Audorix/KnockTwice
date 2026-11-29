@@ -344,7 +344,11 @@ function DesktopSupport() {
   const { query } = useLocation();
   const [organizations, setOrganizations] = useState<OrganizationResponse[] | null>(null);
   const [members, setMembers] = useState<OrganizationMemberResponse[]>([]);
-  const [queue, setQueue] = useState<DesktopQueue>('mine');
+  // A link may choose the list to start with (Phase 57: the owner's test case is waiting).
+  const [queue, setQueue] = useState<DesktopQueue>(() => {
+    const requested = new URLSearchParams(window.location.search).get('queue');
+    return requested === 'waiting' || requested === 'pending' ? requested : 'mine';
+  });
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
   const [assignment, setAssignment] = useState<Assignment>('anyone');
@@ -729,6 +733,7 @@ function SupportListItem({ item, selected, onOpen, onClaim }: {
           </span>
           <span className="cx-support-item-title">
             {c.caseNumber ? <span className="cx-support-case-number">{t('support.caseNumber', { number: c.caseNumber })}</span> : null}
+            {c.isTest ? <span className="cx-support-test" title={t('support.testHint')}>{t('support.test')}</span> : null}
             {item.title ?? t('support.untitled')}
           </span>
           {item.lastMessage && (
@@ -936,6 +941,7 @@ function SupportConversation({
           )}
           <p className="cx-muted mb-0">
             {c.caseNumber ? `${t('support.caseNumber', { number: c.caseNumber })} · ` : ''}{c.visitorName} · {channel}
+            {c.isTest ? <span className="cx-support-test ms-2" title={t('support.testHint')}>{t('support.test')}</span> : null}
           </p>
           {c.replyEmail && (
             <p className="cx-muted small mb-0 cx-support-reply-email">

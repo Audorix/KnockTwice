@@ -14,6 +14,11 @@ export interface EmbedAppProps {
   /** The host page chose the language; otherwise the widget's default (unless "auto") applies. */
   languageExplicit?: boolean;
   bridge: HostBridge;
+  /**
+   * Phase 57: framed by the widget settings. The session comes from the host (a test visitor), is
+   * never stored, and is not replaced when it ends.
+   */
+  test?: boolean;
   /** Test seam for the realtime connection. */
   realtimeFactory?: (token: () => string, handlers: ConstructorParameters<typeof VisitorRealtime>[1]) => VisitorRealtime;
 }
@@ -68,12 +73,12 @@ type StoredWithSubject = StoredSession & { subject?: string | null };
  * visitor session is only started when the visitor opens the chat (or the host identifies them),
  * so page views alone never create sessions or count against the anonymous limit.
  */
-export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, languageExplicit = false, bridge, realtimeFactory }: EmbedAppProps) {
+export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, languageExplicit = false, bridge, test = false, realtimeFactory }: EmbedAppProps) {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState(initialLanguage);
   const [config, setConfig] = useState<WidgetConfigResponse | null | 'unavailable'>(null);
   const [open, setOpen] = useState(false);
-  const [session, setSession] = useState<StoredWithSubject | null>(() => loadSession(widgetId));
+  const [session, setSession] = useState<StoredWithSubject | null>(() => (test ? null : loadSession(widgetId)));
   const [thread, setThread] = useState<Thread | null>(null);
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<MessageAttachmentResponse[]>([]);
@@ -94,8 +99,8 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
   const remember = useCallback((next: StoredWithSubject | null) => {
     sessionRef.current = next;
     setSession(next);
-    saveSession(widgetId, next);
-  }, [widgetId]);
+    if (!test) saveSession(widgetId, next);
+  }, [widgetId, test]);
 
   const errorText = useCallback((error: unknown): string => {
     if (error instanceof ApiError) {
@@ -110,14 +115,14 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
   // ---- Configuration ------------------------------------------------------------------------
   useEffect(() => {
     let cancelled = false;
-    widgetApi.config(widgetId, initialLanguage).then(
+    widgetApi.config(widgetId, initialLanguage, test ? undefined : parentOrigin).then(
       (value) => !cancelled && setConfig(value),
       () => !cancelled && setConfig('unavailable'),
     );
     return () => {
       cancelled = true;
     };
-  }, [widgetId, initialLanguage]);
+  }, [widgetId, initialLanguage, parentOrigin, test]);
 
   const ready = config && config !== 'unavailable' ? config : null;
 
@@ -129,6 +134,8 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
 
   // ---- Session --------------------------------------------------------------------------------
   const startSession = useCallback(async (): Promise<StoredWithSubject> => {
+    // A test session is handed over by the widget settings; once it ends, a new test is needed.
+    if (test) throw new ApiError('http', { status: 401, code: 'widget_test_ended' });
     const identityToken = hostToken.current;
     const started = await widgetApi.startSession(widgetId, parentOrigin, language, identityToken);
     const next: StoredWithSubject = {
@@ -140,7 +147,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
     };
     remember(next);
     return next;
-  }, [widgetId, parentOrigin, language, remember]);
+  }, [widgetId, parentOrigin, language, remember, test]);
 
   const ensureSession = useCallback(async (): Promise<StoredWithSubject> => sessionRef.current ?? startSession(), [startSession]);
 
@@ -262,11 +269,26 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
         case 'close':
           setOpen(false);
           break;
+        case 'test':
+          if (!test) break;
+          void disconnect();
+          setThread(null);
+          remember({ ...command.session, identified: false, subject: null });
+          setOpen(true);
+          break;
       }
     });
     bridge.send({ type: 'ready' });
     return off;
-  }, [bridge, identify, logout]);
+  }, [bridge, identify, logout, test, disconnect, remember]);
+
+  // Phase 57: tell the widget settings where the test conversation is.
+  const conversationId = thread?.conversationId ?? null;
+  const caseNumber = thread?.supportCase?.caseNumber ?? null;
+  const caseWaiting = thread?.supportCase?.status === 'open' && !thread.supportCase.assignedTo;
+  useEffect(() => {
+    if (test && conversationId) bridge.send({ type: 'conversation', conversationId, caseNumber, waiting: caseWaiting });
+  }, [bridge, test, conversationId, caseNumber, caseWaiting]);
 
   // Tell the loader how big to be.
   useEffect(() => {
@@ -280,7 +302,8 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
     void loadThread()
       .then(() => connect())
       .catch((error: unknown) => setProblem(errorText(error)));
-    requestAnimationFrame(() => inputRef.current?.focus());
+    // Framed in the widget settings, focusing must not scroll the settings page.
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: test }));
   }, [open, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- run on open only
 
   // ---- Unread and read position ------------------------------------------------------------------
@@ -428,6 +451,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
           </button>
         </header>
 
+        {test && <p className="chatx-test-note">{t('embed.testNote')}</p>}
         {(closed || waiting || supportCase?.caseNumber) && (
           <div className="chatx-status" role="status">
             {closed && (
@@ -534,7 +558,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
               <SendGlyph />
             </button>
           </div>
-          <p className="chatx-notice">{session?.identified ? t('embed.noticeIdentified', { name: session.displayName }) : t('embed.notice')}</p>
+          {!test && <p className="chatx-notice">{session?.identified ? t('embed.noticeIdentified', { name: session.displayName }) : t('embed.notice')}</p>}
         </form>
       </section>
     </div>

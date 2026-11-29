@@ -537,7 +537,8 @@
     "reply_email_invalid": "Escribe una dirección de correo como nombre@ejemplo.org.",
     "support_capacity_invalid": "La capacidad debe estar entre 1 y 50 conversaciones abiertas.",
     "support_availability_invalid": "Elija disponible, ausente o desconectado.",
-    "support_agent_not_found": "Esta persona no es agente de soporte de la organización."
+    "support_agent_not_found": "Esta persona no es agente de soporte de la organización.",
+    "widget_test_needs_enabled": "Activa el widget y guarda para probarlo."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1244,7 +1245,27 @@
     "snippet": "Código para incrustar",
     "identityHint": "Para reconocer a clientes con sesión iniciada, tu servidor firma un token (JWT HS256 con el secreto de firma; claims sub, name, email, aud = {{id}}, iat, exp de una hora como máximo) y tu página llama a ChatXWidget.identify(token). Llama a ChatXWidget.logout() cuando cierren sesión.",
     "copy": "Copiar",
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "install": {
+      "title": "Comprobación de la instalación",
+      "refresh": "Comprobar de nuevo",
+      "seen": "Chat cargado {{when}}",
+      "notSeen": "Aún no visto",
+      "hint": "Un sitio se marca cuando el chat se carga en una de sus páginas (se actualiza cada pocos minutos).",
+      "hintNone": "Aún no se ha visto en ningún sitio. Abre una página con el código de inserción en uno de estos sitios y comprueba de nuevo. La dirección debe coincidir exactamente, incluidos https:// y www.",
+      "off": "El widget está desactivado, así que el chat aún no se carga en ningún sitio. Actívalo y guarda para comprobarlo."
+    },
+    "test": {
+      "title": "Pruébalo tú mismo",
+      "hint": "Chatea aquí como visitante de prueba. La conversación llega a tu equipo como una real (asignación y bandeja de soporte) y se marca como Prueba.",
+      "start": "Iniciar una conversación de prueba",
+      "restart": "Empezar de nuevo",
+      "end": "Terminar la prueba",
+      "needsEnabled": "Activa el widget y guarda para probarlo.",
+      "frame": "Conversación de prueba con {{name}}",
+      "openCase": "Abrir el caso #{{number}} en la bandeja de soporte",
+      "openCaseNoNumber": "Abrirla en la bandeja de soporte"
+    }
   },
   "embed": {
     "open": "Abrir el chat",
@@ -1278,6 +1299,7 @@
     "emailPlaceholder": "nombre@ejemplo.org",
     "saveEmail": "Guardar",
     "emailNeeded": "Escribe una dirección de correo como nombre@ejemplo.org.",
+    "testNote": "Conversación de prueba: tu equipo la ve marcada como Prueba.",
     "errors": {
       "reply_email_invalid": "Escribe una dirección de correo como nombre@ejemplo.org.",
       "generic": "Algo salió mal. Inténtalo de nuevo.",
@@ -1289,7 +1311,8 @@
       "widget_not_found": "Este chat no está disponible ahora.",
       "widget_no_responders": "Ahora mismo no hay nadie disponible para responder.",
       "attachment_too_large": "Ese archivo es demasiado grande.",
-      "attachment_type_not_allowed": "Ese tipo de archivo no se puede enviar."
+      "attachment_type_not_allowed": "Ese tipo de archivo no se puede enviar.",
+      "widget_test_ended": "Esta prueba ha terminado. Inicia otra desde los ajustes del widget."
     }
   },
   "channels": {
@@ -1548,7 +1571,9 @@
       "load": "{{open}} de {{capacity}} abiertas · {{pending}} pendientes",
       "capacityFor": "Máximo de conversaciones abiertas de {{name}}",
       "saveCapacity": "Guardar"
-    }
+    },
+    "test": "Prueba",
+    "testHint": "Iniciada desde los ajustes del widget para probarlo."
   },
   "business": {
     "settingsTitle": "Canales e invitados",

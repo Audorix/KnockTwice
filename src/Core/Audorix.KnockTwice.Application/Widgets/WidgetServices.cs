@@ -15,7 +15,12 @@ using Microsoft.Extensions.Options;
 
 namespace Audorix.KnockTwice.Application.Widgets;
 
-public sealed record WidgetView(Widget Widget, IReadOnlyList<UserSummary> Responders);
+public sealed record WidgetView(Widget Widget, IReadOnlyList<UserSummary> Responders, IReadOnlyList<WidgetInstallation>? Installations = null)
+{
+    /// <summary>Phase 57: where the widget was seen, for the origins allowed now.</summary>
+    public IReadOnlyList<WidgetInstallation> SeenOn =>
+        (Installations ?? []).Where(i => Widget.Origins.Contains(i.Origin, StringComparer.Ordinal)).ToList();
+}
 
 /// <summary>A widget together with its signing secret, returned only when the secret is created or replaced.</summary>
 public sealed record WidgetWithSecret(WidgetView View, string Secret);
@@ -154,7 +159,9 @@ public sealed class WidgetService(
     {
         var ids = await store.ListResponderIdsAsync(widget.Id, cancellationToken).ConfigureAwait(false);
         var users = await directory.GetSummariesAsync(ids, cancellationToken).ConfigureAwait(false);
-        return new WidgetView(widget, ids.Where(users.ContainsKey).Select(id => users[id]).OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList());
+        var installations = await store.ListInstallationsAsync(widget.Id, cancellationToken).ConfigureAwait(false);
+        return new WidgetView(widget, ids.Where(users.ContainsKey).Select(id => users[id]).OrderBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            installations);
     }
 
     private async Task RequireManagerAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
@@ -172,7 +179,7 @@ public sealed class WidgetService(
 }
 
 /// <summary>The authenticated visitor behind a session token.</summary>
-public sealed record VisitorPrincipal(Guid SessionId, Guid VisitorId, Guid WidgetId, Guid UserId, string DisplayName, bool Identified);
+public sealed record VisitorPrincipal(Guid SessionId, Guid VisitorId, Guid WidgetId, Guid UserId, string DisplayName, bool Identified, bool IsTest = false);
 
 public sealed record VisitorSessionStarted(string Token, DateTimeOffset ExpiresAtUtc, VisitorPrincipal Visitor);
 
@@ -274,6 +281,53 @@ public sealed class VisitorService(
             new VisitorPrincipal(session.Id, visitor.Id, widget.Id, visitor.UserId, visitor.DisplayName, visitor.IsIdentified));
     }
 
+    /// <summary>The name test visitors chat under (Phase 57).</summary>
+    public const string TestVisitorName = "Test visitor";
+
+    /// <summary>
+    /// Phase 57, install check: the embedded chat loaded on <paramref name="origin"/>. Allowed origins
+    /// are recorded (at most every few minutes per origin and server); anything else is ignored.
+    /// </summary>
+    public async Task ReportPageViewAsync(Widget widget, string? origin, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(widget);
+        if (widget.MatchOrigin(origin) is not { } allowed
+            || !limiter.TryAcquire($"seen:{widget.Id:N}:{allowed}", 1, WidgetInstallation.RefreshInterval))
+        {
+            return;
+        }
+
+        await store.RecordInstallationSeenAsync(widget.Id, allowed, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Phase 57: a session for an owner or administrator to try the widget as a visitor from the widget
+    /// settings (the caller checked they manage it). A new anonymous test visitor each time, even when
+    /// the widget asks for identified visitors; its conversation is marked as a test. The widget must
+    /// be switched on, so the test goes through the same routing and inbox as real visitors.
+    /// </summary>
+    public async Task<VisitorSessionStarted> StartTestSessionAsync(Widget widget, string? language, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(widget);
+        if (!settings.Value.Enabled || !widget.Enabled)
+        {
+            throw new DomainRuleException("widget_test_needs_enabled", "Switch the widget on to try it.");
+        }
+
+        var now = time.GetUtcNow();
+        var lang = language?.Trim().ToLowerInvariant() is "es" ? "es" : "en";
+        var userId = Guid.CreateVersion7(now);
+        await accounts.CreateAsync(userId, TestVisitorName, lang, cancellationToken).ConfigureAwait(false);
+        var visitor = Visitor.CreateTest(Guid.CreateVersion7(now), widget.Id, userId, TestVisitorName, now);
+        store.Add(visitor);
+        var token = IdentityTokens.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+        var session = VisitorSession.Start(Guid.CreateVersion7(now), visitor.Id, widget.Id, Hash(token), now, settings.Value.SessionLifetime);
+        store.Add(session);
+        await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new VisitorSessionStarted(token, session.ExpiresAtUtc,
+            new VisitorPrincipal(session.Id, visitor.Id, widget.Id, visitor.UserId, visitor.DisplayName, false, true));
+    }
+
     /// <summary>The visitor behind a bearer token, or null (unknown, revoked, expired, widget off). Renews the session while used.</summary>
     public async Task<VisitorPrincipal?> AuthenticateAsync(string? token, CancellationToken cancellationToken)
     {
@@ -302,7 +356,7 @@ public sealed class VisitorService(
             await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return new VisitorPrincipal(session.Id, visitor.Id, widget.Id, visitor.UserId, visitor.DisplayName, visitor.IsIdentified);
+        return new VisitorPrincipal(session.Id, visitor.Id, widget.Id, visitor.UserId, visitor.DisplayName, visitor.IsIdentified, visitor.IsTest);
     }
 
     /// <summary>Whether a visitor session is still valid (checked on every realtime call).</summary>
@@ -403,8 +457,8 @@ public sealed class VisitorService(
 
         var widget = await RequirePublicWidgetAsync(visitor.WidgetId, cancellationToken).ConfigureAwait(false);
         var responders = await store.ListResponderIdsAsync(widget.Id, cancellationToken).ConfigureAwait(false);
-        var conversation = await conversations.CreateWebsiteConversationAsync(widget.OrganizationId, widget.Id, visitor.UserId, visitor.DisplayName, responders, cancellationToken)
-            .ConfigureAwait(false);
+        var conversation = await conversations.CreateWebsiteConversationAsync(widget.OrganizationId, widget.Id, visitor.UserId, visitor.DisplayName, responders, cancellationToken,
+            isTest: visitor.IsTest).ConfigureAwait(false);
         return conversation.Id;
     }
 

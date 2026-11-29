@@ -256,6 +256,13 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **Install check and test conversation (Phase 57):** widgets carry `installations`
+  (`origin`, `firstSeenAtUtc`, `lastSeenAtUtc`): allowed sites the chat was seen loading on, reported
+  by the embedded chat through `GET /api/v1/widget/{id}/config?origin=…` (other origins are ignored;
+  refreshed at most every 5 minutes). `POST /api/v1/organizations/{orgId}/widgets/{widgetId}/test-session
+  { language }` gives owners and administrators a test visitor session for the embedded chat
+  (`widget_test_needs_enabled` while the widget is off); its conversation has `isTest` in the support
+  inbox. Enabled widgets' frame policy now starts with `'self'`.
 - **Case references, business hours and offline intake (Phase 56):** support conversations carry
   `caseNumber` (per organization, shown as `#1042`; inbox search accepts `#1042`) and `replyEmail`
   (typed by the visitor, unverified). Widgets carry `businessHours` (`enabled`, IANA `timeZone`,

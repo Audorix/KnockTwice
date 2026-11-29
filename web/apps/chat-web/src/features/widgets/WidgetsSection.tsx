@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { BusinessHoursEditor, hoursForm, hoursRequest } from './BusinessHoursEditor';
+import { InstallCheck, WidgetTestPanel } from './WidgetInstallCheck';
 import { useTranslation } from 'react-i18next';
 import type { UserSummary, WidgetLanguage, WidgetPosition, WidgetResponse } from '../../shared/api/contracts';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
@@ -277,6 +278,9 @@ function WidgetEditor({
         <div id="widget-origins-hint" className="form-text">{t('widgets.originsHint')}</div>
       </div>
 
+      <InstallCheck widget={widget}
+        onRefresh={() => api.getWidget(organizationId, widget.id).then(onSaved, (err: unknown) => setError(err))} />
+
       <fieldset className="mb-3">
         <legend className="form-label fs-6">{t('widgets.responders')}</legend>
         <div className="form-text mb-1">{t('widgets.respondersHint')}</div>
@@ -309,6 +313,8 @@ function WidgetEditor({
       <p className="cx-muted mb-1">{t('widgets.embedHint')}</p>
       <CopyField label={t('widgets.snippet')} value={api.embedSnippet(window.location.origin, widget.id)} />
       <p className="cx-muted small mt-2 mb-0">{t('widgets.identityHint', { id: widget.id })}</p>
+
+      <WidgetTestPanel organizationId={organizationId} widget={widget} />
     </form>
   );
 }

@@ -81,7 +81,9 @@ async function call<T>(method: string, path: string, options: { token?: string; 
 }
 
 export const widgetApi = {
-  config: (widgetId: string, language?: string) => call<WidgetConfigResponse>('GET', `/api/v1/widget/${widgetId}/config`, { ...(language ? { language } : {}) }),
+  /** With `origin` (the embedding page) the install check marks that allowed website as seen (Phase 57). */
+  config: (widgetId: string, language?: string, origin?: string) =>
+    call<WidgetConfigResponse>('GET', `/api/v1/widget/${widgetId}/config${origin ? `?origin=${encodeURIComponent(origin)}` : ''}`, { ...(language ? { language } : {}) }),
 
   startSession: (widgetId: string, parentOrigin: string, language: string, identityToken?: string | null) =>
     call<VisitorSessionResponse>('POST', `/api/v1/widget/${widgetId}/sessions`, {

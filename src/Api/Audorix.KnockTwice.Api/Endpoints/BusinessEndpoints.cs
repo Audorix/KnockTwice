@@ -309,7 +309,7 @@ internal static class BusinessEndpoints
             c.WidgetId is { } w ? widgetNames.GetValueOrDefault(w) : null,
             StatusName(c.SupportStatus),
             item.Assignee is null ? null : ToUser(item.Assignee), item.Participating, item.UnreadCount, c.CreatedAtUtc, c.LastActivityAtUtc, c.Subject,
-            c.CaseNumber, c.ReplyEmail);
+            c.CaseNumber, c.ReplyEmail, c.IsTest);
     }
 
     internal static string StatusName(SupportStatus? status) => status switch

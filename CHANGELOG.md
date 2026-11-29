@@ -8,6 +8,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Install check and owner test conversation (Release 2, Phase 57).** The widget settings show, for
+  each allowed website, when the chat last loaded there or that it was not seen yet. Owners and
+  administrators can start a test conversation right in the settings, chatting as a test visitor in
+  the real embedded chat, and follow it to the support inbox, where it is marked Test.
 - **Business hours, offline intake and case references (Release 2, Phase 56).** Website
   conversations get a readable number per organization (`#1042`), shown to visitors and staff and
   searchable in the inbox. Widgets can have business hours in a time zone; outside them the chat

@@ -121,4 +121,61 @@ describe('WidgetsSection', () => {
       },
     });
   });
+
+  it('shows where the chat was seen and lets the owner start a test conversation (Phase 57)', async () => {
+    const live = {
+      ...widget, enabled: true, allowedOrigins: ['https://shop.example.org', 'https://www.shop.example.org'],
+      installations: [{ origin: 'https://shop.example.org', firstSeenAtUtc: '2026-11-20T10:00:00Z', lastSeenAtUtc: new Date(Date.now() - 3 * 60000).toISOString() }],
+    };
+    let refreshed = 0;
+    let testBody: unknown = null;
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      [`GET /api/v1/organizations/${org}/widgets`]: () => json(200, [live]),
+      [`GET /api/v1/organizations/${org}/widgets/w-1`]: () => {
+        refreshed++;
+        const now = new Date().toISOString();
+        return json(200, { ...live, installations: [...live.installations, { origin: 'https://www.shop.example.org', firstSeenAtUtc: now, lastSeenAtUtc: now }] });
+      },
+      [`POST /api/v1/organizations/${org}/widgets/w-1/test-session`]: (init) => {
+        testBody = JSON.parse(String(init?.body));
+        return json(200, { token: 'test-tok', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-1', displayName: 'Test visitor', identified: false });
+      },
+      'DELETE /api/v1/widget/visitor/session': () => new Response(null, { status: 204 }),
+    });
+    const user = userEvent.setup();
+    render(<WidgetsSection organizationId={org} members={[ana]} />);
+    await user.click(await screen.findByRole('button', { name: 'Configure' }));
+    const editor = screen.getByRole('form', { name: 'Settings of Shop' });
+
+    const check = within(editor).getByRole('region', { name: 'Install check' });
+    expect(within(check).getByText('Chat loaded 3 minutes ago')).toBeInTheDocument();
+    expect(within(check).getByText('Not seen yet')).toBeInTheDocument();
+    await user.click(within(check).getByRole('button', { name: 'Check again' }));
+    expect(await within(check).findByText('Chat loaded now')).toBeInTheDocument();
+    expect(within(check).queryByText('Not seen yet')).not.toBeInTheDocument();
+    expect(refreshed).toBe(1);
+
+    const test = within(editor).getByRole('region', { name: 'Try it yourself' });
+    await user.click(within(test).getByRole('button', { name: 'Start a test conversation' }));
+    const frame = await within(test).findByTitle('Test conversation with Shop');
+    expect(frame.getAttribute('src')).toBe(`${window.location.origin}/embed.html?widget=w-1&parent=${encodeURIComponent(window.location.origin)}&lang=en&test=1`);
+    expect(testBody).toEqual({ language: 'en' });
+    await user.click(within(test).getByRole('button', { name: 'End the test' }));
+    expect(within(test).queryByTitle('Test conversation with Shop')).not.toBeInTheDocument();
+  });
+
+  it('asks to switch the widget on before testing (Phase 57)', async () => {
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      [`GET /api/v1/organizations/${org}/widgets`]: () => json(200, [{ ...widget, allowedOrigins: ['https://shop.example.org'] }]),
+    });
+    const user = userEvent.setup();
+    render(<WidgetsSection organizationId={org} members={[ana]} />);
+    await user.click(await screen.findByRole('button', { name: 'Configure' }));
+    const editor = screen.getByRole('form', { name: 'Settings of Shop' });
+    expect(within(editor).getByRole('button', { name: 'Start a test conversation' })).toBeDisabled();
+    expect(within(editor).getByText('Switch the widget on and save to try it.')).toBeInTheDocument();
+    expect(within(editor).getByText(/The widget is off/)).toBeInTheDocument();
+  });
 });

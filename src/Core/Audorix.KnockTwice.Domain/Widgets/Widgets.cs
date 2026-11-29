@@ -166,8 +166,11 @@ public sealed partial class Widget
         UpdatedAtUtc = Require.Utc(nowUtc);
     }
 
-    public bool AllowsOrigin(string? origin) =>
-        TryNormalizeOrigin(origin, out var normalized) && Origins.Contains(normalized, StringComparer.Ordinal);
+    public bool AllowsOrigin(string? origin) => MatchOrigin(origin) is not null;
+
+    /// <summary>The allowed origin <paramref name="origin"/> stands for (normalized), or null.</summary>
+    public string? MatchOrigin(string? origin) =>
+        TryNormalizeOrigin(origin, out var normalized) && Origins.Contains(normalized, StringComparer.Ordinal) ? normalized : null;
 
     /// <summary>Scheme, host and port only, lower case, default ports omitted: <c>https://shop.example.org</c>.</summary>
     public static string NormalizeOrigin(string origin) =>
@@ -191,6 +194,55 @@ public sealed partial class Widget
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant)]
     private static partial Regex ColorPattern();
+}
+
+/// <summary>
+/// Phase 57, install check: the widget was loaded on one of its allowed websites. The embedded chat
+/// reports the page's origin when it loads; only allowed origins are kept (at most
+/// <see cref="Widget.MaxOrigins"/> per widget), and the time is refreshed at most every
+/// <see cref="RefreshInterval"/>. It shows the snippet works there; it is reported by the browser,
+/// so it is a diagnosis, not a proof.
+/// </summary>
+public sealed class WidgetInstallation
+{
+    public const int OriginMaxLength = 255;
+    public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
+
+    private WidgetInstallation(Guid widgetId, string origin, DateTimeOffset firstSeenAtUtc)
+    {
+        WidgetId = widgetId;
+        Origin = origin;
+        FirstSeenAtUtc = firstSeenAtUtc;
+        LastSeenAtUtc = firstSeenAtUtc;
+    }
+
+    public Guid WidgetId { get; private set; }
+
+    /// <summary>A normalized allowed origin, <c>https://shop.example.org</c>.</summary>
+    public string Origin { get; private set; }
+
+    public DateTimeOffset FirstSeenAtUtc { get; private set; }
+
+    public DateTimeOffset LastSeenAtUtc { get; private set; }
+
+    public static WidgetInstallation FirstSeen(Guid widgetId, string origin, DateTimeOffset nowUtc) =>
+        new(Require.Id(widgetId),
+            Widget.TryNormalizeOrigin(origin, out var normalized) && normalized.Length <= OriginMaxLength && normalized == origin
+                ? origin
+                : throw new DomainRuleException("widget_origin_invalid", "Enter website addresses like https://example.org."),
+            Require.Utc(nowUtc));
+
+    /// <summary>Seen again; false (nothing to save) within <see cref="RefreshInterval"/> of the last time.</summary>
+    public bool SeenAgain(DateTimeOffset nowUtc)
+    {
+        if (Require.Utc(nowUtc) - LastSeenAtUtc < RefreshInterval)
+        {
+            return false;
+        }
+
+        LastSeenAtUtc = nowUtc;
+        return true;
+    }
 }
 
 /// <summary>An organization member who answers the widget's visitor conversations.</summary>
@@ -244,12 +296,23 @@ public sealed class Visitor
 
     public bool IsIdentified => ExternalSubject is not null;
 
+    /// <summary>Phase 57: started by an owner or administrator from the widget settings to try the widget.</summary>
+    public bool IsTest { get; private set; }
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
     public DateTimeOffset LastSeenAtUtc { get; private set; }
 
     public static Visitor CreateAnonymous(Guid id, Guid widgetId, Guid userId, string displayName, DateTimeOffset nowUtc) =>
         new(Require.Id(id), Require.Id(widgetId), Require.Id(userId), Require.Name(displayName, 80, "display_name"), Require.Utc(nowUtc));
+
+    /// <summary>An anonymous visitor an owner or administrator chats as to try the widget (Phase 57).</summary>
+    public static Visitor CreateTest(Guid id, Guid widgetId, Guid userId, string displayName, DateTimeOffset nowUtc)
+    {
+        var visitor = CreateAnonymous(id, widgetId, userId, displayName, nowUtc);
+        visitor.IsTest = true;
+        return visitor;
+    }
 
     public static Visitor CreateIdentified(Guid id, Guid widgetId, Guid userId, string subject, string displayName, string? email, DateTimeOffset nowUtc)
     {
