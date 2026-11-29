@@ -224,6 +224,21 @@ public sealed class Conversation
     /// <summary>What a support conversation is about (redesign 2026-11), set by support staff; null until then.</summary>
     public string? Subject { get; private set; }
 
+    /// <summary>Phase 59: when the team first replied (a message from someone other than the visitor).</summary>
+    public DateTimeOffset? FirstResponseAtUtc { get; private set; }
+
+    /// <summary>Records the team's first reply to a website conversation; true the first time.</summary>
+    public bool RecordFirstResponse(DateTimeOffset nowUtc)
+    {
+        if (Type != ConversationType.Website || FirstResponseAtUtc is not null)
+        {
+            return false;
+        }
+
+        FirstResponseAtUtc = Require.Utc(nowUtc);
+        return true;
+    }
+
     /// <summary>Phase 58: how urgent the case is; routing takes more urgent cases first.</summary>
     public SupportPriority SupportPriority { get; private set; } = SupportPriority.Normal;
 

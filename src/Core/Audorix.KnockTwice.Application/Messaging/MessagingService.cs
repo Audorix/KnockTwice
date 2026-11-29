@@ -202,6 +202,11 @@ public sealed class MessagingService(
                 entry = ConversationEvent.Post(Guid.CreateVersion7(now), conversation, userId, key, body ?? string.Empty, replyTo, options.MaxLength, now,
                     allowEmptyBody: files.Count > 0);
                 mentions = await ResolveMentionsAsync(conversation, me, entry, mentionUserIds, cancellationToken).ConfigureAwait(false);
+                if (!me.IsVisitor)
+                {
+                    // Phase 59: the team's first reply to a website case (saved with the message).
+                    conversation.RecordFirstResponse(now);
+                }
                 if (forwardedFromUserId is { } originalAuthor)
                 {
                     entry.MarkForwarded(originalAuthor);

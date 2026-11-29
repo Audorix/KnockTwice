@@ -839,6 +839,32 @@ export interface SupportConversationResponse {
   priority?: SupportPriority;
   /** Phase 58: lower case. */
   tags?: string[];
+  /** Phase 59: the team's first reply. */
+  firstResponseAtUtc?: string | null;
+  /** Phase 59: when the first reply is due, while nobody has answered. */
+  firstResponseDueAtUtc?: string | null;
+}
+
+/** Phase 59: first-response targets per priority, in minutes. */
+export interface SupportTargetsResponse {
+  low: number;
+  normal: number;
+  high: number;
+  urgent: number;
+}
+
+/** Phase 59: support numbers for cases created in the period, and the queue now. */
+export interface SupportMetricsResponse {
+  fromUtc: string;
+  toUtc: string;
+  cases: number;
+  responded: number;
+  medianFirstResponseSeconds: number | null;
+  withinTarget: number;
+  abandoned: number;
+  handoffs: number;
+  queue: { waiting: number; oldestWaitingSinceUtc: string | null; overdue: number; byPriority: Record<SupportPriority, number> };
+  targets: SupportTargetsResponse;
 }
 
 export interface SupportInboxItemResponse {

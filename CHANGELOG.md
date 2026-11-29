@@ -8,6 +8,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **First-response targets and the supervisor view (Release 2, Phase 59).** Cases show when the
+  team's first reply is due and turn red when it is overdue, with targets per priority set by owners
+  and administrators. A queue panel on the support page shows waiting cases, the longest wait and
+  overdue cases, plus median first reply, replies within target, abandoned cases and handoffs for
+  the last day, week, month or quarter.
 - **Priorities, tags and saved replies (Release 2, Phase 58).** Support cases have a priority
   (low to urgent) and tags; the inbox marks urgent cases, sorts the most urgent first and filters by
   priority or tag, and routing takes urgent cases first. The team keeps shared saved replies and

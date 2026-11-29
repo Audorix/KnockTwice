@@ -33,6 +33,7 @@ import { listMembers, listOrganizations } from '../organizations/organizationsAp
 import { useRealtime } from '../realtime/RealtimeContext';
 import * as api from './businessApi';
 import { CaseTags, fillSavedReply, PriorityChip, PrioritySelect, SavedReplies } from './CaseTools';
+import { DueChip, SupportOverview } from './SupportOverview';
 
 /** Organizations whose support inbox the user works: support agents and owners/administrators. */
 export { supportOrganizations } from '../../app/navigationRules';
@@ -190,7 +191,8 @@ function MobileSupport() {
             </select>
           </label>
         )}
-        {organizationId && <SupportAgents organizationId={organizationId} userId={user?.id} />}
+        {organizationId && <SupportOverview organizationId={organizationId} />}
+{organizationId && <SupportAgents organizationId={organizationId} userId={user?.id} />}
       </header>
 
       {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
@@ -589,7 +591,8 @@ function DesktopSupport() {
               </select>
             </label>
           )}
-          {organizationId && <SupportAgents organizationId={organizationId} userId={user?.id} />}
+          {organizationId && <SupportOverview organizationId={organizationId} />}
+{organizationId && <SupportAgents organizationId={organizationId} userId={user?.id} />}
           <div className="cx-support-layout-choice" role="group" aria-label={t('support.desktop.chatCount')}>
             {([2, 4] as const).map((count) => (
               <button key={count} type="button" aria-pressed={preferredChatCount === count}
@@ -751,6 +754,7 @@ function SupportListItem({ item, selected, onOpen, onClaim }: {
               {c.assignedTo ? (c.assignedTo.id === user?.id ? t('support.assignedToYou') : c.assignedTo.displayName) : t('support.unassigned')}
             </span>
             {(c.tags ?? []).slice(0, 3).map((tag) => <span key={tag} className="cx-support-chip cx-support-tag-chip">{tag}</span>)}
+            <DueChip due={c.firstResponseDueAtUtc} />
           </span>
         </span>
       </button>
@@ -1008,6 +1012,7 @@ function SupportConversation({
         </label>
         <span className="cx-support-state-divider" aria-hidden="true" />
         <span className="cx-meta">{t('support.started', { when: dayAndTime(c.createdAtUtc, t, i18n.language) })}</span>
+        <DueChip due={c.firstResponseDueAtUtc} />
       </div>
       <CaseTags organizationId={organizationId} tags={c.tags ?? []} onChange={(tags) => act(() => api.setSupportTags(id, tags))} />
 

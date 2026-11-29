@@ -228,6 +228,25 @@ internal static class BusinessEndpoints
                 new SupportInboxCountsResponse(page.Counts.Open, page.Counts.Pending, page.Counts.Closed, page.Counts.All, page.Counts.UnassignedOpen)));
         }).WithSummary("One page of the support inbox: status (open/pending/closed/all), mine=true, assignment (anyone/assigned/unassigned), q (customer name, subject, tag or #case), priority (low/normal/high/urgent), tag, sort (oldest: longest waiting first, newest, or priority: most urgent first, then longest waiting), skip and take (1-100). Includes totals per status and each conversation's newest message.");
 
+        support.MapGet("/metrics", async (Guid organizationId, int? days, HttpContext http, ConversationService service, CancellationToken ct) =>
+        {
+            var m = await service.GetSupportMetricsAsync(http.User.RequireUserId(), organizationId, days ?? 7, ct);
+            return TypedResults.Ok(new SupportMetricsResponse(m.FromUtc, m.ToUtc, m.Cases, m.Responded, m.MedianFirstResponse?.TotalSeconds, m.WithinTarget,
+                m.Abandoned, m.Handoffs,
+                new SupportQueueResponse(m.Waiting, m.OldestWaitingSinceUtc, m.Overdue, m.WaitingByPriority.ToDictionary(p => PriorityName(p.Key), p => p.Value)),
+                ToResponse(m.Targets)));
+        }).WithSummary("Supervisor view (Phase 59): first response, abandonment and handoffs for cases created in the last days (1-90, default 7), and the queue now. People who see the whole inbox.");
+        support.MapGet("/targets", async (Guid organizationId, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await service.GetSupportTargetsAsync(http.User.RequireUserId(), organizationId, ct))))
+            .WithSummary("First-response targets per priority, in minutes (Phase 59).");
+        support.MapPut("/targets", async (Guid organizationId, SetSupportTargetsRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+        {
+            var current = await service.GetSupportTargetsAsync(http.User.RequireUserId(), organizationId, ct);
+            var next = new SupportTargetsView(request.Low ?? current.LowMinutes, request.Normal ?? current.NormalMinutes,
+                request.High ?? current.HighMinutes, request.Urgent ?? current.UrgentMinutes);
+            return TypedResults.Ok(ToResponse(await service.SetSupportTargetsAsync(http.User.RequireUserId(), organizationId, next, ct)));
+        }).WithSummary("Changes first-response targets (owners and administrators; 1 minute to 7 days; omitted priorities stay).");
+
         support.MapGet("/tags", async (Guid organizationId, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListSupportTagsAsync(http.User.RequireUserId(), organizationId, ct)).Select(t => new SupportTagResponse(t.Tag, t.Cases)).ToList()))
             .WithSummary("Tags in use on the support cases you can see, most used first (Phase 58).");
@@ -342,7 +361,7 @@ internal static class BusinessEndpoints
             c.WidgetId is { } w ? widgetNames.GetValueOrDefault(w) : null,
             StatusName(c.SupportStatus),
             item.Assignee is null ? null : ToUser(item.Assignee), item.Participating, item.UnreadCount, c.CreatedAtUtc, c.LastActivityAtUtc, c.Subject,
-            c.CaseNumber, c.ReplyEmail, c.IsTest, PriorityName(c.SupportPriority), c.Tags);
+            c.CaseNumber, c.ReplyEmail, c.IsTest, PriorityName(c.SupportPriority), c.Tags, c.FirstResponseAtUtc, item.FirstResponseDueAtUtc);
     }
 
     internal static string PriorityName(SupportPriority priority) => priority switch
@@ -362,6 +381,9 @@ internal static class BusinessEndpoints
         "urgent" => SupportPriority.Urgent,
         _ => throw new Domain.DomainRuleException("support_priority_invalid", "The priority must be low, normal, high or urgent."),
     };
+
+    private static SupportTargetsResponse ToResponse(SupportTargetsView targets) =>
+        new(targets.LowMinutes, targets.NormalMinutes, targets.HighMinutes, targets.UrgentMinutes);
 
     private static SavedReplyResponse ToResponse(SavedReply reply) => new(reply.Id, reply.Title, reply.Body, reply.CreatedAtUtc, reply.UpdatedAtUtc);
 

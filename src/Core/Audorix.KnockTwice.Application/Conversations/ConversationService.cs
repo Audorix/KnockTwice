@@ -103,6 +103,9 @@ public interface IConversationStore
     /// <summary>The conversation's internal notes, oldest first.</summary>
     Task<IReadOnlyList<SupportNote>> ListSupportNotesAsync(Guid conversationId, CancellationToken cancellationToken);
 
+    /// <summary>Phase 59: the assignment entries of these conversations (for handoffs).</summary>
+    Task<IReadOnlyList<SupportAssignmentEntry>> ListSupportAssignmentsAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken);
+
     // ---- Saved replies (Phase 58) -------------------------------------------------------------
 
     void Add(SavedReply reply);

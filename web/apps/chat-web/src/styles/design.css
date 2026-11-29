@@ -9856,3 +9856,26 @@ button.cx-person:hover .cx-person-name {
 }
 .cx-support-chat-pane .cx-case-tags { margin: 0 0.7rem 0.35rem; }
 .cx-support-chat-pane .cx-case-tag-input { font-size: 0.75rem; width: 7.5rem; }
+
+/* Phase 59: first-reply due times and the supervisor overview. */
+.cx-support-due {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--cx-text-muted);
+  border: 1px solid var(--cx-border);
+  white-space: nowrap;
+}
+.cx-support-due.is-overdue { color: #fff; background: #c81e1e; border-color: #c81e1e; }
+.cx-support-overview .cx-support-agents-list section + section { margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--cx-border); }
+.cx-support-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
+.cx-support-metrics div { padding: 0.45rem 0.6rem; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-sm); }
+.cx-support-metrics dt { font-size: 0.75rem; font-weight: 500; color: var(--cx-text-muted); }
+.cx-support-metrics dd { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.cx-support-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.cx-support-targets label { display: grid; gap: 0.2rem; font-size: 0.8rem; }
+.cx-support-targets .form-text, .cx-support-targets > div { grid-column: 1 / -1; }
+.cx-support-overview .cx-support-agents-list { right: auto; left: 0; }

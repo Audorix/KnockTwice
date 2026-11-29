@@ -7,7 +7,8 @@ using Audorix.KnockTwice.Domain.Organizations;
 namespace Audorix.KnockTwice.Application.Conversations;
 
 /// <summary>One website conversation in the support inbox.</summary>
-public sealed record SupportItemView(Conversation Conversation, bool Participating, int UnreadCount, UserSummary? Assignee);
+/// <param name="FirstResponseDueAtUtc">Phase 59: when the team's first reply is due, while nobody has answered.</param>
+public sealed record SupportItemView(Conversation Conversation, bool Participating, int UnreadCount, UserSummary? Assignee, DateTimeOffset? FirstResponseDueAtUtc = null);
 
 /// <param name="Status">Null for every status.</param>
 /// <param name="Search">Matched against the customer's name, the subject, the tags and the case number (<c>1042</c> or <c>#1042</c>).</param>
@@ -75,8 +76,9 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         var assignees = await directory.GetSummariesAsync(
             items.Where(i => i.Conversation.AssignedToUserId is not null).Select(i => i.Conversation.AssignedToUserId!.Value).Distinct().ToList(),
             cancellationToken).ConfigureAwait(false);
+        var organization = await organizations.FindOrganizationAsync(organizationId, cancellationToken).ConfigureAwait(false);
         return items.Select(i => new SupportItemView(i.Conversation, i.Participating, i.Unread,
-            i.Conversation.AssignedToUserId is { } a ? assignees.GetValueOrDefault(a) : null)).ToList();
+            i.Conversation.AssignedToUserId is { } a ? assignees.GetValueOrDefault(a) : null, FirstResponseDue(i.Conversation, organization))).ToList();
     }
 
     public const int MaxInboxPageSize = 100;
@@ -145,13 +147,14 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
             page.Where(c => c.AssignedToUserId is not null).Select(c => c.AssignedToUserId!.Value).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
 
         var items = new List<SupportInboxItem>();
+        var organization = await organizations.FindOrganizationAsync(organizationId, cancellationToken).ConfigureAwait(false);
         foreach (var conversation in page)
         {
             var me = mine.GetValueOrDefault(conversation.Id);
             var participating = me is { IsActive: true };
             var unread = participating ? await store.CountUnreadAsync(conversation.Id, userId, me!.LastReadSequence, cancellationToken).ConfigureAwait(false) : 0;
             var assignee = conversation.AssignedToUserId is { } a ? assignees.GetValueOrDefault(a) : null;
-            items.Add(new SupportInboxItem(new SupportItemView(conversation, participating, unread, assignee),
+            items.Add(new SupportInboxItem(new SupportItemView(conversation, participating, unread, assignee, FirstResponseDue(conversation, organization)),
                 last.GetValueOrDefault(conversation.Id), first.GetValueOrDefault(conversation.Id)));
         }
 
@@ -485,7 +488,10 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         var assignee = conversation.AssignedToUserId is { } a
             ? (await directory.GetSummariesAsync([a], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(a)
             : null;
-        return new SupportItemView(conversation, participating, unread, assignee);
+        var organization = conversation.OrganizationId is { } organizationId
+            ? await organizations.FindOrganizationAsync(organizationId, cancellationToken).ConfigureAwait(false)
+            : null;
+        return new SupportItemView(conversation, participating, unread, assignee, FirstResponseDue(conversation, organization));
     }
 
     /// <summary>Participants reload the conversation; support staff of the organization reload their inbox.</summary>

@@ -892,6 +892,88 @@ public sealed class BusinessTests
         Assert.Equal("saved_reply_not_found", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Delete, replyPath)));
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Supervisors_see_first_replies_abandonment_handoffs_and_the_queue_against_targets(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, new() { ["Widgets:AnonymousSessionsPerHourPerAddress"] = "100" });
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, _) = await SignedInAsync(api, "carl@example.org", "Carl");
+        using var _1 = ana; using var _2 = ben; using var _3 = carl;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (carl, "carl@example.org"));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{benId}/support-agent", new { supportAgent = true }));
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        var widgetPath = $"/api/v1/organizations/{org}/widgets/{widget}";
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, widgetPath,
+            new { allowedOrigins = new[] { "https://shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        for (var i = 1; i <= 3; i++)
+        {
+            using var visitor = api.CreateHttpsClient();
+            var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+            visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+            AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = $"m{i}", body = $"Question {i}" }, Ct));
+        }
+
+        // A test conversation is left out of the numbers.
+        using (var tester = api.CreateHttpsClient())
+        {
+            var started = await JsonAsync(await ana.PostAsync($"{widgetPath}/test-session", new { language = "en" }));
+            tester.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", started.GetProperty("token").GetString());
+            AssertStatus(HttpStatusCode.Created, await tester.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "t", body = "Testing" }, Ct));
+        }
+
+        var support = $"/api/v1/organizations/{org}/support";
+        async Task<Dictionary<long, JsonElement>> CasesAsync() =>
+            (await JsonAsync(await ben.GetAsync(support))).EnumerateArray().Where(c => !c.GetProperty("isTest").GetBoolean())
+                .ToDictionary(c => c.GetProperty("caseNumber").GetInt64());
+        var cases = await CasesAsync();
+        string CasePath(long number) => $"/api/v1/support/conversations/{cases[number].GetProperty("conversationId").GetGuid()}";
+
+        // Unanswered cases show when the first reply is due: the case start plus its priority's target.
+        var due = cases[1].GetProperty("firstResponseDueAtUtc").GetDateTimeOffset() - cases[1].GetProperty("createdAtUtc").GetDateTimeOffset();
+        Assert.Equal(TimeSpan.FromHours(4), due);
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, $"{CasePath(2)}/priority", new { priority = "urgent" }));
+
+        // Case 1: Ben takes it, answers and hands it to Ana. Case 3: resolved without a reply.
+        AssertStatus(HttpStatusCode.OK, await ben.PostAsync($"{CasePath(1)}/claim"));
+        AssertStatus(HttpStatusCode.Created, await ben.PostAsync($"/api/v1/conversations/{cases[1].GetProperty("conversationId").GetGuid()}/messages",
+            new { clientMessageId = "r1", body = "Happy to help." }));
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, $"{CasePath(1)}/assignee", new { assigneeId = anaId, note = "Ana knows billing." }));
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, $"{CasePath(3)}/status", new { status = "closed" }));
+
+        cases = await CasesAsync();
+        Assert.NotEqual(JsonValueKind.Null, cases[1].GetProperty("firstResponseAtUtc").ValueKind);
+        Assert.Equal(JsonValueKind.Null, cases[1].GetProperty("firstResponseDueAtUtc").ValueKind);
+        var urgentDue = cases[2].GetProperty("firstResponseDueAtUtc").GetDateTimeOffset() - cases[2].GetProperty("createdAtUtc").GetDateTimeOffset();
+        Assert.Equal(TimeSpan.FromMinutes(15), urgentDue);
+
+        var metrics = await JsonAsync(await ana.GetAsync($"{support}/metrics?days=7"));
+        Assert.Equal((3, 1, 1, 1, 1), (metrics.GetProperty("cases").GetInt32(), metrics.GetProperty("responded").GetInt32(),
+            metrics.GetProperty("withinTarget").GetInt32(), metrics.GetProperty("abandoned").GetInt32(), metrics.GetProperty("handoffs").GetInt32()));
+        Assert.True(metrics.GetProperty("medianFirstResponseSeconds").GetDouble() >= 0);
+        var queue = metrics.GetProperty("queue");
+        Assert.Equal((1, 0, 1), (queue.GetProperty("waiting").GetInt32(), queue.GetProperty("overdue").GetInt32(),
+            queue.GetProperty("byPriority").GetProperty("urgent").GetInt32()));
+        Assert.Equal(cases[2].GetProperty("createdAtUtc").GetDateTimeOffset(), queue.GetProperty("oldestWaitingSinceUtc").GetDateTimeOffset());
+        AssertStatus(HttpStatusCode.OK, await ben.GetAsync($"{support}/metrics"));
+        AssertStatus(HttpStatusCode.Forbidden, await carl.GetAsync($"{support}/metrics"));
+        AssertStatus(HttpStatusCode.BadRequest, await ana.GetAsync($"{support}/metrics?days=0"));
+
+        // Targets: everyone in support reads them; owners and administrators change them.
+        var targets = await JsonAsync(await ben.GetAsync($"{support}/targets"));
+        Assert.Equal((1440, 240, 60, 15), (targets.GetProperty("low").GetInt32(), targets.GetProperty("normal").GetInt32(),
+            targets.GetProperty("high").GetInt32(), targets.GetProperty("urgent").GetInt32()));
+        AssertStatus(HttpStatusCode.Forbidden, await ben.SendAsync(HttpMethod.Put, $"{support}/targets", new { urgent = 5 }));
+        Assert.Equal("support_target_invalid", await ErrorCodeAsync(await ana.SendAsync(HttpMethod.Put, $"{support}/targets", new { urgent = 0 })));
+        targets = await JsonAsync(await ana.SendAsync(HttpMethod.Put, $"{support}/targets", new { urgent = 5 }));
+        Assert.Equal((240, 5), (targets.GetProperty("normal").GetInt32(), targets.GetProperty("urgent").GetInt32()));
+        cases = await CasesAsync();
+        Assert.Equal(TimeSpan.FromMinutes(5),
+            cases[2].GetProperty("firstResponseDueAtUtc").GetDateTimeOffset() - cases[2].GetProperty("createdAtUtc").GetDateTimeOffset());
+    }
+
     [Fact]
     public async Task Organization_support_permissions_come_from_group_roles_and_deny_overrides_allow()
     {

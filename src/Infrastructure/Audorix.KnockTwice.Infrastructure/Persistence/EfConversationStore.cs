@@ -496,6 +496,20 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
 
     public void Add(SupportNote note) => db.SupportNotes.Add(note);
 
+    public async Task<IReadOnlyList<SupportAssignmentEntry>> ListSupportAssignmentsAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken)
+    {
+        var result = new List<SupportAssignmentEntry>();
+        foreach (var slice in conversationIds.Chunk(500))
+        {
+            result.AddRange(await db.ConversationEvents.AsNoTracking()
+                .Where(e => slice.Contains(e.ConversationId) && e.Kind == ConversationEventKind.Assigned)
+                .Select(e => new SupportAssignmentEntry(e.ConversationId, e.Sequence, e.SubjectUserId, e.CreatedAtUtc))
+                .ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return result;
+    }
+
     public void Add(SavedReply reply) => db.SavedReplies.Add(reply);
 
     public void Remove(SavedReply reply) => db.SavedReplies.Remove(reply);

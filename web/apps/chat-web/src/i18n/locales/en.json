@@ -547,7 +547,8 @@
     "saved_reply_body_required": "A saved reply needs some text.",
     "saved_reply_body_invalid": "A saved reply may contain at most 4000 characters.",
     "saved_replies_too_many": "An organization can keep at most 200 saved replies.",
-    "saved_reply_not_found": "This saved reply no longer exists."
+    "saved_reply_not_found": "This saved reply no longer exists.",
+    "support_target_invalid": "Targets must be between 1 minute and 7 days."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1614,6 +1615,47 @@
       "deleteTitle": "Delete this saved reply?",
       "deleteConfirm": "“{{title}}” is removed for the whole team.",
       "deleteAction": "Delete"
+    },
+    "duration": {
+      "seconds_one": "{{count}} s",
+      "seconds_other": "{{count}} s",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "daysHours": "{{days}} d {{hours}} h"
+    },
+    "due": {
+      "in": "Reply due in {{time}}",
+      "overdue": "Reply overdue by {{time}}"
+    },
+    "overview": {
+      "title": "Support overview",
+      "summary": "Queue: {{waiting}} waiting",
+      "overdueCount_one": "{{count}} overdue",
+      "overdueCount_other": "{{count}} overdue",
+      "queueNow": "Right now",
+      "waiting": "Waiting for an agent",
+      "oldest": "Longest wait",
+      "overdue": "Past first-reply target",
+      "period": "Cases started in",
+      "periodLabel": "Period",
+      "days_one": "the last day",
+      "days_other": "the last {{count}} days",
+      "cases": "Cases",
+      "medianFirstResponse": "Median first reply",
+      "withinTarget": "First reply within target",
+      "abandoned": "Abandoned",
+      "handoffs": "Handoffs",
+      "definitions": "Test conversations are left out. Abandoned: the team never replied and the case was resolved or quiet for 30 minutes. Handoffs: a case moved from one person to another.",
+      "targets": "First-reply targets",
+      "editTargets": "Change",
+      "saveTargets": "Save targets",
+      "targetFor": "Target for {{priority}}, in minutes",
+      "targetsHint": "Minutes from the case starting to the team’s first reply (1 minute to 7 days, counted around the clock). Owners and administrators can change them."
     }
   },
   "business": {

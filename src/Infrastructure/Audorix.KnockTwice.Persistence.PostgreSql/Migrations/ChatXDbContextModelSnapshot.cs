@@ -622,6 +622,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("direct_key");
 
+                    b.Property<DateTimeOffset?>("FirstResponseAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_response_at_utc");
+
                     b.Property<bool>("IsDemo")
                         .HasColumnType("boolean")
                         .HasColumnName("is_demo");
@@ -1732,6 +1736,30 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.Property<long>("SupportCaseCounter")
                         .HasColumnType("bigint")
                         .HasColumnName("support_case_counter");
+
+                    b.Property<int>("SupportTargetHighMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60)
+                        .HasColumnName("support_target_high_minutes");
+
+                    b.Property<int>("SupportTargetLowMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1440)
+                        .HasColumnName("support_target_low_minutes");
+
+                    b.Property<int>("SupportTargetNormalMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(240)
+                        .HasColumnName("support_target_normal_minutes");
+
+                    b.Property<int>("SupportTargetUrgentMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(15)
+                        .HasColumnName("support_target_urgent_minutes");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")

@@ -22,6 +22,7 @@
   <data name="saved_reply_body_invalid" xml:space="preserve"><value>A saved reply may contain at most 4000 characters.</value></data>
   <data name="saved_replies_too_many" xml:space="preserve"><value>An organization can keep at most 200 saved replies.</value></data>
   <data name="saved_reply_not_found" xml:space="preserve"><value>This saved reply no longer exists.</value></data>
+  <data name="support_target_invalid" xml:space="preserve"><value>Targets must be between 1 minute and 7 days.</value></data>
   <data name="widget_test_needs_enabled" xml:space="preserve"><value>Switch the widget on and save to try it.</value></data>
   <data name="reply_email_invalid" xml:space="preserve"><value>Enter an email address like name@example.org.</value></data>
   <data name="support_capacity_invalid" xml:space="preserve"><value>Capacity must be between 1 and 50 open conversations.</value></data>

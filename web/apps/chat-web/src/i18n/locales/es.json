@@ -547,7 +547,8 @@
     "saved_reply_body_required": "Una respuesta guardada necesita texto.",
     "saved_reply_body_invalid": "Una respuesta guardada puede tener como máximo 4000 caracteres.",
     "saved_replies_too_many": "Una organización puede guardar como máximo 200 respuestas.",
-    "saved_reply_not_found": "Esta respuesta guardada ya no existe."
+    "saved_reply_not_found": "Esta respuesta guardada ya no existe.",
+    "support_target_invalid": "Los objetivos deben estar entre 1 minuto y 7 días."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1614,6 +1615,47 @@
       "deleteTitle": "¿Eliminar esta respuesta guardada?",
       "deleteConfirm": "«{{title}}» se elimina para todo el equipo.",
       "deleteAction": "Eliminar"
+    },
+    "duration": {
+      "seconds_one": "{{count}} s",
+      "seconds_other": "{{count}} s",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "daysHours": "{{days}} d {{hours}} h"
+    },
+    "due": {
+      "in": "Responder en {{time}}",
+      "overdue": "Respuesta con {{time}} de retraso"
+    },
+    "overview": {
+      "title": "Resumen de soporte",
+      "summary": "Cola: {{waiting}} en espera",
+      "overdueCount_one": "{{count}} con retraso",
+      "overdueCount_other": "{{count}} con retraso",
+      "queueNow": "Ahora mismo",
+      "waiting": "Esperando a un agente",
+      "oldest": "Espera más larga",
+      "overdue": "Fuera del objetivo de primera respuesta",
+      "period": "Casos iniciados en",
+      "periodLabel": "Periodo",
+      "days_one": "el último día",
+      "days_other": "los últimos {{count}} días",
+      "cases": "Casos",
+      "medianFirstResponse": "Mediana de primera respuesta",
+      "withinTarget": "Primera respuesta dentro del objetivo",
+      "abandoned": "Abandonados",
+      "handoffs": "Traspasos",
+      "definitions": "No se cuentan las conversaciones de prueba. Abandonado: el equipo nunca respondió y el caso se resolvió o estuvo 30 minutos sin actividad. Traspaso: un caso pasó de una persona a otra.",
+      "targets": "Objetivos de primera respuesta",
+      "editTargets": "Cambiar",
+      "saveTargets": "Guardar objetivos",
+      "targetFor": "Objetivo para {{priority}}, en minutos",
+      "targetsHint": "Minutos desde que empieza el caso hasta la primera respuesta del equipo (de 1 minuto a 7 días, contando todas las horas). Pueden cambiarlos propietarios y administradores."
     }
   },
   "business": {

@@ -1,5 +1,6 @@
 using Audorix.KnockTwice.Domain;
 using Audorix.KnockTwice.Domain.Conversations;
+using Audorix.KnockTwice.Domain.Organizations;
 using Audorix.KnockTwice.Domain.Widgets;
 
 namespace Audorix.KnockTwice.UnitTests;
@@ -132,5 +133,33 @@ public sealed class SupportDeskRulesTests
         Assert.Equal("saved_reply_title_too_long", Assert.Throws<DomainRuleException>(() => reply.Update(new string('t', 81), "x", editor, Monday)).Code);
         Assert.Equal("saved_reply_body_required", Assert.Throws<DomainRuleException>(() => reply.Update("t", "  ", editor, Monday)).Code);
         Assert.Equal("saved_reply_body_invalid", Assert.Throws<DomainRuleException>(() => reply.Update("t", new string('b', 4001), editor, Monday)).Code);
+    }
+
+    [Fact]
+    public void First_reply_targets_default_per_priority_and_stay_within_a_week()
+    {
+        var organization = Organization.Create(Guid.NewGuid(), "Shop", Guid.NewGuid(), Monday);
+        Assert.Equal(
+            (TimeSpan.FromDays(1), TimeSpan.FromHours(4), TimeSpan.FromHours(1), TimeSpan.FromMinutes(15)),
+            (organization.SupportTargetFor(SupportPriority.Low), organization.SupportTargetFor(SupportPriority.Normal),
+                organization.SupportTargetFor(SupportPriority.High), organization.SupportTargetFor(SupportPriority.Urgent)));
+        organization.SetSupportTargets(600, 120, 30, 5);
+        Assert.Equal(TimeSpan.FromMinutes(5), organization.SupportTargetFor(SupportPriority.Urgent));
+        Assert.Equal("support_target_invalid", Assert.Throws<DomainRuleException>(() => organization.SetSupportTargets(0, 120, 30, 5)).Code);
+        Assert.Equal("support_target_invalid", Assert.Throws<DomainRuleException>(() => organization.SetSupportTargets(10081, 120, 30, 5)).Code);
+        Assert.Equal(TimeSpan.FromMinutes(600), organization.SupportTargetFor(SupportPriority.Low));
+    }
+
+    [Fact]
+    public void The_first_reply_is_recorded_once_and_only_for_website_cases()
+    {
+        var conversation = Conversation.CreateWebsite(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Visitor", Guid.NewGuid(), Monday);
+        Assert.Null(conversation.FirstResponseAtUtc);
+        Assert.True(conversation.RecordFirstResponse(Monday.AddMinutes(3)));
+        Assert.False(conversation.RecordFirstResponse(Monday.AddMinutes(9)));
+        Assert.Equal(Monday.AddMinutes(3), conversation.FirstResponseAtUtc);
+        var group = Conversation.CreateGroup(Guid.NewGuid(), ConversationScope.Organization, Guid.NewGuid(), "Team", Guid.NewGuid(), Monday);
+        Assert.False(group.RecordFirstResponse(Monday));
+        Assert.Null(group.FirstResponseAtUtc);
     }
 }

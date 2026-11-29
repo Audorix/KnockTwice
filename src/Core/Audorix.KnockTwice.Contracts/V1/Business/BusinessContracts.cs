@@ -89,7 +89,33 @@ public sealed record SupportConversationResponse(
     string? ReplyEmail = null,
     bool IsTest = false,
     string Priority = "normal",
-    IReadOnlyList<string>? Tags = null);
+    IReadOnlyList<string>? Tags = null,
+    DateTimeOffset? FirstResponseAtUtc = null,
+    DateTimeOffset? FirstResponseDueAtUtc = null);
+
+/// <summary>First-response targets per priority in minutes (Phase 59; 1 minute to 7 days, wall-clock time).</summary>
+public sealed record SupportTargetsResponse(int Low, int Normal, int High, int Urgent);
+
+public sealed record SetSupportTargetsRequest(int? Low, int? Normal, int? High, int? Urgent);
+
+/// <summary>
+/// Phase 59: support numbers for cases created in the period, and the queue now (test conversations left out).
+/// <paramref name="MedianFirstResponseSeconds"/> is null while no case was answered.
+/// </summary>
+public sealed record SupportMetricsResponse(
+    DateTimeOffset FromUtc,
+    DateTimeOffset ToUtc,
+    int Cases,
+    int Responded,
+    double? MedianFirstResponseSeconds,
+    int WithinTarget,
+    int Abandoned,
+    int Handoffs,
+    SupportQueueResponse Queue,
+    SupportTargetsResponse Targets);
+
+/// <summary>Open, unassigned cases now: how many, since when the oldest waits, how many are past their first-response target, and per priority.</summary>
+public sealed record SupportQueueResponse(int Waiting, DateTimeOffset? OldestWaitingSinceUtc, int Overdue, IReadOnlyDictionary<string, int> ByPriority);
 
 /// <param name="Priority"><c>low</c>, <c>normal</c>, <c>high</c> or <c>urgent</c>.</param>
 public sealed record SetSupportPriorityRequest(string? Priority);

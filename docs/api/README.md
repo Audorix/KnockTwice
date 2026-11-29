@@ -256,6 +256,14 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **First-response targets and metrics (Phase 59):** support conversations carry `firstResponseAtUtc`
+  and, while unanswered, `firstResponseDueAtUtc` (case start plus the priority's target).
+  `GET`/`PUT /api/v1/organizations/{orgId}/support/targets { low, normal, high, urgent }` (minutes,
+  1-10080; changing needs owner or administrator; `support_target_invalid`). `GET
+  /api/v1/organizations/{orgId}/support/metrics?days=7` (1-90; people who see the whole inbox) returns
+  cases, responded, median first response, within target, abandoned and handoffs for the period, and
+  the queue now (`waiting`, `oldestWaitingSinceUtc`, `overdue`, `byPriority`). Test conversations are
+  left out.
 - **Priorities, tags and saved replies (Phase 58):** support conversations carry `priority`
   (`low`, `normal`, `high`, `urgent`) and `tags` (lower case, at most 10 of up to 32 characters), set
   with `PUT /api/v1/support/conversations/{id}/priority { priority }` and `…/tags { tags }`. The inbox

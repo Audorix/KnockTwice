@@ -18,6 +18,10 @@ internal sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organ
         builder.Property(o => o.Name).HasMaxLength(Organization.NameMaxLength).IsRequired();
         builder.Property(o => o.GuestsEnabled).HasDefaultValue(true);
         builder.Property(o => o.ChannelCreation).HasConversion<string>().HasMaxLength(16).HasDefaultValue(ChannelCreationPolicy.Members);
+        builder.Property(o => o.SupportTargetLowMinutes).HasDefaultValue(24 * 60);
+        builder.Property(o => o.SupportTargetNormalMinutes).HasDefaultValue(4 * 60);
+        builder.Property(o => o.SupportTargetHighMinutes).HasDefaultValue(60);
+        builder.Property(o => o.SupportTargetUrgentMinutes).HasDefaultValue(15);
         builder.Property(o => o.PrivateChatsRequireSharedTeam).HasDefaultValue(false);
         builder.Property(o => o.AutomaticEnrollmentEnabled).HasDefaultValue(false);
         builder.Property(o => o.SsoIssuer).HasMaxLength(512);

@@ -14,7 +14,9 @@ import type {
   SavedReplyResponse,
   SupportPriority,
   SupportStatus,
+  SupportMetricsResponse,
   SupportTagResponse,
+  SupportTargetsResponse,
   TeamMemberResponse,
   UserSummary,
   TeamResponse,
@@ -257,6 +259,16 @@ export async function setSupportPriority(conversationId: string, priority: Suppo
 
 export async function setSupportTags(conversationId: string, tags: string[]): Promise<SupportConversationResponse> {
   return (await sendJson<SupportConversationResponse>('PUT', `${supportConversation(conversationId)}/tags`, { tags }))!;
+}
+
+// ---- Phase 59: supervisor view and first-response targets ------------------------------------------
+
+export async function getSupportMetrics(organizationId: string, days: number): Promise<SupportMetricsResponse> {
+  return (await getJson<SupportMetricsResponse>(`${org(organizationId)}/support/metrics?days=${days}`)).body!;
+}
+
+export async function setSupportTargets(organizationId: string, targets: SupportTargetsResponse): Promise<SupportTargetsResponse> {
+  return (await sendJson<SupportTargetsResponse>('PUT', `${org(organizationId)}/support/targets`, targets))!;
 }
 
 export async function listSupportTags(organizationId: string): Promise<SupportTagResponse[]> {

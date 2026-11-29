@@ -46,6 +46,40 @@ public sealed class Organization
         return first;
     }
 
+    public const int MinSupportTargetMinutes = 1;
+    public const int MaxSupportTargetMinutes = 7 * 24 * 60;
+
+    /// <summary>Phase 59: how soon the team should first reply to a case, per priority (minutes, wall-clock time).</summary>
+    public int SupportTargetLowMinutes { get; private set; } = 24 * 60;
+
+    public int SupportTargetNormalMinutes { get; private set; } = 4 * 60;
+
+    public int SupportTargetHighMinutes { get; private set; } = 60;
+
+    public int SupportTargetUrgentMinutes { get; private set; } = 15;
+
+    public TimeSpan SupportTargetFor(Conversations.SupportPriority priority) => TimeSpan.FromMinutes(priority switch
+    {
+        Conversations.SupportPriority.Low => SupportTargetLowMinutes,
+        Conversations.SupportPriority.High => SupportTargetHighMinutes,
+        Conversations.SupportPriority.Urgent => SupportTargetUrgentMinutes,
+        _ => SupportTargetNormalMinutes,
+    });
+
+    /// <summary>Each target between one minute and seven days.</summary>
+    public void SetSupportTargets(int lowMinutes, int normalMinutes, int highMinutes, int urgentMinutes)
+    {
+        if (new[] { lowMinutes, normalMinutes, highMinutes, urgentMinutes }.Any(m => m is < MinSupportTargetMinutes or > MaxSupportTargetMinutes))
+        {
+            throw new DomainRuleException("support_target_invalid", "Targets must be between 1 minute and 7 days.");
+        }
+
+        SupportTargetLowMinutes = lowMinutes;
+        SupportTargetNormalMinutes = normalMinutes;
+        SupportTargetHighMinutes = highMinutes;
+        SupportTargetUrgentMinutes = urgentMinutes;
+    }
+
     /// <summary>Who may create channels in the organization's workspaces.</summary>
     public ChannelCreationPolicy ChannelCreation { get; private set; } = ChannelCreationPolicy.Members;
 
