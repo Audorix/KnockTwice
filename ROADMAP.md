@@ -40,7 +40,8 @@ Make Knock Twice easier to set up and give teams the tools to write clear busine
 
 ### Implementation sequence and current status
 
-Release 1 is still open. The rich-text/code-editor slice is implemented (Phase 19), and locally
+Release 1 is complete except for one deferred check, the live Azure Blob test (see the end of this
+section). The rich-text/code-editor slice is implemented (Phase 19), and locally
 generated avatars are available (Phase 44). The owner/admin setup checklist guides people to
 branding, the default workspace, and team invitations/roles (Phase 30); verified domains and
 optional organization SSO are implemented (Phases 31-34). Group-based scoped permissions now cover
@@ -62,14 +63,16 @@ seven-check SQLite restore drill pass. The upgrade drill (`scripts/upgrade-drill
 1.0.0 PostgreSQL installation to 1.1.0 and recovered from a failed upgrade by restoring the
 pre-upgrade backup, database and attachments together; all 29 checks pass. The rich-text acceptance
 check passed for pasting, sending, editing, reopening and copying code; the one defect it found (a
-code block with a longer fence lost its language) is fixed and rechecked. A live Azure connection
-test remains. Phase 52 adds the multi-node SignalR acceptance
+code block with a longer fence lost its language) is fixed and rechecked. Phase 52 adds the multi-node SignalR acceptance
 scope, an HAProxy-affined PostgreSQL/Redis staging profile, and an external real-SignalR integration
 harness. The Redis backplane, shared presence/rate limits, client reconnect-time group rejoin, and
 Redis readiness check already exist from Phase 21. The two-node run passed: cross-node delivery in
 both directions for channels and direct conversations, a no-backplane negative control, and node
-stop with reconnect and catch-up (Phase 52 notes). Release 1 stays open until the live Azure
-connection test is done.
+stop with reconnect and catch-up (Phase 52 notes).
+
+**Deferred:** the live Azure Blob check (connection test and attachment write/read/delete against a
+real Azure container) waits for an Azure account; the procedure is in the Phase 51 notes. All other
+Release 1 work and release checks are done. Release 1 is complete except for this deferred check.
 
 The desktop support chat layout is included in Release 1. The current implementation adds a
 per-chat maximize/restore control to the two- and four-chat workspace, preserves the pane assignments

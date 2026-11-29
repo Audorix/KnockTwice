@@ -38,6 +38,9 @@ The Local, S3-compatible, and Azure Blob implementations support upload, downloa
 The admin test performs a temporary upload/read/delete probe. The attachment record and its message
 identity remain unchanged when the default provider is switched.
 
+Not yet verified against a real Azure storage account: that check is deferred until an account is
+available. The steps are in the [Phase 51 notes](phase-51-install-upgrade-recovery.md#deferred-live-azure-blob-check-2026-11-29).
+
 ## Database changes
 
 SQLite and PostgreSQL add nullable `attachments.storage_provider` (`TEXT` / `varchar(32)`). Null is

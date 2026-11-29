@@ -83,12 +83,28 @@ block dialog renders as one intact Markdown block. The rich-text acceptance chec
 Ten unit tests in `AdministrationRulesTests` and `MessageTranslationTests` fail with and without this
 change; they are unrelated and pre-existing.
 
-## Release environment checks still required
+## Deferred: live Azure Blob check (2026-11-29)
 
-- Test Azure Blob connection and attachment read/write/delete against a real Azure test container.
+Every other gate of this phase is closed (above). The live Azure Blob check is **deferred until an
+Azure account is available**; it has not been run and is not represented as complete. What is
+already covered without Azure: the provider configuration, its validation and the admin settings
+round trip (integration tests with `UseDevelopmentStorage=true`), and the shared upload, download,
+deletion and migration paths, which are exercised against Local and S3-compatible storage.
 
-This check is not represented as complete. The upgrade/recovery and rich-text gates are closed
-(above); this phase stays open until the Azure connection check passes.
+Run it when an account exists, on a throwaway installation (for example the quick start):
+
+1. In Azure, create a test storage account and a **private** blob container.
+2. In Knock Twice, open **Admin > Providers > File storage**, choose Azure Blob, enter the connection
+   string and container (and optionally a prefix), save, and restart the API. Enter the connection
+   string only in the admin page or a protected environment variable, never in a file in the
+   repository or in a chat.
+3. Select **Test connection**: it must report that upload, download and deletion work (it writes,
+   reads and deletes a probe object).
+4. Send a message with an attachment, download it as the other participant and compare the bytes;
+   delete the message and confirm the blob is removed from the container.
+5. Optionally, run a storage migration Local -> Azure Blob -> Local with cutover and rollback
+   (Phase 50) to cover the migration paths on Azure.
+6. Record the date and results here, and mark the Azure item in `ROADMAP.md` as done.
 
 ## Operational references
 
