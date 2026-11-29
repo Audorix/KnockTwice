@@ -113,6 +113,32 @@ public sealed class BusinessRulesTests
     }
 
     [Fact]
+    public void Routing_takes_available_agents_below_capacity_and_records_each_routed_conversation()
+    {
+        var member = OrganizationMember.Join(Guid.NewGuid(), Org, Ana, OrganizationRole.Member, Now);
+        member.SetSupportAgent(true);
+        member.SetSupportCapacity(2);
+        Assert.False(member.CanTakeRoutedConversation(0)); // offline until they opt in
+
+        member.SetSupportAvailability(SupportAvailability.Available);
+        Assert.True(member.CanTakeRoutedConversation(1));
+        Assert.False(member.CanTakeRoutedConversation(2));
+        member.SetSupportAvailability(SupportAvailability.Away);
+        Assert.False(member.CanTakeRoutedConversation(0));
+
+        // The last-routed marker only moves forward, even for two conversations in the same tick.
+        Assert.Equal(0, member.SupportLastRoutedTicks);
+        member.RecordRoutedConversation(Now);
+        Assert.Equal(Now.UtcTicks, member.SupportLastRoutedTicks);
+        member.RecordRoutedConversation(Now);
+        Assert.Equal(Now.UtcTicks + 1, member.SupportLastRoutedTicks);
+
+        member.SetSupportAvailability(SupportAvailability.Available);
+        member.Revoke(Now);
+        Assert.False(member.CanTakeRoutedConversation(0));
+    }
+
+    [Fact]
     public void Guest_invitations_expire_and_answer_once()
     {
         var invitation = GuestInvitation.Create(Guid.NewGuid(), Org, Guid.NewGuid(), " Gina@Partner.example ", Ana, Now);

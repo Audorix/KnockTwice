@@ -256,6 +256,11 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **Automatic routing (Phase 55):** new website conversations are assigned to an available,
+  connected agent below capacity, or wait unassigned until one is. No new endpoints: becoming
+  available or a higher capacity routes waiting conversations before the response. A routed
+  assignment appears in the history as an `assigned` entry with `text` `routed` (the actor and the
+  subject are the agent); assignments by a person have no text.
 - `PUT /api/v1/support/conversations/{id}/subject { subject }` sets or clears what it is about
   (internal; `400 subject_invalid` over 120 characters).
 - **Internal notes:** `GET` and `POST /api/v1/support/conversations/{id}/notes { body }` (up to 4,000

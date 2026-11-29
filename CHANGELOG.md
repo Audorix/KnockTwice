@@ -8,6 +8,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Automatic routing (Release 2, Phase 55).** New website conversations go to an available,
+  connected support agent below capacity (fewest open conversations first, then whoever waited
+  longest). Otherwise they wait in the queue and are assigned as soon as capacity is freed, an
+  agent becomes available or connects, or a capacity is raised. Safe on several nodes; new
+  `SupportQueue:RoutingSweepInterval` setting and an `organization_members` column.
 - **Agent availability and capacity (Release 2, Phase 54).** Support agents set themselves
   available, away or offline for new conversations (starting offline); people who manage support
   set each agent's capacity (1-50 open conversations, default 5). The support page shows your

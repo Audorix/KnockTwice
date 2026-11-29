@@ -433,6 +433,26 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
             g => new SupportLoad(g.Where(r => r.SupportStatus == SupportStatus.Open).Sum(r => r.Count), g.Where(r => r.SupportStatus == SupportStatus.Pending).Sum(r => r.Count)));
     }
 
+    public async Task<IReadOnlyList<Guid>> ListQueuedSupportConversationsAsync(Guid organizationId, int limit, CancellationToken cancellationToken)
+    {
+        var rows = await db.Conversations.AsNoTracking()
+            .Where(c => c.OrganizationId == organizationId && c.Type == ConversationType.Website
+                && c.SupportStatus == SupportStatus.Open && c.AssignedToUserId == null)
+            .Select(c => new { c.Id, c.CreatedAtUtc })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // Ordered in memory: SQLite cannot order by DateTimeOffset. Version 7 ids break ties by creation.
+        return rows.OrderBy(r => r.CreatedAtUtc).ThenBy(r => r.Id).Take(limit).Select(r => r.Id).ToList();
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListOrganizationsWithQueuedSupportAsync(CancellationToken cancellationToken) =>
+        await db.Conversations.AsNoTracking()
+            .Where(c => c.Type == ConversationType.Website && c.OrganizationId != null
+                && c.SupportStatus == SupportStatus.Open && c.AssignedToUserId == null)
+            .Select(c => c.OrganizationId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<Conversation>> ListWebsiteConversationsAsync(Guid organizationId, SupportStatus? status, int limit, CancellationToken cancellationToken)
     {
         var query = db.Conversations.AsNoTracking().Where(c => c.OrganizationId == organizationId && c.Type == ConversationType.Website);

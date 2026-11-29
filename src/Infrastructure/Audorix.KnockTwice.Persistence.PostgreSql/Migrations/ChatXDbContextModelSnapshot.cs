@@ -1824,6 +1824,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("support_capacity");
 
+                    b.Property<long>("SupportLastRoutedTicks")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("support_last_routed_ticks");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");

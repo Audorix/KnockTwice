@@ -137,6 +137,7 @@ internal sealed class OrganizationMemberConfiguration : IEntityTypeConfiguration
         builder.Property(m => m.Role).HasConversion<string>().HasMaxLength(16);
         builder.Property(m => m.Status).HasConversion<string>().HasMaxLength(16);
         builder.Property(m => m.SupportAvailability).HasConversion<string>().HasMaxLength(16);
+        builder.Property(m => m.SupportLastRoutedTicks).IsConcurrencyToken();
         builder.Ignore(m => m.IsActive);
 
         // One membership row per organization/user (revocation is a status, not a new row).

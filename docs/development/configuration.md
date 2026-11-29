@@ -161,6 +161,21 @@ Invitations expire after 14 days and never reveal whether an address has an acco
 | `Messaging:OutboxRetryDelay` | `00:00:03` | Delay before an unpublished notification becomes due, and the base of the retry backoff. |
 | `Messaging:OutboxMaxAttempts` | `10` | After this many failed attempts a notification is dropped; clients still see the message in history. |
 
+## `SupportQueue`
+
+Support routing events (Phase 28) and automatic routing (Phase 55). The provider can also be chosen
+on the installation administration page; changes take effect after a restart.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `SupportQueue:Provider` | `Database` | `Database` (the outbox table is the queue) or `Redis` (outbox rows are relayed to a Redis Stream). The database stays the source of truth for conversations either way. |
+| `SupportQueue:Redis:ConnectionString` | empty | Required when the provider is `Redis`. |
+| `SupportQueue:Redis:StreamPrefix` | `knocktwice-support` | Prefix of the Redis Stream names (1-48 letters, digits, `-`, `_`). |
+| `SupportQueue:PollInterval` | `00:00:01` | How often routing events are picked up (100 ms to 1 minute). |
+| `SupportQueue:LeaseDuration` | `00:00:30` | How long one node holds an event before another may retry it (5 seconds to 10 minutes). |
+| `SupportQueue:MaxAttempts` | `5` | Failed attempts before an event is dead-lettered (1-20). |
+| `SupportQueue:RoutingSweepInterval` | `00:00:15` | Phase 55: how often every organization's waiting conversations are routed again, so an available agent who connects receives them (1 second to 10 minutes). |
+
 ## `DemoData`
 
 | Key | Default | Notes |

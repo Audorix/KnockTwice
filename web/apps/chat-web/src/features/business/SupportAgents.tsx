@@ -63,6 +63,7 @@ export function SupportAgents({ organizationId, userId }: { organizationId: stri
       <details className="cx-support-agents-panel">
         <summary>{t('support.agents.title', { available: view.agents.filter((a) => a.availability === 'available').length, total: view.agents.length })}</summary>
         <div className="cx-support-agents-list" role="region" aria-label={t('support.agents.listLabel')}>
+          <p className="cx-muted small mb-2">{t('support.agents.routingHint')}</p>
           {error !== null && <p className="text-danger small mb-2">{errorMessage(error, t)}</p>}
           {view.agents.length === 0 ? <p className="cx-muted mb-0">{t('support.agents.none')}</p> : (
             <ul className="list-unstyled mb-0">

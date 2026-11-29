@@ -488,15 +488,18 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
     }
 
     /// <summary>
-    /// Replays the support inbox notification for a committed routing event. Duplicate delivery is
-    /// safe: clients reload the current case from the database rather than applying event deltas.
+    /// Replays the support inbox notification for a committed routing event, then routes the
+    /// organization's queue (Phase 55): a new conversation may be assigned, and a closed, pending or
+    /// unassigned one may free capacity for a waiting one. Duplicate delivery is safe: clients reload
+    /// the current case, and routing only assigns conversations that are still unassigned.
     /// </summary>
     public async Task NotifySupportRoutingAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         var conversation = await store.FindAsync(conversationId, cancellationToken).ConfigureAwait(false);
-        if (conversation is { Type: ConversationType.Website })
+        if (conversation is { Type: ConversationType.Website, OrganizationId: { } organizationId })
         {
             await NotifySupportAsync(conversation, cancellationToken).ConfigureAwait(false);
+            await RouteSupportQueueAsync(organizationId, cancellationToken).ConfigureAwait(false);
         }
     }
 }

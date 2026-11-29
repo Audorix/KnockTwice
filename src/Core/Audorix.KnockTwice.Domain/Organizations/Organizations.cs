@@ -304,6 +304,28 @@ public sealed class OrganizationMember
         SupportCapacity = capacity;
     }
 
+    /// <summary>
+    /// UTC ticks of the last conversation routed to the person automatically (Phase 55); 0 when
+    /// none. Among equally loaded agents, the one who has waited longest gets the next conversation.
+    /// It is also a concurrency token, so two routers cannot fill the same agent past capacity.
+    /// </summary>
+    public long SupportLastRoutedTicks { get; private set; }
+
+    /// <summary>
+    /// Whether automatic routing may give the person another conversation (Phase 55): available,
+    /// with fewer than <see cref="SupportCapacity"/> open conversations. Whether the person is
+    /// support staff and connected is checked by the caller.
+    /// </summary>
+    public bool CanTakeRoutedConversation(int openConversations) =>
+        IsActive && SupportAvailability == SupportAvailability.Available && openConversations < SupportCapacity;
+
+    /// <summary>Records that a conversation was routed to the person (the value only moves forward).</summary>
+    public void RecordRoutedConversation(DateTimeOffset nowUtc)
+    {
+        Require.ActiveMembership(IsActive);
+        SupportLastRoutedTicks = Math.Max(Require.Utc(nowUtc).UtcTicks, SupportLastRoutedTicks + 1);
+    }
+
     public static OrganizationMember Join(Guid id, Guid organizationId, Guid userId, OrganizationRole role, DateTimeOffset nowUtc) =>
         new(Require.Id(id), Require.Id(organizationId), Require.Id(userId), Require.Defined(role), Require.Utc(nowUtc));
 

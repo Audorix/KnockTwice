@@ -15,7 +15,8 @@ public sealed record SupportAgentsView(IReadOnlyList<SupportAgentView> Agents, b
 /// <summary>
 /// Phase 54: agent availability and capacity. Availability is set by each agent for themselves;
 /// capacity (most open conversations at once) by people who manage support. Load is counted from
-/// the assigned open and pending website conversations. Automatic routing (Phase 55) uses all three.
+/// the assigned open and pending website conversations. Automatic routing (Phase 55) uses all three;
+/// becoming available or getting more capacity routes waiting conversations straight away.
 /// </summary>
 public sealed partial class ConversationService
 {
@@ -46,6 +47,10 @@ public sealed partial class ConversationService
         if (member.SetSupportAvailability(availability))
         {
             await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+            if (availability == SupportAvailability.Available)
+            {
+                await RouteAfterAgentChangeAsync(organizationId, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         return await AgentViewAsync(member, cancellationToken).ConfigureAwait(false);
@@ -68,6 +73,7 @@ public sealed partial class ConversationService
 
         member.SetSupportCapacity(capacity);
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        await RouteAfterAgentChangeAsync(organizationId, cancellationToken).ConfigureAwait(false);
         return await AgentViewAsync(member, cancellationToken).ConfigureAwait(false);
     }
 

@@ -587,6 +587,8 @@ public sealed class WidgetTests
 
             return Task.CompletedTask;
         }
+
+        public Task RouteQueuedSupportAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>An "alg: none" token: must never be accepted.</summary>

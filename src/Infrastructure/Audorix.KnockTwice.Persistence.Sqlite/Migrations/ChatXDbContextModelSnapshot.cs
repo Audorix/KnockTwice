@@ -1819,6 +1819,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("support_capacity");
 
+                    b.Property<long>("SupportLastRoutedTicks")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("support_last_routed_ticks");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT")
                         .HasColumnName("user_id");

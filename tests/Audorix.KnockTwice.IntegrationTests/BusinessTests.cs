@@ -538,6 +538,109 @@ public sealed class BusinessTests
             .Single(a => a.GetProperty("user").GetProperty("id").GetGuid() == carlId).GetProperty("availability").GetString());
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task New_support_conversations_are_routed_to_available_connected_agents_within_capacity(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, new()
+        {
+            ["Widgets:AnonymousSessionsPerHourPerAddress"] = "100",
+            ["SupportQueue:PollInterval"] = "00:00:00.100",
+            ["SupportQueue:RoutingSweepInterval"] = "00:00:01",
+        });
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, carlId) = await SignedInAsync(api, "carl@example.org", "Carl");
+        var (dan, danId) = await SignedInAsync(api, "dan@example.org", "Dan");
+        using var _1 = ana; using var _2 = ben; using var _3 = carl; using var _4 = dan;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (carl, "carl@example.org"), (dan, "dan@example.org"));
+        foreach (var agent in new[] { carlId, danId })
+        {
+            AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{agent}/support-agent", new { supportAgent = true }));
+            AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/support/agents/{agent}", new { capacity = 1 }));
+        }
+
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/widgets/{widget}",
+            new { allowedOrigins = new[] { "https://shop.example.org" }, responderIds = new[] { benId }, enabled = true }));
+        var known = new HashSet<Guid>();
+        async Task<Guid> VisitorWritesAsync(string name)
+        {
+            using var visitor = api.CreateHttpsClient();
+            var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+            visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+            AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = name, body = $"Question {name}" }, Ct));
+            var id = (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray()
+                .Select(i => i.GetProperty("conversationId").GetGuid()).Single(i => !known.Contains(i));
+            known.Add(id);
+            return id;
+        }
+
+        async Task<Guid?> AssigneeAsync(Guid conversationId) =>
+            (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray()
+                .Single(i => i.GetProperty("conversationId").GetGuid() == conversationId)
+                .GetProperty("assignedTo") is { ValueKind: JsonValueKind.Object } who ? who.GetProperty("id").GetGuid() : null;
+
+        async Task<Guid> RoutedAsync(Guid conversationId)
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                if (await AssigneeAsync(conversationId) is { } assignee) return assignee;
+                await Task.Delay(100, Ct);
+            }
+
+            throw new Xunit.Sdk.XunitException($"Conversation {conversationId} was not routed.");
+        }
+
+        // Nobody is available yet (agents start offline): the first conversation waits in the queue.
+        var first = await VisitorWritesAsync("first");
+        await Task.Delay(1500, Ct);
+        Assert.Null(await AssigneeAsync(first));
+
+        // Available but not connected is not enough: Carl opts in without a connection.
+        AssertStatus(HttpStatusCode.OK, await carl.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/support/me/availability", new { availability = "available" }));
+        await Task.Delay(1500, Ct);
+        Assert.Null(await AssigneeAsync(first));
+
+        // Once Carl connects, the sweep gives him the waiting conversation, recorded as automatic.
+        await using var carlDevice = await HubDevice.ConnectAsync(api, "carl@example.org");
+        await using var danDevice = await HubDevice.ConnectAsync(api, "dan@example.org");
+        Assert.Equal(carlId, await RoutedAsync(first));
+        var history = (await JsonAsync(await carl.GetAsync($"/api/v1/support/conversations/{first}/history"))).GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(history, e => e.GetProperty("kind").GetString() == "assigned" && e.GetProperty("text").GetString() == "routed"
+            && e.GetProperty("subject").GetProperty("id").GetGuid() == carlId);
+
+        // Dan becoming available takes the next one; Carl is at capacity (1).
+        AssertStatus(HttpStatusCode.OK, await dan.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/support/me/availability", new { availability = "available" }));
+        var second = await VisitorWritesAsync("second");
+        Assert.Equal(danId, await RoutedAsync(second));
+
+        // Both full: the third waits, even across sweeps.
+        var third = await VisitorWritesAsync("third");
+        await Task.Delay(1500, Ct);
+        Assert.Null(await AssigneeAsync(third));
+
+        // Carl resolves his conversation: the freed capacity goes to the waiting one.
+        AssertStatus(HttpStatusCode.OK, await carl.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{first}/status", new { status = "closed" }));
+        Assert.Equal(carlId, await RoutedAsync(third));
+
+        // Away agents keep their conversations but receive no new ones.
+        AssertStatus(HttpStatusCode.OK, await dan.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/support/me/availability", new { availability = "away" }));
+        AssertStatus(HttpStatusCode.OK, await dan.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{second}/status", new { status = "pending" }));
+        var fourth = await VisitorWritesAsync("fourth");
+        await Task.Delay(1500, Ct);
+        Assert.Null(await AssigneeAsync(fourth));
+        Assert.Equal(danId, await AssigneeAsync(second));
+
+        // More capacity routes straight away, without waiting for a sweep.
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/support/agents/{carlId}", new { capacity = 2 }));
+        Assert.Equal(carlId, await AssigneeAsync(fourth));
+        var carlRow = (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support/agents"))).GetProperty("agents").EnumerateArray()
+            .Single(a => a.GetProperty("user").GetProperty("id").GetGuid() == carlId);
+        Assert.Equal((2, 2), (carlRow.GetProperty("openCases").GetInt32(), carlRow.GetProperty("capacity").GetInt32()));
+    }
+
     [Fact]
     public async Task Organization_support_permissions_come_from_group_roles_and_deny_overrides_allow()
     {

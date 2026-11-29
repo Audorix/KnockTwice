@@ -15,6 +15,12 @@ internal sealed class SupportQueueSettings
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
     public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromSeconds(30);
     public int MaxAttempts { get; set; } = 5;
+
+    /// <summary>
+    /// How often every organization's waiting conversations are routed again (Phase 55), so an
+    /// available agent who connects receives them without another change happening first.
+    /// </summary>
+    public TimeSpan RoutingSweepInterval { get; set; } = TimeSpan.FromSeconds(15);
 }
 
 internal sealed class RedisQueueSettings
@@ -68,6 +74,11 @@ internal sealed class SupportQueueSettingsValidator : IValidateOptions<SupportQu
             errors.Add("SupportQueue:MaxAttempts must be between 1 and 20.");
         }
 
+        if (settings.RoutingSweepInterval < TimeSpan.FromSeconds(1) || settings.RoutingSweepInterval > TimeSpan.FromMinutes(10))
+        {
+            errors.Add("SupportQueue:RoutingSweepInterval must be between 1s and 10m.");
+        }
+
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 }
@@ -81,7 +92,38 @@ internal static class SupportQueueSetup
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<SupportQueueSettings>, SupportQueueSettingsValidator>();
         services.AddHostedService<SupportRoutingQueueWorker>();
+        services.AddHostedService<SupportRoutingSweepWorker>();
         return services;
+    }
+}
+
+/// <summary>
+/// Phase 55: routes every organization's waiting conversations at a fixed interval. Routing events
+/// already cover new conversations and freed capacity; the sweep covers what has no event, such as
+/// an available agent connecting. Each node sweeps; routing is safe to run concurrently.
+/// </summary>
+internal sealed class SupportRoutingSweepWorker(
+    IServiceScopeFactory scopes,
+    IOptions<SupportQueueSettings> settings,
+    TimeProvider time,
+    ILogger<SupportRoutingSweepWorker> logger) : QuietBackgroundService
+{
+    protected override async Task RunAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(settings.Value.RoutingSweepInterval, time);
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<ISupportRoutingNotifier>()
+                    .RouteQueuedSupportAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Support routing sweep failed ({ExceptionType}); the next sweep retries.", ex.GetType().Name);
+            }
+        }
     }
 }
 

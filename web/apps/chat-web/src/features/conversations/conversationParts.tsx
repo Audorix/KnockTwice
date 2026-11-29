@@ -214,6 +214,7 @@ export function describeEntry(entry: ConversationEntryResponse, type: 'direct' |
         ? t('conversations.entries.memberJoined', { actor })
         : t('conversations.entries.memberAdded', { actor, subject });
     case 'assigned':
+      if (entry.subject && entry.text === 'routed') return t('conversations.entries.assignedRouted', { subject });
       return entry.subject ? t('conversations.entries.assigned', { actor, subject }) : t('conversations.entries.unassigned', { actor });
     case 'status_changed':
       return entry.text === 'closed'

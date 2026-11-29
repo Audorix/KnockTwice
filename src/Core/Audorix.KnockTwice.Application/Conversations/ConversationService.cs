@@ -90,6 +90,12 @@ public interface IConversationStore
     /// <summary>Per assignee: how many of the organization's website conversations they have open and pending (Phase 54).</summary>
     Task<IReadOnlyDictionary<Guid, SupportLoad>> CountSupportLoadAsync(Guid organizationId, CancellationToken cancellationToken);
 
+    /// <summary>The organization's open, unassigned website conversations, longest waiting first (Phase 55).</summary>
+    Task<IReadOnlyList<Guid>> ListQueuedSupportConversationsAsync(Guid organizationId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Organizations with at least one open, unassigned website conversation (Phase 55).</summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationsWithQueuedSupportAsync(CancellationToken cancellationToken);
+
     // ---- Support notes (redesign 2026-11) ---------------------------------------------------
 
     void Add(SupportNote note);
@@ -299,7 +305,8 @@ public sealed partial class ConversationService(
     TimeProvider time,
     IOptionsSnapshot<ConversationSettings> settings,
     Attachments.IAttachmentStore attachments,
-    IScopedAccessStore? scopedAccess = null)
+    IScopedAccessStore? scopedAccess = null,
+    Realtime.PresenceDirectory? presence = null)
 {
     public const int DefaultPageSize = 50;
     public const int MaxPageSize = 100;

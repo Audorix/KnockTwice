@@ -234,4 +234,13 @@ describe('ConversationsPage', () => {
     expect(describeEntry({ ...entry, kind: 'created', text: null }, 'direct', i18n.t)).toBe('Ben Brown inició la conversación');
     expect(describeEntry({ ...entry, kind: 'member_left', actor: null }, 'group', i18n.t)).toBe('Alguien salió');
   });
+
+  it('tells automatic routing apart from a person assigning (Phase 55)', async () => {
+    await i18n.changeLanguage('en');
+    const entry = { id: 'x', sequence: 5, kind: 'assigned' as const, actor: dana, subject: dana, createdAtUtc: '2026-11-29T00:00:00Z' };
+    expect(describeEntry({ ...entry, text: 'routed' }, 'website', i18n.t)).toBe('The conversation was assigned automatically to Dana Diaz');
+    expect(describeEntry({ ...entry, actor: ben, text: null }, 'website', i18n.t)).toBe('Ben Brown assigned the conversation to Dana Diaz');
+    await i18n.changeLanguage('es');
+    expect(describeEntry({ ...entry, text: 'routed' }, 'website', i18n.t)).toBe('La conversación se asignó automáticamente a Dana Diaz');
+  });
 });
