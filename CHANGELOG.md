@@ -6,7 +6,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-30
+
+Patch release for 1.2.0, and the first 1.2 release with Docker images: builds of the `v1.2.0` tag
+reported their version as `1.2.0-rc.2`.
+
 ### Fixed
+
+- **Version.** The API and the administration report `1.2.1`; 1.2.0 was tagged on the release
+  candidate commit and still carried the `1.2.0-rc.2` version.
 
 - **Health checks no longer log errors while the API is not ready.** A `/health/ready` probe that
   answered 503 during setup or before `migrate` was logged at `Error` in the request log; health
@@ -817,7 +825,8 @@ First public release. Delivery records for each phase are in [docs/releases](doc
 - **Data deletion:** account deletion and data-retention policies are still to be decided
   (delivered in Phase 13, see Unreleased).
 
-[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Audorix/KnockTwice/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Audorix/KnockTwice/compare/v1.1.0...v1.2.0
 [1.2.0-rc.2]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.1...v1.2.0-rc.2
 [1.2.0-rc.1]: https://github.com/Audorix/KnockTwice/compare/v1.1.0...v1.2.0-rc.1

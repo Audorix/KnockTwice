@@ -172,7 +172,8 @@ The pilot gate checks passed on a local installation on 2026-11-30 ([results](do
 
 **Released as 1.2.0 on 2026-11-30** (tag `v1.2.0`, the `v1.2.0-rc.2` commit). The email pilot ships
 switched off and is turned on once an inbound email provider account is available. Fixes found in
-use go into 1.2.x patch releases.
+use go into 1.2.x patch releases: 1.2.1 (same day) carries the correct version number, the first
+Docker images of 1.2, and health checks logged at `Debug`.
 
 ## Release 3: Mobile and shared media
 

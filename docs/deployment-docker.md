@@ -68,7 +68,7 @@ docker compose -f docker/compose.production.yaml --env-file docker/.env.producti
 Leave out `--build`, which would compile the images from the checked-out code instead. The
 default tags match the Compose file in the release you cloned. To run another version, set
 `CHATX_API_IMAGE` and `CHATX_WEB_IMAGE` in `docker/.env.production`, for example
-`CHATX_API_IMAGE=ikemyle/knocktwice-api:1.1.0`, and always use the same version for both images.
+`CHATX_API_IMAGE=ikemyle/knocktwice-api:1.2.1`, and always use the same version for both images.
 
 **Option B: build from the code.**
 

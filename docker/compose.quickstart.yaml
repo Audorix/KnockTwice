@@ -14,7 +14,7 @@
 name: knocktwice
 
 x-api: &api
-  image: ikemyle/knocktwice-api:1.1.0
+  image: ikemyle/knocktwice-api:1.2.1
   environment:
     ASPNETCORE_ENVIRONMENT: Production
     # The wizard writes email, captcha and web address settings here, in the data volume.
@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ikemyle/knocktwice-web:1.1.0
+    image: ikemyle/knocktwice-web:1.2.1
     ports:
       # Reachable from this computer only.
       - "127.0.0.1:${KNOCKTWICE_PORT:-8080}:8080"
