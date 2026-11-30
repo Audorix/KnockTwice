@@ -21,6 +21,7 @@ internal static class WidgetSetup
     public static WebApplication MapChatXWidgets(this WebApplication app)
     {
         app.MapGroup("/api/v1/widget").MapWidgetEndpoints();
+        SupportQueue.SupportEmailSetup.MapSupportEmail(app);
         app.MapHub<WidgetHub>(VisitorAuthenticationHandler.HubPath).RequireAuthorization(VisitorAuthenticationHandler.PolicyName);
         return app;
     }

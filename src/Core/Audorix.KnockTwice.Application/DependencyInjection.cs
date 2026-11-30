@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<Administration.DataRetentionService>();
         services.AddScoped<Widgets.WidgetService>();
         services.AddScoped<Widgets.VisitorService>();
+        services.AddScoped<SupportEmail.SupportEmailService>();
         services.AddSingleton<Widgets.VisitorRateLimiter>();
         return services;
     }

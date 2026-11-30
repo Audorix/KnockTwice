@@ -78,4 +78,28 @@ public sealed partial class ConversationService
         return cases.OrderByDescending(c => c.LastActivityAtUtc).ThenByDescending(c => c.Id)
             .Select(c => new VisitorCaseSummary(c, first.GetValueOrDefault(c.Id)?.Body)).ToList();
     }
+
+    /// <summary>
+    /// Phase 61: notes an email from the customer on the case (thread and subject) and keeps their
+    /// sender address as the reply address if the case has none.
+    /// </summary>
+    public async Task RecordInboundEmailAsync(Guid conversationId, string fromAddress, string? subject, string? messageId, bool startsCase, CancellationToken cancellationToken)
+    {
+        await MutateAsync(async () =>
+        {
+            var tracked = await store.FindAsync(conversationId, cancellationToken).ConfigureAwait(false) ?? throw new ResourceNotFoundException(NotFound);
+            tracked.RecordInboundEmail(subject, messageId, startsCase);
+            if (tracked.ReplyEmail is null)
+            {
+                try
+                {
+                    tracked.SetReplyEmail(fromAddress);
+                }
+                catch (Domain.DomainRuleException)
+                {
+                    // An unusual sender address is kept on the visitor only.
+                }
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
 }

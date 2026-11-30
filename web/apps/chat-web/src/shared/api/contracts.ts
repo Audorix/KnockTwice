@@ -618,6 +618,8 @@ export interface WidgetResponse {
   businessHours?: WidgetBusinessHours;
   /** Phase 57: allowed websites the chat was seen loading on (others: not seen yet). */
   installations?: WidgetInstallation[];
+  /** Phase 61: the support email address customers write to; null: no email. */
+  inboundEmail?: string | null;
 }
 
 /** Phase 57, install check: reported by the visitor's browser when the chat loads; refreshed every few minutes. */
@@ -663,6 +665,8 @@ export interface UpdateWidgetRequest {
   enabled?: boolean;
   responderIds?: string[];
   businessHours?: { enabled: boolean; timeZone?: string; days?: WidgetBusinessDay[] };
+  /** Phase 61: "" removes it. */
+  inboundEmail?: string;
 }
 
 export interface WidgetConfigResponse {
@@ -858,6 +862,8 @@ export interface SupportConversationResponse {
   firstResponseAtUtc?: string | null;
   /** Phase 59: when the first reply is due, while nobody has answered. */
   firstResponseDueAtUtc?: string | null;
+  /** Phase 61: the case started with an email. */
+  viaEmail?: boolean;
 }
 
 /** Phase 59: first-response targets per priority, in minutes. */

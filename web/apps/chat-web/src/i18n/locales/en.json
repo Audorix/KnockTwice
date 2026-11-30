@@ -550,7 +550,9 @@
     "saved_reply_not_found": "This saved reply no longer exists.",
     "support_target_invalid": "Targets must be between 1 minute and 7 days.",
     "widget_portal_identified_only": "Sign in to the website to see your earlier conversations.",
-    "widget_case_not_resumable": "This conversation was resolved too long ago to continue. Start a new one."
+    "widget_case_not_resumable": "This conversation was resolved too long ago to continue. Start a new one.",
+    "widget_inbound_email_invalid": "Enter an email address like support@example.org.",
+    "widget_inbound_email_taken": "Another website chat already uses this email address."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1277,7 +1279,9 @@
       "frame": "Test conversation with {{name}}",
       "openCase": "Open case #{{number}} in the support inbox",
       "openCaseNoNumber": "Open it in the support inbox"
-    }
+    },
+    "inboundEmail": "Support email address (optional)",
+    "inboundEmailHint": "Emails to this address become cases of this chat, and replies to customers who left an email address are emailed with it as the reply address. Your email provider must forward incoming mail to this installation; see the email pilot guide."
   },
   "embed": {
     "open": "Open chat",
@@ -1681,7 +1685,9 @@
       "saveTargets": "Save targets",
       "targetFor": "Target for {{priority}}, in minutes",
       "targetsHint": "Minutes from the case starting to the team’s first reply (1 minute to 7 days, counted around the clock). Owners and administrators can change them."
-    }
+    },
+    "viaEmail": "Email",
+    "replyHintEmail": "Replies are visible to the customer and are also emailed to {{email}} if this chat has a support email address."
   },
   "business": {
     "settingsTitle": "Channels and guests",

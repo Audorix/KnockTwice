@@ -65,6 +65,8 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         builder.Property(c => c.SupportPriority).HasDefaultValue(SupportPriority.Normal).HasSentinel((SupportPriority)0);
         builder.Property(c => c.SupportTags).HasMaxLength((Conversation.SupportTagMaxLength + 1) * Conversation.MaxSupportTags).IsRequired().HasDefaultValue(string.Empty);
         builder.Ignore(c => c.Tags);
+        builder.Property(c => c.EmailSubject).HasMaxLength(Conversation.EmailSubjectMaxLength);
+        builder.Property(c => c.LastEmailMessageId).HasMaxLength(Conversation.EmailMessageIdMaxLength);
     }
 }
 
@@ -79,6 +81,17 @@ internal sealed class SupportNoteConfiguration : IEntityTypeConfiguration<Suppor
         builder.HasIndex(n => n.ConversationId);
         builder.HasOne<Conversation>().WithMany().HasForeignKey(n => n.ConversationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(n => n.AuthorUserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class SupportEmailOutboxConfiguration : IEntityTypeConfiguration<SupportEmailOutbox>
+{
+    public void Configure(EntityTypeBuilder<SupportEmailOutbox> builder)
+    {
+        builder.ToTable("support_email_outbox");
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.HasIndex(r => r.DueAtTicks);
+        builder.HasOne<Conversation>().WithMany().HasForeignKey(r => r.ConversationId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

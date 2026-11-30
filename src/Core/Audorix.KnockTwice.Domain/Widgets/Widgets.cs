@@ -76,6 +76,45 @@ public sealed partial class Widget
 
     public IReadOnlyList<string> Origins => AllowedOrigins.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
+    public const int InboundEmailMaxLength = 254;
+
+    /// <summary>
+    /// Phase 61, email pilot: the support address customers write to (for example
+    /// <c>support@shop.example</c>), routed by the inbound email provider to this installation.
+    /// Emails to it become cases of this widget; team replies on cases with a reply address are
+    /// emailed with it as Reply-To. Null: no email for this widget.
+    /// </summary>
+    public string? InboundEmail { get; private set; }
+
+    /// <summary>Sets (lower case) or, with null or blank, clears the support email address. True when it changed.</summary>
+    public bool SetInboundEmail(string? address, DateTimeOffset nowUtc)
+    {
+        var text = address?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(text))
+        {
+            text = null;
+        }
+        else if (!IsEmailAddress(text))
+        {
+            throw new DomainRuleException("widget_inbound_email_invalid", "Enter an email address like support@example.org.");
+        }
+
+        if (InboundEmail == text)
+        {
+            return false;
+        }
+
+        InboundEmail = text;
+        UpdatedAtUtc = Require.Utc(nowUtc);
+        return true;
+    }
+
+    /// <summary>A plain address (no display name), with a dot in the domain.</summary>
+    public static bool IsEmailAddress(string text) =>
+        text.Length <= InboundEmailMaxLength && !text.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
+        && System.Net.Mail.MailAddress.TryCreate(text, out var parsed) && string.Equals(parsed.Address, text, StringComparison.OrdinalIgnoreCase)
+        && parsed.Host.Contains('.', StringComparison.Ordinal) && !parsed.Host.EndsWith('.');
+
     public const int TimeZoneMaxLength = 64;
 
     /// <summary>IANA time zone the business hours are read in (Phase 56), e.g. <c>Europe/Madrid</c>.</summary>
@@ -299,6 +338,9 @@ public sealed class Visitor
     /// <summary>Phase 57: started by an owner or administrator from the widget settings to try the widget.</summary>
     public bool IsTest { get; private set; }
 
+    /// <summary>Phase 61: someone who wrote to the widget's support email address (<see cref="Email"/> is their sender address, not verified).</summary>
+    public bool ViaEmail { get; private set; }
+
     /// <summary>
     /// Phase 60: the case the widget shows and new messages go to; null until the first message, and
     /// again after a signed-in visitor chooses to start a new conversation.
@@ -311,6 +353,15 @@ public sealed class Visitor
 
     public static Visitor CreateAnonymous(Guid id, Guid widgetId, Guid userId, string displayName, DateTimeOffset nowUtc) =>
         new(Require.Id(id), Require.Id(widgetId), Require.Id(userId), Require.Name(displayName, 80, "display_name"), Require.Utc(nowUtc));
+
+    /// <summary>Phase 61: a sender of email to the widget's support address. Not identified: the sender address is not proof of who wrote.</summary>
+    public static Visitor CreateEmail(Guid id, Guid widgetId, Guid userId, string displayName, string email, DateTimeOffset nowUtc)
+    {
+        var visitor = CreateAnonymous(id, widgetId, userId, displayName, nowUtc);
+        visitor.Email = email;
+        visitor.ViaEmail = true;
+        return visitor;
+    }
 
     /// <summary>An anonymous visitor an owner or administrator chats as to try the widget (Phase 57).</summary>
     public static Visitor CreateTest(Guid id, Guid widgetId, Guid userId, string displayName, DateTimeOffset nowUtc)

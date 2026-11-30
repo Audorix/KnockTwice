@@ -22,7 +22,7 @@ internal sealed class PostmarkEmailSender(HttpClient http, IOptions<EmailOptions
         ArgumentNullException.ThrowIfNull(message);
         var settings = options.Value;
         var payload = new PostmarkMessage(
-            From: $"{settings.FromName} <{settings.FromAddress}>",
+            From: $"{message.Thread?.FromName ?? settings.FromName} <{settings.FromAddress}>",
             To: message.To,
             Subject: message.Subject,
             TextBody: message.TextBody,
@@ -30,7 +30,13 @@ internal sealed class PostmarkEmailSender(HttpClient http, IOptions<EmailOptions
             Tag: message.Tag,
             MessageStream: settings.Postmark.MessageStream,
             TrackOpens: false,
-            TrackLinks: "None");
+            TrackLinks: "None",
+            ReplyTo: message.Thread?.ReplyTo,
+            Headers: message.Thread is { } thread
+                ? [new PostmarkHeader("Message-ID", thread.MessageId),
+                    .. thread.InReplyTo is { Length: > 0 } inReplyTo ? new[] { new PostmarkHeader("In-Reply-To", inReplyTo) } : [],
+                    .. thread.References.Count > 0 ? new[] { new PostmarkHeader("References", string.Join(' ', thread.References)) } : []]
+                : null);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.Postmark.BaseUrl, "email"))
         {
@@ -89,7 +95,11 @@ internal sealed class PostmarkEmailSender(HttpClient http, IOptions<EmailOptions
         string Tag,
         string MessageStream,
         bool TrackOpens,
-        string TrackLinks);
+        string TrackLinks,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReplyTo = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PostmarkHeader>? Headers = null);
+
+    internal sealed record PostmarkHeader(string Name, string Value);
 
     internal sealed record PostmarkError([property: JsonPropertyName("ErrorCode")] int ErrorCode, [property: JsonPropertyName("Message")] string? Message);
 }

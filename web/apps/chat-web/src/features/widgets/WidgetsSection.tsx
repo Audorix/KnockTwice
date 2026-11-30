@@ -140,6 +140,7 @@ function WidgetEditor({
     responderIds: widget.responders.map((r) => r.id),
     enabled: widget.enabled,
     hours: hoursForm(widget.businessHours),
+    inboundEmail: widget.inboundEmail ?? '',
   }));
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
@@ -165,9 +166,10 @@ function WidgetEditor({
         responderIds: form.responderIds,
         enabled: form.enabled,
         businessHours: hoursRequest(form.hours),
+        inboundEmail: form.inboundEmail.trim(),
       });
       onSaved(result);
-      setForm((current) => ({ ...current, origins: result.allowedOrigins.join('\n'), enabled: result.enabled }));
+      setForm((current) => ({ ...current, origins: result.allowedOrigins.join('\n'), enabled: result.enabled, inboundEmail: result.inboundEmail ?? '' }));
       setSaved(true);
     } catch (err) {
       setError(err);
@@ -294,6 +296,13 @@ function WidgetEditor({
       </fieldset>
 
       <BusinessHoursEditor value={form.hours} onChange={(hours) => set('hours', hours)} />
+
+      <div className="mb-3">
+        <label htmlFor="widget-inbound-email" className="form-label">{t('widgets.inboundEmail')}</label>
+        <input id="widget-inbound-email" className="form-control" type="email" maxLength={254} value={form.inboundEmail} placeholder="support@example.org"
+          aria-describedby="widget-inbound-email-hint" onChange={(e) => set('inboundEmail', e.target.value)} />
+        <div id="widget-inbound-email-hint" className="form-text">{t('widgets.inboundEmailHint')}</div>
+      </div>
 
       <div className="form-check form-switch mb-2">
         <input id="widget-anonymous" className="form-check-input" type="checkbox" role="switch" checked={form.allowAnonymous} onChange={(e) => set('allowAnonymous', e.target.checked)} />

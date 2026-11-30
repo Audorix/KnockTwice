@@ -510,6 +510,17 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
         return result;
     }
 
+    public void Add(SupportEmailOutbox row) => db.SupportEmailOutbox.Add(row);
+
+    public void Remove(SupportEmailOutbox row) => db.SupportEmailOutbox.Remove(row);
+
+    public async Task<IReadOnlyList<SupportEmailOutbox>> ListDueSupportEmailsAsync(long nowTicks, int limit, CancellationToken cancellationToken) =>
+        await db.SupportEmailOutbox.Where(r => r.DueAtTicks <= nowTicks).OrderBy(r => r.DueAtTicks).ThenBy(r => r.Id).Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<Conversation?> FindByCaseNumberAsync(Guid organizationId, long caseNumber, CancellationToken cancellationToken) =>
+        db.Conversations.AsNoTracking().FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.CaseNumber == caseNumber, cancellationToken);
+
     public void Add(SavedReply reply) => db.SavedReplies.Add(reply);
 
     public void Remove(SavedReply reply) => db.SavedReplies.Remove(reply);

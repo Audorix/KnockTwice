@@ -224,6 +224,11 @@ public sealed class MessagingService(
                 outbox = OutboxMessage.Create(Guid.CreateVersion7(now), entry, OutboxMessage.MessageCreated, now, options.OutboxRetryDelay);
                 store.Add(entry);
                 store.Add(outbox);
+                if (conversation.Type == ConversationType.Website && !me.IsVisitor && conversation.ReplyEmail is not null && root is null)
+                {
+                    // Phase 61: the reply is emailed too (if the widget has a support address; checked when sending).
+                    store.Add(SupportEmailOutbox.Create(Guid.CreateVersion7(now), entry, now));
+                }
                 foreach (var mention in mentions)
                 {
                     store.Add(mention);

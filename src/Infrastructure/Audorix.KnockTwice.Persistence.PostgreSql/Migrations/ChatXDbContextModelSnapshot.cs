@@ -622,6 +622,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("direct_key");
 
+                    b.Property<string>("EmailSubject")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email_subject");
+
                     b.Property<DateTimeOffset?>("FirstResponseAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("first_response_at_utc");
@@ -637,6 +642,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.Property<DateTimeOffset>("LastActivityAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_activity_at_utc");
+
+                    b.Property<string>("LastEmailMessageId")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_email_message_id");
 
                     b.Property<long>("LastSequence")
                         .IsConcurrencyToken()
@@ -657,6 +667,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("scope");
+
+                    b.Property<bool>("StartedByEmail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("started_by_email");
 
                     b.Property<string>("Subject")
                         .HasMaxLength(120)
@@ -1373,6 +1387,44 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasDatabaseName("ix_scheduled_message_files_attachment_id");
 
                     b.ToTable("scheduled_message_files", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.SupportEmailOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<long>("DueAtTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("due_at_ticks");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entry_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_support_email_outbox");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_support_email_outbox_conversation_id");
+
+                    b.HasIndex("DueAtTicks")
+                        .HasDatabaseName("ix_support_email_outbox_due_at_ticks");
+
+                    b.ToTable("support_email_outbox", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.SupportNote", b =>
@@ -2388,6 +2440,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
+                    b.Property<bool>("ViaEmail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("via_email");
+
                     b.Property<Guid>("WidgetId")
                         .HasColumnType("uuid")
                         .HasColumnName("widget_id");
@@ -2398,6 +2454,9 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.HasIndex("UserId")
                         .IsUnique()
                         .HasDatabaseName("ix_visitors_user_id");
+
+                    b.HasIndex("WidgetId", "Email")
+                        .HasDatabaseName("ix_visitors_widget_id_email");
 
                     b.HasIndex("WidgetId", "ExternalSubject")
                         .IsUnique()
@@ -2500,6 +2559,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("enabled");
 
+                    b.Property<string>("InboundEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("inbound_email");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -2548,6 +2612,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
 
                     b.HasIndex("CreatedByUserId")
                         .HasDatabaseName("ix_widgets_created_by_user_id");
+
+                    b.HasIndex("InboundEmail")
+                        .IsUnique()
+                        .HasDatabaseName("ix_widgets_inbound_email");
 
                     b.HasIndex("OrganizationId")
                         .HasDatabaseName("ix_widgets_organization_id");
@@ -3711,6 +3779,16 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_scheduled_message_files_scheduled_messages_scheduled_messag~");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.SupportEmailOutbox", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_support_email_outbox_conversations_conversation_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.SupportNote", b =>

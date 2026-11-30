@@ -48,11 +48,12 @@ describe('WidgetsSection', () => {
 
     await user.type(within(editor).getByLabelText('Website addresses allowed to show the chat'), 'https://shop.example.org');
     await user.click(within(editor).getByLabelText('Ben'));
+    await user.type(within(editor).getByLabelText('Support email address (optional)'), 'support@shop.example.org');
     await user.click(within(editor).getByLabelText('Chat is on'));
     await user.click(within(editor).getByRole('button', { name: 'Save' }));
 
     expect(await within(editor).findByText('Saved.')).toBeInTheDocument();
-    expect(saved).toMatchObject({ allowedOrigins: ['https://shop.example.org'], responderIds: ['u-ana', 'u-ben'], enabled: true, allowAnonymous: true });
+    expect(saved).toMatchObject({ allowedOrigins: ['https://shop.example.org'], responderIds: ['u-ana', 'u-ben'], enabled: true, allowAnonymous: true, inboundEmail: 'support@shop.example.org' });
 
     await user.click(screen.getByRole('button', { name: 'I have stored it' }));
     expect(screen.queryByLabelText('Signing secret')).not.toBeInTheDocument();

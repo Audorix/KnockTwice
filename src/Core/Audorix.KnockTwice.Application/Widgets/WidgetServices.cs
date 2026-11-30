@@ -27,7 +27,8 @@ public sealed record WidgetWithSecret(WidgetView View, string Secret);
 
 public sealed record WidgetChanges(
     string? Name, string? Title, string? WelcomeMessage, string? AccentColor, WidgetPosition? Position, string? DefaultLanguage, bool? AllowAnonymous,
-    IReadOnlyList<string>? AllowedOrigins, bool? Enabled, IReadOnlyList<Guid>? ResponderIds, BusinessHoursChange? BusinessHours = null);
+    IReadOnlyList<string>? AllowedOrigins, bool? Enabled, IReadOnlyList<Guid>? ResponderIds, BusinessHoursChange? BusinessHours = null,
+    string? InboundEmail = null);
 
 /// <summary>Phase 56. <paramref name="Enabled"/> false: the team answers at any time. Days are English weekday names.</summary>
 public sealed record BusinessHoursChange(bool Enabled, string? TimeZone, IReadOnlyList<(string Day, string Opens, string Closes)>? Days);
@@ -110,6 +111,19 @@ public sealed class WidgetService(
             changes.AllowAnonymous ?? widget.AllowAnonymous,
             changes.AllowedOrigins ?? widget.Origins,
             now);
+
+        // Phase 61: "" clears the support address; another widget's address is refused.
+        if (changes.InboundEmail is { } inbound)
+        {
+            var normalized = inbound.Trim().ToLowerInvariant();
+            if (normalized.Length > 0
+                && await store.FindByInboundEmailAsync(normalized, cancellationToken).ConfigureAwait(false) is { } other && other.Id != widget.Id)
+            {
+                throw new ConflictException("widget_inbound_email_taken");
+            }
+
+            widget.SetInboundEmail(normalized, now);
+        }
 
         if (changes.BusinessHours is { } hours)
         {

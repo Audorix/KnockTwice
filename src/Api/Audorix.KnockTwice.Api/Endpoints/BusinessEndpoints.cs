@@ -361,7 +361,7 @@ internal static class BusinessEndpoints
             c.WidgetId is { } w ? widgetNames.GetValueOrDefault(w) : null,
             StatusName(c.SupportStatus),
             item.Assignee is null ? null : ToUser(item.Assignee), item.Participating, item.UnreadCount, c.CreatedAtUtc, c.LastActivityAtUtc, c.Subject,
-            c.CaseNumber, c.ReplyEmail, c.IsTest, PriorityName(c.SupportPriority), c.Tags, c.FirstResponseAtUtc, item.FirstResponseDueAtUtc);
+            c.CaseNumber, c.ReplyEmail, c.IsTest, PriorityName(c.SupportPriority), c.Tags, c.FirstResponseAtUtc, item.FirstResponseDueAtUtc, c.StartedByEmail);
     }
 
     internal static string PriorityName(SupportPriority priority) => priority switch

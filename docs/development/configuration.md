@@ -298,6 +298,11 @@ These keys set installation-wide policy.
 | `Widgets:AnonymousSessionsPerHourPerAddress` | `5` | New anonymous sessions per client address and hour (429 `too_many_requests`). Sessions start only when a visitor opens the chat. |
 | `Widgets:MessagesPerMinute` | `20` | Messages per visitor session and minute. |
 | `Widgets:CaseResumeWindow` | `30.00:00:00` | How long after its last activity a resolved case can still be continued by a signed-in visitor (Phase 60; 0 to 365 days). |
+| `SupportEmail:Enabled` | `false` | Email pilot (Phase 61): accept inbound email for widgets' support addresses and email team replies. |
+| `SupportEmail:InboundSecret` | (none) | Secret the inbound provider sends (HTTP Basic password, Bearer token or `X-ChatX-Inbound-Secret`); at least 32 characters when enabled. |
+| `SupportEmail:MaxInboundBytes` | `10485760` | Largest inbound email accepted. |
+| `SupportEmail:MessageIdDomain` | (support address domain) | Domain of the Message-IDs of emailed replies. |
+| `SupportEmail:PollInterval` / `MaxAttempts` / `RetryDelay` | `00:00:10` / `5` / `00:01:00` | Sending emailed replies: how often, how many tries, delay per try. |
 
 Visitors are identified for a website by a JWT its **server** signs: HS256 with the widget's signing
 secret (shown once when the widget is created or the secret is replaced), claims `sub` (the

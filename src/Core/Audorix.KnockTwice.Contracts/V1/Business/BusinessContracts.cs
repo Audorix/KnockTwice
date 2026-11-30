@@ -91,7 +91,8 @@ public sealed record SupportConversationResponse(
     string Priority = "normal",
     IReadOnlyList<string>? Tags = null,
     DateTimeOffset? FirstResponseAtUtc = null,
-    DateTimeOffset? FirstResponseDueAtUtc = null);
+    DateTimeOffset? FirstResponseDueAtUtc = null,
+    bool ViaEmail = false);
 
 /// <summary>First-response targets per priority in minutes (Phase 59; 1 minute to 7 days, wall-clock time).</summary>
 public sealed record SupportTargetsResponse(int Low, int Normal, int High, int Urgent);

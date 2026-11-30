@@ -27,6 +27,8 @@ internal sealed class WidgetConfiguration : IEntityTypeConfiguration<Widget>
         builder.Property(w => w.BusinessHours).HasMaxLength(200);
         builder.Ignore(w => w.Hours);
         builder.Ignore(w => w.Origins);
+        builder.Property(w => w.InboundEmail).HasMaxLength(Widget.InboundEmailMaxLength);
+        builder.HasIndex(w => w.InboundEmail).IsUnique();
         builder.HasIndex(w => w.OrganizationId);
         builder.HasOne<Organization>().WithMany().HasForeignKey(w => w.OrganizationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(w => w.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
@@ -64,6 +66,7 @@ internal sealed class VisitorConfiguration : IEntityTypeConfiguration<Visitor>
         builder.Property(v => v.ExternalSubject).HasMaxLength(Visitor.SubjectMaxLength);
         builder.Property(v => v.DisplayName).HasMaxLength(80).IsRequired();
         builder.Property(v => v.Email).HasMaxLength(254);
+        builder.HasIndex(v => new { v.WidgetId, v.Email });
         builder.Ignore(v => v.IsIdentified);
 
         // One identified visitor per widget and host subject (NULL for anonymous visitors, which may repeat).

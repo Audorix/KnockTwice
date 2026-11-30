@@ -9879,3 +9879,7 @@ button.cx-person:hover .cx-person-name {
 .cx-support-targets label { display: grid; gap: 0.2rem; font-size: 0.8rem; }
 .cx-support-targets .form-text, .cx-support-targets > div { grid-column: 1 / -1; }
 .cx-support-overview .cx-support-agents-list { right: auto; left: 0; }
+
+/* Phase 61: cases that came by email. */
+.cx-support-email-chip { display: inline-block; margin-right: 0.35rem; padding: 0 0.4rem; border-radius: 999px; font-size: 0.75em; font-weight: 600; line-height: 1.5;
+  color: var(--cx-text-muted); border: 1px solid var(--cx-border); }

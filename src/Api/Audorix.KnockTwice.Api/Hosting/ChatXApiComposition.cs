@@ -171,6 +171,7 @@ public static class ChatXApiComposition
         services.AddChatXApplication();
         services.AddChatXInfrastructure();
         services.AddSupportRoutingQueue();
+        services.AddSupportEmail();
         services.AddHostedService<SupportQueue.AttachmentStorageMigrationWorker>();
 
         // Local attachment storage: relative paths are relative to the content root, like the SQLite file.

@@ -23,7 +23,8 @@ public sealed record WidgetResponse(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset UpdatedAtUtc,
     WidgetBusinessHoursResponse? BusinessHours = null,
-    IReadOnlyList<WidgetInstallationResponse>? Installations = null);
+    IReadOnlyList<WidgetInstallationResponse>? Installations = null,
+    string? InboundEmail = null);
 
 /// <summary>
 /// Phase 57, install check: the widget loaded on this allowed website (reported by the visitor's
@@ -71,7 +72,8 @@ public sealed record UpdateWidgetRequest(
     IReadOnlyList<string>? AllowedOrigins,
     bool? Enabled,
     IReadOnlyList<Guid>? ResponderIds,
-    WidgetBusinessHoursRequest? BusinessHours = null);
+    WidgetBusinessHoursRequest? BusinessHours = null,
+    string? InboundEmail = null);
 
 /// <summary>Public widget configuration for the embedded chat. Contains no secrets.</summary>
 /// <param name="Open">Phase 56: inside business hours (always true without them).</param>

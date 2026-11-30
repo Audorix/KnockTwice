@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Administration.IMessageRetentionStore, EfMessageRetentionStore>();
         services.AddScoped<Application.Widgets.IVisitorAccounts, IdentityVisitorAccounts>();
         services.AddSingleton<Application.Widgets.IWidgetSecretProtector, DataProtectionWidgetSecretProtector>();
+        services.AddSingleton<Application.SupportEmail.IInboundEmailParser, Email.MimeInboundEmailParser>();
 
         services.AddChatXEmail();
         services.AddChatXCaptcha();

@@ -52,7 +52,8 @@ internal static class WidgetEndpoints
                 request.DefaultLanguage, request.AllowAnonymous, request.AllowedOrigins, request.Enabled, request.ResponderIds,
                 request.BusinessHours is { } hours
                     ? new BusinessHoursChange(hours.Enabled, hours.TimeZone, hours.Days?.Select(d => (d.Day, d.Opens, d.Closes)).ToList())
-                    : null);
+                    : null,
+                request.InboundEmail);
             return TypedResults.Ok(ToResponse(await service.UpdateAsync(http.User.RequireUserId(), organizationId, widgetId, changes, ct)));
         }).WithSummary("Changes a widget. Null fields stay unchanged. Switching it on needs an allowed origin and a responder.");
 
@@ -212,7 +213,8 @@ internal static class WidgetEndpoints
             w.AllowAnonymous, w.Enabled, w.Origins, view.Responders.Select(OrganizationEndpoints.ToUser).ToList(), w.CreatedAtUtc, w.UpdatedAtUtc,
             new WidgetBusinessHoursResponse(w.Hours is not null, w.TimeZone,
                 (w.Hours?.Days ?? []).Select(d => new WidgetBusinessDay(d.Day.ToString().ToLowerInvariant(), d.OpensText, d.ClosesText)).ToList()),
-            view.SeenOn.OrderBy(i => i.Origin, StringComparer.Ordinal).Select(i => new WidgetInstallationResponse(i.Origin, i.FirstSeenAtUtc, i.LastSeenAtUtc)).ToList());
+            view.SeenOn.OrderBy(i => i.Origin, StringComparer.Ordinal).Select(i => new WidgetInstallationResponse(i.Origin, i.FirstSeenAtUtc, i.LastSeenAtUtc)).ToList(),
+            w.InboundEmail);
     }
 
     private static VisitorCaseResponse ToResponse(VisitorCaseView view) =>

@@ -106,6 +106,17 @@ public interface IConversationStore
     /// <summary>Phase 59: the assignment entries of these conversations (for handoffs).</summary>
     Task<IReadOnlyList<SupportAssignmentEntry>> ListSupportAssignmentsAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken);
 
+    // ---- Support email (Phase 61) -------------------------------------------------------------
+
+    void Add(SupportEmailOutbox row);
+
+    void Remove(SupportEmailOutbox row);
+
+    /// <summary>Tracked rows due at <paramref name="nowTicks"/>, oldest first.</summary>
+    Task<IReadOnlyList<SupportEmailOutbox>> ListDueSupportEmailsAsync(long nowTicks, int limit, CancellationToken cancellationToken);
+
+    Task<Conversation?> FindByCaseNumberAsync(Guid organizationId, long caseNumber, CancellationToken cancellationToken);
+
     // ---- Saved replies (Phase 58) -------------------------------------------------------------
 
     void Add(SavedReply reply);

@@ -738,6 +738,7 @@ function SupportListItem({ item, selected, onOpen, onClaim }: {
           <span className="cx-support-item-title">
             {c.caseNumber ? <span className="cx-support-case-number">{t('support.caseNumber', { number: c.caseNumber })}</span> : null}
             {c.isTest ? <span className="cx-support-test" title={t('support.testHint')}>{t('support.test')}</span> : null}
+            {c.viaEmail ? <span className="cx-support-email-chip">{t('support.viaEmail')}</span> : null}
             <PriorityChip priority={c.priority} />
             {item.title ?? t('support.untitled')}
           </span>
@@ -951,6 +952,7 @@ function SupportConversation({
           <p className="cx-muted mb-0">
             {c.caseNumber ? `${t('support.caseNumber', { number: c.caseNumber })} · ` : ''}{c.visitorName} · {channel}
             {c.isTest ? <span className="cx-support-test ms-2" title={t('support.testHint')}>{t('support.test')}</span> : null}
+            {c.viaEmail ? <span className="cx-support-email-chip ms-2">{t('support.viaEmail')}</span> : null}
           </p>
           {c.replyEmail && (
             <p className="cx-muted small mb-0 cx-support-reply-email">
@@ -1078,6 +1080,7 @@ function SupportConversation({
       </div>
 
       <Composer conversationId={id} organizationId={organizationId} caseNumber={c.caseNumber ?? null} customer={customerFirst} ensureJoined={ensureJoined}
+        emailTo={c.replyEmail ?? null}
         onSent={() => {
           onChanged();
           void load().catch(onError);
@@ -1153,6 +1156,7 @@ const supportDraftStore = new Map<string, Partial<Record<'reply' | 'note', strin
 
 function Composer({
   conversationId,
+  emailTo,
   organizationId,
   caseNumber,
   customer,
@@ -1161,6 +1165,8 @@ function Composer({
   onError,
 }: {
   conversationId: string;
+  /** Phase 61: replies are also emailed here when the chat has a support email address. */
+  emailTo?: string | null;
   organizationId: string;
   caseNumber: number | null;
   customer: string;
@@ -1313,7 +1319,9 @@ function Composer({
           {t(mode === 'reply' ? 'support.sendReply' : 'support.addNote')}
         </button>
       </div>
-      <p className="cx-support-composer-hint">{mode === 'reply' ? t('support.replyHint') : t('support.noteHint')}</p>
+      <p className="cx-support-composer-hint">
+        {mode === 'reply' ? (emailTo ? t('support.replyHintEmail', { email: emailTo }) : t('support.replyHint')) : t('support.noteHint')}
+      </p>
     </form>
   );
 }

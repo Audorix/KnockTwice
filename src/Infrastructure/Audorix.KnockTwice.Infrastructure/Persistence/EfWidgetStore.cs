@@ -102,6 +102,15 @@ internal sealed class EfWidgetStore(ChatXDbContext db) : IWidgetStore
             select (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public Task<Widget?> FindByInboundEmailAsync(string address, CancellationToken cancellationToken) =>
+        db.Widgets.FirstOrDefaultAsync(w => w.InboundEmail == address, cancellationToken);
+
+    public Task<Visitor?> FindEmailVisitorAsync(Guid widgetId, string email, CancellationToken cancellationToken) =>
+        db.Visitors.FirstOrDefaultAsync(v => v.WidgetId == widgetId && v.ViaEmail && v.Email == email, cancellationToken);
+
+    public Task<Visitor?> FindVisitorByUserAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Visitors.FirstOrDefaultAsync(v => v.UserId == userId, cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> ListConversationIdsAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken) =>
         await (
             from c in db.Conversations.AsNoTracking()

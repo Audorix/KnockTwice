@@ -550,7 +550,9 @@
     "saved_reply_not_found": "Esta respuesta guardada ya no existe.",
     "support_target_invalid": "Los objetivos deben estar entre 1 minuto y 7 días.",
     "widget_portal_identified_only": "Inicia sesión en el sitio web para ver tus conversaciones anteriores.",
-    "widget_case_not_resumable": "Esta conversación se resolvió hace demasiado tiempo para continuarla. Empieza una nueva."
+    "widget_case_not_resumable": "Esta conversación se resolvió hace demasiado tiempo para continuarla. Empieza una nueva.",
+    "widget_inbound_email_invalid": "Escribe una dirección de correo como soporte@ejemplo.org.",
+    "widget_inbound_email_taken": "Otro chat de sitio web ya usa esta dirección de correo."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1277,7 +1279,9 @@
       "frame": "Conversación de prueba con {{name}}",
       "openCase": "Abrir el caso #{{number}} en la bandeja de soporte",
       "openCaseNoNumber": "Abrirla en la bandeja de soporte"
-    }
+    },
+    "inboundEmail": "Dirección de correo de soporte (opcional)",
+    "inboundEmailHint": "Los correos a esta dirección se convierten en casos de este chat, y las respuestas a clientes que dejaron un correo se envían con ella como dirección de respuesta. Tu proveedor de correo debe reenviar el correo entrante a esta instalación; consulta la guía del piloto de correo."
   },
   "embed": {
     "open": "Abrir el chat",
@@ -1681,7 +1685,9 @@
       "saveTargets": "Guardar objetivos",
       "targetFor": "Objetivo para {{priority}}, en minutos",
       "targetsHint": "Minutos desde que empieza el caso hasta la primera respuesta del equipo (de 1 minuto a 7 días, contando todas las horas). Pueden cambiarlos propietarios y administradores."
-    }
+    },
+    "viaEmail": "Correo",
+    "replyHintEmail": "Las respuestas son visibles para el cliente y también se envían a {{email}} si este chat tiene una dirección de correo de soporte."
   },
   "business": {
     "settingsTitle": "Canales e invitados",

@@ -165,7 +165,7 @@ permissions (Release 1), and visitor reconnects. The planned phases:
 | 58 | Priorities, tags, saved replies | **Done** |
 | 59 | First-response targets, metrics (first response, abandonment, handoffs), supervisor view of queue age and agent load | **Done** |
 | 60 | Customer portal: verified visitors see and resume their cases | **Done** |
-| 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | Planned |
+| 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | **Done** (live provider check deferred until an account is available) |
 
 After Phase 59 the pilot gate checks above can run.
 

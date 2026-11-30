@@ -224,6 +224,39 @@ public sealed class Conversation
     /// <summary>What a support conversation is about (redesign 2026-11), set by support staff; null until then.</summary>
     public string? Subject { get; private set; }
 
+    public const int EmailSubjectMaxLength = 200;
+    public const int EmailMessageIdMaxLength = 500;
+
+    /// <summary>Phase 61: the case started with an email to the widget's support address.</summary>
+    public bool StartedByEmail { get; private set; }
+
+    /// <summary>Phase 61: the subject of the first email, used for the replies' subject line.</summary>
+    public string? EmailSubject { get; private set; }
+
+    /// <summary>Phase 61: the Message-ID of the customer's latest email, so replies thread under it.</summary>
+    public string? LastEmailMessageId { get; private set; }
+
+    /// <summary>Records an email from the customer: the first one starts the email thread and names it.</summary>
+    public void RecordInboundEmail(string? subject, string? messageId, bool startsCase)
+    {
+        RequireWebsite();
+        if (startsCase)
+        {
+            StartedByEmail = true;
+        }
+
+        var text = string.Join(' ', (subject ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (EmailSubject is null && text.Length > 0)
+        {
+            EmailSubject = text.Length <= EmailSubjectMaxLength ? text : text[..EmailSubjectMaxLength];
+        }
+
+        if (!string.IsNullOrWhiteSpace(messageId) && messageId.Length <= EmailMessageIdMaxLength && !messageId.Any(char.IsControl))
+        {
+            LastEmailMessageId = messageId.Trim();
+        }
+    }
+
     /// <summary>Phase 59: when the team first replied (a message from someone other than the visitor).</summary>
     public DateTimeOffset? FirstResponseAtUtc { get; private set; }
 

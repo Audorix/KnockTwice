@@ -88,6 +88,14 @@ public interface IWidgetStore
     /// <summary>The visitor's current website conversation (Phase 60: the case the widget shows), if any.</summary>
     Task<Guid?> FindConversationIdAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken);
 
+    /// <summary>Phase 61: the widget whose support email address this is (lower case).</summary>
+    Task<Widget?> FindByInboundEmailAsync(string address, CancellationToken cancellationToken);
+
+    /// <summary>Phase 61: the email visitor of this widget with this sender address.</summary>
+    Task<Visitor?> FindEmailVisitorAsync(Guid widgetId, string email, CancellationToken cancellationToken);
+
+    Task<Visitor?> FindVisitorByUserAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Phase 60: every website conversation of this widget the visitor takes part in.</summary>
     Task<IReadOnlyList<Guid>> ListConversationIdsAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken);
 

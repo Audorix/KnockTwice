@@ -8,6 +8,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Email pilot (Release 2, Phase 61).** A website chat can have a support email address: emails to
+  it become cases (or continue one, by email headers or the case number in the subject), and team
+  replies on cases with a reply address are emailed back, threaded. Off by default
+  (`SupportEmail:Enabled`); the inbound provider forwards raw email to a secret-protected webhook.
 - **Customer portal in the widget (Release 2, Phase 60).** Customers signed in to the host website
   see their earlier conversations in the chat, read them, continue one that is open or recently
   resolved, or start a new conversation with its own case number.

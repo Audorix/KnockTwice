@@ -256,6 +256,13 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **Email pilot (Phase 61):** widgets carry `inboundEmail` (support address; `widget_inbound_email_invalid`,
+  `widget_inbound_email_taken`), support conversations `viaEmail`. With `SupportEmail:Enabled`, the
+  provider posts each email for a support address to `POST /api/v1/support/email/inbound` (raw MIME as
+  `message/rfc822`, form field `email` or `body-mime`, or JSON `RawEmail`; `SupportEmail:InboundSecret`
+  as HTTP Basic password, Bearer token or `X-ChatX-Inbound-Secret`). It answers `outcome`
+  (`created`, `appended`, `ignored`), `conversationId` and `caseNumber`. Team replies on cases with a
+  reply address are emailed, threaded, with the support address as Reply-To.
 - **Customer portal (Phase 60):** visitors your server identified can list their cases
   (`GET /api/v1/widget/visitor/cases`: `caseNumber`, `status`, `title` (their first message),
   `lastActivityAtUtc`, `current`, `canResume`), read one (`GET …/cases/{id}/history`), make one current
