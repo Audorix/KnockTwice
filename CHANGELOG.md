@@ -6,6 +6,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ## [Unreleased]
 
+## [1.2.0-rc.2] - 2026-11-30
+
+Second release candidate for Release 2, for the pilot: adds logging with Serilog, so problems
+in the pilot can be traced in the server log, and shows the full version in the administration.
+
 ### Added
 
 - **Logging with Serilog (Release 2, Phase 62).** The API, the setup wizard and the `migrate` and
@@ -801,7 +806,8 @@ First public release. Delivery records for each phase are in [docs/releases](doc
 - **Data deletion:** account deletion and data-retention policies are still to be decided
   (delivered in Phase 13, see Unreleased).
 
-[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.1...HEAD
+[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.2...HEAD
+[1.2.0-rc.2]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.1...v1.2.0-rc.2
 [1.2.0-rc.1]: https://github.com/Audorix/KnockTwice/compare/v1.1.0...v1.2.0-rc.1
 [1.1.0]: https://github.com/Audorix/KnockTwice/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Audorix/KnockTwice/releases/tag/v1.0.0

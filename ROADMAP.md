@@ -168,14 +168,13 @@ permissions (Release 1), and visitor reconnects. The planned phases:
 | 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | **Done** (live provider check deferred until an account is available) |
 | 62 | Logging for the pilot: Serilog with JSON lines on standard output, a request log by route template, trace ids that match error responses, an optional rolling log file | **Done** |
 
-The pilot gate checks passed on a local installation on 2026-11-30 ([results](docs/releases/release-2-pilot-gate.md)); a pilot with real agents and visitors, and the email pilot with a real inbound provider, are still to come. Release candidate `v1.2.0-rc.1` was tagged on 2026-11-30 for that pilot.
+The pilot gate checks passed on a local installation on 2026-11-30 ([results](docs/releases/release-2-pilot-gate.md)); a pilot with real agents and visitors, and the email pilot with a real inbound provider, are still to come. Release candidates `v1.2.0-rc.1` and `v1.2.0-rc.2` (with Phase 62 logging) were tagged on 2026-11-30 for that pilot.
 
 **Next steps to release 1.2.0:**
 
 1. Pilot on a release candidate for about two weeks with a few real agents and one real website:
    setup, after-hours intake, reconnects on phones and real networks, handoffs and capacity under a
-   real workload. Phase 62 (logging) and the version shown in the administration go into the next
-   release candidate (`v1.2.0-rc.2`), so the pilot runs with the new logs.
+   real workload, on `v1.2.0-rc.2` so the pilot runs with the new logs.
 2. Fix only what the pilot finds, each fix in a new release candidate; no new features meanwhile.
 3. Release 1.2.0 when the pilot is clean (planned for mid-December 2026). The email pilot ships
    switched off and is turned on once an inbound email provider account is available.
