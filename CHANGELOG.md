@@ -6,6 +6,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ## [Unreleased]
 
+## [1.2.0-rc.1] - 2026-11-30
+
+Release candidate for Release 2 (customer support desk), for the pilot with real agents and
+visitors. The pilot gate checks passed on a local installation
+([results](docs/releases/release-2-pilot-gate.md)). The email pilot is included but off by default.
+
 ### Added
 
 - **Email pilot (Release 2, Phase 61).** A website chat can have a support email address: emails to
@@ -57,6 +63,43 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
   removed only when no attachment still uses it and the attachment's active copy reads back with the
   recorded size and SHA-256; copies of deleted attachments are removed too. Afterwards the switch can
   no longer be rolled back.
+
+### Changed
+
+- **Smaller first download (bundle budget met again).** The administration and setup-wizard texts
+  now load with their pages instead of up front (`src/i18n/locales/admin/` and `setup/`), and the
+  setup wizard itself loads only when setup is required. Initial JavaScript drops from 187.2 kB to
+  175.0 kB gzip (budget 180 kB).
+- **The Open Peeps avatar style was removed.** Its drawing data alone was a 93 kB download, over the
+  80 kB per-file budget. Five styles remain; profiles that saved Open Peeps are drawn with Lorelei
+  from the same seed, and the API no longer accepts it as a new choice.
+
+### Fixed
+
+- **PostgreSQL deadlocks between concurrent writers.** When two requests changed the same
+  conversation at once (for example two agents claiming it), PostgreSQL could pick one as a
+  deadlock victim and that request failed with a server error. Such a write is now treated as
+  lost and retried, so the claim that lost answers "already claimed".
+- **Rich-text editor and code copying.** Pasting several lines into the rich-text editor no longer
+  makes each line very tall. *Copy code* falls back to the browser's copy command when clipboard
+  access is refused, and says "Copy failed" (in red) when copying is not possible at all instead of
+  doing nothing.
+- **The two-node staging stack starts.** `docker/compose.scaleout.yaml` failed on every start: the
+  web container needed HAProxy's `api` alias before HAProxy ran, and HAProxy could not resolve the
+  web container. HAProxy now resolves its servers at run time and the web container starts after it.
+  The two-node acceptance harness no longer mistakes a client's own message for the other node's,
+  and the documented negative control now really disables Redis in PowerShell.
+- **Code blocks keep their language when the code contains three backticks.** The rich-text editor
+  fences such code with four or more backticks, but messages only recognised three-backtick fences,
+  so the block showed as plain text without highlighting, and a code line starting with three
+  backticks could end the block early. Messages, previews and email/push text now follow CommonMark
+  fences (a fence closes on a line of at least as many backticks), and the Code block dialog also
+  uses a longer fence when the code needs one.
+
+## [1.1.0] - 2026-11-27
+
+### Added
+
 - **Role-gated message translation.** Administrators can configure named OpenAI-compatible or
   Ollama translation providers. Users granted `messages.translate` can translate messages on demand
   or opt in to automatic support translation; saved translations keep an original-text snapshot
@@ -206,13 +249,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
-- **Smaller first download (bundle budget met again).** The administration and setup-wizard texts
-  now load with their pages instead of up front (`src/i18n/locales/admin/` and `setup/`), and the
-  setup wizard itself loads only when setup is required. Initial JavaScript drops from 187.2 kB to
-  175.0 kB gzip (budget 180 kB).
-- **The Open Peeps avatar style was removed.** Its drawing data alone was a 93 kB download, over the
-  80 kB per-file budget. Five styles remain; profiles that saved Open Peeps are drawn with Lorelei
-  from the same seed, and the API no longer accepts it as a new choice.
 - **Code base renamed to Audorix.KnockTwice.** Namespaces, projects, folders and the solution
   (`Audorix.KnockTwice.slnx`) now use the product name. Installations are not affected: the database,
   sign-ins, website-chat signing secrets and push subscriptions carry over unchanged, and the API
@@ -223,25 +259,6 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Fixed
 
-- **PostgreSQL deadlocks between concurrent writers.** When two requests changed the same
-  conversation at once (for example two agents claiming it), PostgreSQL could pick one as a
-  deadlock victim and that request failed with a server error. Such a write is now treated as
-  lost and retried, so the claim that lost answers "already claimed".
-- **Rich-text editor and code copying.** Pasting several lines into the rich-text editor no longer
-  makes each line very tall. *Copy code* falls back to the browser's copy command when clipboard
-  access is refused, and says "Copy failed" (in red) when copying is not possible at all instead of
-  doing nothing.
-- **The two-node staging stack starts.** `docker/compose.scaleout.yaml` failed on every start: the
-  web container needed HAProxy's `api` alias before HAProxy ran, and HAProxy could not resolve the
-  web container. HAProxy now resolves its servers at run time and the web container starts after it.
-  The two-node acceptance harness no longer mistakes a client's own message for the other node's,
-  and the documented negative control now really disables Redis in PowerShell.
-- **Code blocks keep their language when the code contains three backticks.** The rich-text editor
-  fences such code with four or more backticks, but messages only recognised three-backtick fences,
-  so the block showed as plain text without highlighting, and a code line starting with three
-  backticks could end the block early. Messages, previews and email/push text now follow CommonMark
-  fences (a fence closes on a line of at least as many backticks), and the Code block dialog also
-  uses a longer fence when the code needs one.
 - **Profile photos everywhere a person is shown.** Administration (user list, user details,
   organization members, audit log) and the private chat invitation showed initials even for people
   with a photo. The admin API now returns `photoUrl` for users and organization members and
@@ -763,6 +780,8 @@ First public release. Delivery records for each phase are in [docs/releases](doc
 - **Data deletion:** account deletion and data-retention policies are still to be decided
   (delivered in Phase 13, see Unreleased).
 
-[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.1...HEAD
+[1.2.0-rc.1]: https://github.com/Audorix/KnockTwice/compare/v1.1.0...v1.2.0-rc.1
+[1.1.0]: https://github.com/Audorix/KnockTwice/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Audorix/KnockTwice/releases/tag/v1.0.0
 [0.1.0]: https://github.com/Audorix/KnockTwice/releases/tag/v0.1.0
