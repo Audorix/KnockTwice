@@ -299,6 +299,12 @@ public sealed class Visitor
     /// <summary>Phase 57: started by an owner or administrator from the widget settings to try the widget.</summary>
     public bool IsTest { get; private set; }
 
+    /// <summary>
+    /// Phase 60: the case the widget shows and new messages go to; null until the first message, and
+    /// again after a signed-in visitor chooses to start a new conversation.
+    /// </summary>
+    public Guid? CurrentConversationId { get; private set; }
+
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
     public DateTimeOffset LastSeenAtUtc { get; private set; }

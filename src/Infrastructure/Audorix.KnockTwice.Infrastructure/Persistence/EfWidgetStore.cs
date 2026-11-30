@@ -84,13 +84,35 @@ internal sealed class EfWidgetStore(ChatXDbContext db) : IWidgetStore
     public Task<VisitorSession?> FindSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
         db.VisitorSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
 
-    public async Task<Guid?> FindConversationIdAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken) =>
+    public async Task<Guid?> FindConversationIdAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken)
+    {
+        var current = await db.Visitors.AsNoTracking().Where(v => v.WidgetId == widgetId && v.UserId == visitorUserId)
+            .Select(v => v.CurrentConversationId).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (current is not { } conversationId)
+        {
+            return null;
+        }
+
+        // Still the visitor's (a conversation removed by retention or demo clearing is not).
+        return await (
+            from c in db.Conversations.AsNoTracking()
+            where c.Id == conversationId && c.WidgetId == widgetId && c.Type == ConversationType.Website
+            join p in db.ConversationParticipants.AsNoTracking() on c.Id equals p.ConversationId
+            where p.UserId == visitorUserId && p.Status == ParticipantStatus.Active
+            select (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListConversationIdsAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken) =>
         await (
             from c in db.Conversations.AsNoTracking()
             where c.WidgetId == widgetId && c.Type == ConversationType.Website
             join p in db.ConversationParticipants.AsNoTracking() on c.Id equals p.ConversationId
             where p.UserId == visitorUserId && p.Status == ParticipantStatus.Active
-            select (Guid?)c.Id).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            select c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task SetCurrentConversationAsync(Guid visitorId, Guid? conversationId, CancellationToken cancellationToken) =>
+        await db.Visitors.Where(v => v.Id == visitorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.CurrentConversationId, conversationId), cancellationToken).ConfigureAwait(false);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

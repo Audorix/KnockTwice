@@ -299,3 +299,80 @@ describe('EmbedApp test mode (Phase 57)', () => {
     expect(window.localStorage.getItem(`chatx.widget.${widgetId}`)).toBeNull();
   });
 });
+
+describe('EmbedApp customer portal (Phase 60)', () => {
+  beforeAll(async () => {
+    await initI18n();
+  });
+
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    window.localStorage.clear();
+  });
+
+  const caseItem = (id: string, number: number, status: string, current: boolean, canResume: boolean, title: string) => ({
+    conversationId: id, caseNumber: number, status, title, createdAtUtc: '2026-11-20T10:00:00Z', lastActivityAtUtc: '2026-11-21T10:00:00Z', current, canResume,
+  });
+
+  it('lists a signed-in visitor\'s cases, shows an earlier one and continues it', async () => {
+    let current = 'c-2';
+    const calls: string[] = [];
+    const threadOf = (id: string) => ({
+      conversationId: id, visitorUserId: 'v-user', items: [entry(id === 'c-1' ? 1 : 5, 'v-user', id === 'c-1' ? 'Where is my order?' : 'New question')],
+      nextCursor: null, hasMore: false, responders: [ben], lastReadSequence: 9, case: null,
+    });
+    mockFetch({
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, config),
+      [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
+        json(200, { token: 'tok-d', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-d', displayName: 'Dora', identified: true }),
+      'GET /api/v1/widget/visitor/conversation': () => json(200, threadOf(current)),
+      'GET /api/v1/widget/visitor/cases': () => json(200, [
+        caseItem('c-2', 2, 'open', current === 'c-2', true, 'New question'),
+        caseItem('c-1', 1, 'closed', current === 'c-1', true, 'Where is my order?'),
+      ]),
+      'GET /api/v1/widget/visitor/cases/c-1/history': () =>
+        json(200, { items: [entry(1, 'v-user', 'Where is my order?'), entry(2, 'u-ben', 'It ships today.')], nextCursor: null, hasMore: false }),
+      'POST /api/v1/widget/visitor/cases/c-1/resume': () => {
+        calls.push('resume');
+        current = 'c-1';
+        return new Response(null, { status: 204 });
+      },
+    });
+    const { bridge, command } = fakeBridge();
+    const user = userEvent.setup();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={bridge} realtimeFactory={fakeRealtime} />);
+    await screen.findByRole('button', { name: /Open chat/ });
+    const token = `h.${btoa(JSON.stringify({ sub: 'customer-7' })).replace(/=+$/, '')}.s`;
+    command({ type: 'init', identityToken: token, open: true });
+    expect(await screen.findByText('New question')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Your conversations' }));
+    expect(await screen.findByRole('heading', { name: 'Your conversations' })).toBeInTheDocument();
+    expect(screen.getByText(/Case #2 · Open/)).toBeInTheDocument();
+    expect(screen.getByText('Current')).toBeInTheDocument();
+    await user.click(screen.getByText('Where is my order?'));
+    expect(await screen.findByText('It ships today.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Case #1 · Resolved' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Continue this conversation' }));
+    await waitFor(() => expect(calls).toEqual(['resume']));
+    expect(await screen.findByText('Where is my order?')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your conversations' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Write a message')).toBeInTheDocument();
+  });
+
+  it('offers no portal to anonymous visitors', async () => {
+    mockFetch({
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, config),
+      [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
+        json(200, { token: 'tok-a', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-a', displayName: 'Visitor 1A2B', identified: false }),
+      'GET /api/v1/widget/visitor/conversation': () =>
+        json(200, { conversationId: null, visitorUserId: 'v-user', items: [], nextCursor: null, hasMore: false, responders: [], lastReadSequence: 0 }),
+    });
+    const user = userEvent.setup();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={fakeBridge().bridge} realtimeFactory={fakeRealtime} />);
+    await user.click(await screen.findByRole('button', { name: 'Open chat' }));
+    expect(await screen.findByLabelText('Write a message')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Your conversations' })).not.toBeInTheDocument();
+  });
+});

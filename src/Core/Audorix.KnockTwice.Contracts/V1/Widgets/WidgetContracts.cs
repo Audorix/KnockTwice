@@ -31,6 +31,14 @@ public sealed record WidgetResponse(
 /// </summary>
 public sealed record WidgetInstallationResponse(string Origin, DateTimeOffset FirstSeenAtUtc, DateTimeOffset LastSeenAtUtc);
 
+/// <summary>
+/// Phase 60: one of a signed-in visitor's cases. <paramref name="Title"/> is their first message
+/// (shortened); <paramref name="Current"/> is the case the chat shows; <paramref name="CanResume"/> is
+/// false for cases resolved longer ago than the resume window (read-only).
+/// </summary>
+public sealed record VisitorCaseSummaryResponse(
+    Guid ConversationId, long? CaseNumber, string Status, string? Title, DateTimeOffset CreatedAtUtc, DateTimeOffset LastActivityAtUtc, bool Current, bool CanResume);
+
 /// <summary>Phase 57: language of the test visitor (<c>en</c> or <c>es</c>).</summary>
 public sealed record WidgetTestSessionRequest(string? Language);
 

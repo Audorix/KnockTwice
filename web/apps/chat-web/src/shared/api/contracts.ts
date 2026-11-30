@@ -681,6 +681,21 @@ export interface WidgetConfigResponse {
   opensAtUtc?: string | null;
 }
 
+/** Phase 60: one of a signed-in visitor's cases (customer portal). */
+export interface VisitorCaseSummaryResponse {
+  conversationId: string;
+  caseNumber: number | null;
+  status: SupportStatus;
+  /** The visitor's first message, shortened. */
+  title: string | null;
+  createdAtUtc: string;
+  lastActivityAtUtc: string;
+  /** The case the chat shows. */
+  current: boolean;
+  /** False for cases resolved longer ago than the resume window (read-only). */
+  canResume: boolean;
+}
+
 /** Phase 56: the visitor's case. */
 export interface VisitorCaseResponse {
   /** Shown as #1042. */

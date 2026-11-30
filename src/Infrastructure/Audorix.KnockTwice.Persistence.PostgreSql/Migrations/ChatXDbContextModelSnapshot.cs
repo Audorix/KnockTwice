@@ -2356,6 +2356,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<Guid?>("CurrentConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_conversation_id");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(80)

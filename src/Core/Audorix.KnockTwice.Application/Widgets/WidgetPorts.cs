@@ -26,6 +26,9 @@ public sealed class WidgetSettings
 
     public int MessagesPerMinute { get; set; } = 20;
 
+    /// <summary>Phase 60: how long after its last activity a resolved case can still be resumed by a signed-in visitor.</summary>
+    public TimeSpan CaseResumeWindow { get; set; } = TimeSpan.FromDays(30);
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
@@ -42,6 +45,11 @@ public sealed class WidgetSettings
         if (AnonymousSessionsPerHourPerAddress is < 1 or > 10000 || MessagesPerMinute is < 1 or > 1000)
         {
             errors.Add("Widgets:AnonymousSessionsPerHourPerAddress must be 1-10000 and MessagesPerMinute 1-1000.");
+        }
+
+        if (CaseResumeWindow < TimeSpan.Zero || CaseResumeWindow > TimeSpan.FromDays(365))
+        {
+            errors.Add("Widgets:CaseResumeWindow must be 0 to 365 days.");
         }
 
         return errors;
@@ -77,8 +85,14 @@ public interface IWidgetStore
 
     Task<VisitorSession?> FindSessionAsync(Guid sessionId, CancellationToken cancellationToken);
 
-    /// <summary>The visitor's website conversation, if it has one.</summary>
+    /// <summary>The visitor's current website conversation (Phase 60: the case the widget shows), if any.</summary>
     Task<Guid?> FindConversationIdAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken);
+
+    /// <summary>Phase 60: every website conversation of this widget the visitor takes part in.</summary>
+    Task<IReadOnlyList<Guid>> ListConversationIdsAsync(Guid widgetId, Guid visitorUserId, CancellationToken cancellationToken);
+
+    /// <summary>Phase 60: makes <paramref name="conversationId"/> the visitor's current case (null: the next message starts a new one).</summary>
+    Task SetCurrentConversationAsync(Guid visitorId, Guid? conversationId, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

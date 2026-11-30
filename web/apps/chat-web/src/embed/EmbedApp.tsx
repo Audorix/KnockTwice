@@ -6,6 +6,7 @@ import { RichText } from '../shared/richText';
 import { HostBridge, type HostCommand } from './hostBridge';
 import { loadSession, saveSession, widgetApi, type StoredSession } from './widgetApi';
 import { VisitorRealtime } from './visitorRealtime';
+import { VisitorCases } from './VisitorCases';
 
 export interface EmbedAppProps {
   widgetId: string;
@@ -87,6 +88,8 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
   const [typing, setTyping] = useState<Set<string>>(new Set());
   const [email, setEmail] = useState('');
   const [editingEmail, setEditingEmail] = useState(false);
+  /** Phase 60: the signed-in visitor's list of cases instead of the chat. */
+  const [portal, setPortal] = useState(false);
   const hostToken = useRef<string | null>(null);
   const sessionRef = useRef(session);
   const realtime = useRef<VisitorRealtime | null>(null);
@@ -187,7 +190,9 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
     if (realtime.current || !sessionRef.current) return;
     const handlers = {
       onMessage: (_type: string, event: { conversationId: string; entry: ConversationEntryResponse }) =>
-        setThread((current) => (current ? { ...current, conversationId: current.conversationId ?? event.conversationId, items: mergeEntries(current.items, [event.entry]) } : current)),
+        setThread((current) => (current && (!current.conversationId || current.conversationId === event.conversationId)
+          ? { ...current, conversationId: current.conversationId ?? event.conversationId, items: mergeEntries(current.items, [event.entry]) }
+          : current)),
       onTyping: (event: { userId: string; isTyping: boolean }) =>
         setTyping((current) => {
           const next = new Set(current);
@@ -443,6 +448,12 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
                 : thread?.responders.length ? t('embed.answeredBy', { names: thread.responders.map((r) => r.displayName).join(', ') }) : t('embed.subtitle')}
             </p>
           </div>
+          {session?.identified && !test && (
+            <button type="button" className="chatx-icon-button" aria-pressed={portal} onClick={() => setPortal(!portal)}
+              aria-label={t('embed.portal.open')} title={t('embed.portal.open')}>
+              <ListGlyph />
+            </button>
+          )}
           <div className="chatx-avatars" aria-hidden="true">
             {thread?.responders.slice(0, 3).map((r) => <span key={r.id} className="chatx-avatar">{r.avatar.initials}</span>)}
           </div>
@@ -452,6 +463,20 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
         </header>
 
         {test && <p className="chatx-test-note">{t('embed.testNote')}</p>}
+        {portal && session?.identified ? (
+          <VisitorCases run={withSession} visitorUserId={thread?.visitorUserId ?? null} language={language} errorText={errorText}
+            onBack={() => setPortal(false)}
+            onSwitched={() => {
+              setPortal(false);
+              setDraft('');
+              void (async () => {
+                await disconnect();
+                setThread(null);
+                await loadThread();
+                await connect();
+              })().catch((error: unknown) => setProblem(errorText(error)));
+            }} />
+        ) : (<>
         {(closed || waiting || supportCase?.caseNumber) && (
           <div className="chatx-status" role="status">
             {closed && (
@@ -560,6 +585,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
           </div>
           {!test && <p className="chatx-notice">{session?.identified ? t('embed.noticeIdentified', { name: session.displayName }) : t('embed.notice')}</p>}
         </form>
+        </>)}
       </section>
     </div>
   );
@@ -604,6 +630,11 @@ function AttachmentChip({ attachment, token }: { attachment: MessageAttachmentRe
   );
 }
 
+const ListGlyph = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+    <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+  </svg>
+);
 const ChatGlyph = () => (
   <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
     <path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 6.5a1.5 1.5 0 1 0 0 .01Zm5 0a1.5 1.5 0 1 0 0 .01Zm5 0a1.5 1.5 0 1 0 0 .01Z" />

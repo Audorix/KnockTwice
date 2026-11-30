@@ -1,5 +1,7 @@
 import type {
   ConversationEntryResponse,
+  ConversationHistoryResponse,
+  VisitorCaseSummaryResponse,
   ConversationReadResponse,
   MessageAttachmentResponse,
   ProblemDocument,
@@ -101,6 +103,14 @@ export const widgetApi = {
       token,
       body: { clientMessageId, body, ...(attachmentIds?.length ? { attachmentIds } : {}) },
     }),
+
+  // ---- Phase 60: customer portal (signed-in visitors) ------------------------------------------
+  cases: (token: string) => call<VisitorCaseSummaryResponse[]>('GET', '/api/v1/widget/visitor/cases', { token }),
+  caseHistory: (token: string, conversationId: string, before?: string) =>
+    call<ConversationHistoryResponse>('GET', `/api/v1/widget/visitor/cases/${encodeURIComponent(conversationId)}/history${before ? `?before=${encodeURIComponent(before)}` : ''}`, { token }),
+  resumeCase: (token: string, conversationId: string) =>
+    call<void>('POST', `/api/v1/widget/visitor/cases/${encodeURIComponent(conversationId)}/resume`, { token }),
+  newCase: (token: string) => call<void>('POST', '/api/v1/widget/visitor/cases/new', { token }),
 
   /** Phase 56: where to answer by email. Needs the conversation (send the first message before). */
   setReplyEmail: (token: string, email: string | null) =>

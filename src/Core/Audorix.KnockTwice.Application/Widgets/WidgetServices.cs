@@ -178,6 +178,12 @@ public sealed class WidgetService(
     }
 }
 
+/// <summary>Phase 60: a case in a signed-in visitor's list.</summary>
+/// <param name="Title">The visitor's first message (shortened), what the case is about from their side.</param>
+/// <param name="CanResume">Open or pending, or resolved within the resume window.</param>
+public sealed record VisitorCaseListItem(Guid ConversationId, long? CaseNumber, Domain.Conversations.SupportStatus Status, string? Title,
+    DateTimeOffset CreatedAtUtc, DateTimeOffset LastActivityAtUtc, bool Current, bool CanResume);
+
 /// <summary>The authenticated visitor behind a session token.</summary>
 public sealed record VisitorPrincipal(Guid SessionId, Guid VisitorId, Guid WidgetId, Guid UserId, string DisplayName, bool Identified, bool IsTest = false);
 
@@ -459,7 +465,85 @@ public sealed class VisitorService(
         var responders = await store.ListResponderIdsAsync(widget.Id, cancellationToken).ConfigureAwait(false);
         var conversation = await conversations.CreateWebsiteConversationAsync(widget.OrganizationId, widget.Id, visitor.UserId, visitor.DisplayName, responders, cancellationToken,
             isTest: visitor.IsTest).ConfigureAwait(false);
+        await store.SetCurrentConversationAsync(visitor.VisitorId, conversation.Id, cancellationToken).ConfigureAwait(false);
         return conversation.Id;
+    }
+
+    // ---- Customer portal (Phase 60): signed-in visitors see and resume their cases --------------------
+
+    public const int CaseTitleLength = 120;
+
+    /// <summary>The signed-in visitor's cases, most recent first.</summary>
+    public async Task<IReadOnlyList<VisitorCaseListItem>> ListCasesAsync(VisitorPrincipal visitor, CancellationToken cancellationToken)
+    {
+        RequireIdentified(visitor);
+        var ids = await store.ListConversationIdsAsync(visitor.WidgetId, visitor.UserId, cancellationToken).ConfigureAwait(false);
+        var current = await store.FindConversationIdAsync(visitor.WidgetId, visitor.UserId, cancellationToken).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        return (await conversations.ListVisitorCasesAsync(visitor.UserId, ids, cancellationToken).ConfigureAwait(false))
+            .Select(c => new VisitorCaseListItem(c.Conversation.Id, c.Conversation.CaseNumber, c.Conversation.SupportStatus ?? Domain.Conversations.SupportStatus.Open,
+                Shorten(c.FirstMessage), c.Conversation.CreatedAtUtc, c.Conversation.LastActivityAtUtc, c.Conversation.Id == current, CanResume(c.Conversation, now)))
+            .ToList();
+    }
+
+    /// <summary>The public history of one of the signed-in visitor's cases (messages and events; never internal notes).</summary>
+    public async Task<HistoryPage> GetCaseHistoryAsync(VisitorPrincipal visitor, Guid conversationId, long? beforeSequence, CancellationToken cancellationToken)
+    {
+        await RequireOwnCaseAsync(visitor, conversationId, cancellationToken).ConfigureAwait(false);
+        return await conversations.GetHistoryAsync(visitor.UserId, conversationId, beforeSequence, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Continues one of the signed-in visitor's cases: it becomes the current conversation, and the
+    /// next message reopens it if it was resolved. Resolved cases older than the resume window stay read-only.
+    /// </summary>
+    public async Task ResumeCaseAsync(VisitorPrincipal visitor, Guid conversationId, CancellationToken cancellationToken)
+    {
+        await RequireOwnCaseAsync(visitor, conversationId, cancellationToken).ConfigureAwait(false);
+        var (conversation, _) = await conversations.RequireAccessAsync(visitor.UserId, conversationId, cancellationToken).ConfigureAwait(false);
+        if (!CanResume(conversation, time.GetUtcNow()))
+        {
+            throw new DomainRuleException("widget_case_not_resumable", "This conversation was resolved too long ago to continue. Start a new one.");
+        }
+
+        await store.SetCurrentConversationAsync(visitor.VisitorId, conversationId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The signed-in visitor's next message starts a new case; earlier cases stay in the list.</summary>
+    public async Task StartNewCaseAsync(VisitorPrincipal visitor, CancellationToken cancellationToken)
+    {
+        RequireIdentified(visitor);
+        await store.SetCurrentConversationAsync(visitor.VisitorId, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    private bool CanResume(Domain.Conversations.Conversation conversation, DateTimeOffset now) =>
+        conversation.SupportStatus != Domain.Conversations.SupportStatus.Closed
+        || now - conversation.LastActivityAtUtc <= settings.Value.CaseResumeWindow;
+
+    private async Task RequireOwnCaseAsync(VisitorPrincipal visitor, Guid conversationId, CancellationToken cancellationToken)
+    {
+        RequireIdentified(visitor);
+        var ids = await store.ListConversationIdsAsync(visitor.WidgetId, visitor.UserId, cancellationToken).ConfigureAwait(false);
+        if (!ids.Contains(conversationId))
+        {
+            throw new ResourceNotFoundException("conversation_not_found");
+        }
+    }
+
+    /// <summary>Only visitors the host vouched for: an anonymous browser session is not enough to show earlier cases.</summary>
+    private static void RequireIdentified(VisitorPrincipal visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        if (!visitor.Identified)
+        {
+            throw new ForbiddenException("widget_portal_identified_only");
+        }
+    }
+
+    private static string? Shorten(string? text)
+    {
+        var line = string.Join(' ', (text ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length == 0 ? null : line.Length <= CaseTitleLength ? line : string.Concat(line.AsSpan(0, CaseTitleLength - 1), "…");
     }
 
     private async Task<Visitor> CreateIdentifiedAsync(Widget widget, VerifiedIdentity identity, string language, DateTimeOffset now, CancellationToken cancellationToken)

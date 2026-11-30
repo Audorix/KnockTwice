@@ -297,6 +297,7 @@ These keys set installation-wide policy.
 | `Widgets:IdentityTokenMaxLifetime` | `01:00:00` | Longest allowed validity (`exp − iat`) of an identity token signed by a website (1 minute – 1 day). |
 | `Widgets:AnonymousSessionsPerHourPerAddress` | `5` | New anonymous sessions per client address and hour (429 `too_many_requests`). Sessions start only when a visitor opens the chat. |
 | `Widgets:MessagesPerMinute` | `20` | Messages per visitor session and minute. |
+| `Widgets:CaseResumeWindow` | `30.00:00:00` | How long after its last activity a resolved case can still be continued by a signed-in visitor (Phase 60; 0 to 365 days). |
 
 Visitors are identified for a website by a JWT its **server** signs: HS256 with the widget's signing
 secret (shown once when the widget is created or the secret is replaced), claims `sub` (the

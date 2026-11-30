@@ -455,6 +455,99 @@ public sealed class WidgetTests
         Assert.Equal(HttpStatusCode.NotFound, (await zed.GetAsync(path)).StatusCode);
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Signed_in_visitors_see_their_cases_read_earlier_ones_and_resume_or_start_new_ones(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db);
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        using var _1 = ana;
+        var organizationId = await CreateOrganizationAsync(ana);
+        var (widgetId, secret) = await CreateWidgetAsync(ana, organizationId, responders: [anaId]);
+
+        async Task<HttpClient> IdentifiedAsync(string subject, string name)
+        {
+            var client = api.CreateHttpsClient();
+            var token = IdentityTokens.Sign(secret, widgetId, subject, name, null, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            var session = await JsonAsync(await client.PostAsJsonAsync($"/api/v1/widget/{widgetId}/sessions", new { identityToken = token, parentOrigin = Shop }, Ct));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+            return client;
+        }
+
+        async Task<List<JsonElement>> CasesAsync(HttpClient client) =>
+            (await JsonAsync(await client.GetAsync("/api/v1/widget/visitor/cases", Ct))).EnumerateArray().ToList();
+
+        using var dora = await IdentifiedAsync("customer-7", "Dora");
+        Assert.Empty(await CasesAsync(dora));
+        AssertStatus(HttpStatusCode.Created, await dora.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "q1", body = "Where is   my order?" }, Ct));
+        var first = Assert.Single(await CasesAsync(dora));
+        var firstId = first.GetProperty("conversationId").GetGuid();
+        Assert.Equal((1L, "open", "Where is my order?", true, true), (first.GetProperty("caseNumber").GetInt64(), first.GetProperty("status").GetString(),
+            first.GetProperty("title").GetString(), first.GetProperty("current").GetBoolean(), first.GetProperty("canResume").GetBoolean()));
+
+        // The team answers, keeps an internal note and resolves the case.
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{firstId}/messages", new { clientMessageId = "a1", body = "It ships today." }));
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/support/conversations/{firstId}/notes", new { body = "Internal: carrier delayed." }));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{firstId}/status", new { status = "closed" }));
+
+        // A new conversation becomes a new case; the earlier one stays in the list.
+        AssertStatus(HttpStatusCode.NoContent, await dora.PostAsync("/api/v1/widget/visitor/cases/new", null, Ct));
+        Assert.Equal(JsonValueKind.Null, (await JsonAsync(await dora.GetAsync("/api/v1/widget/visitor/conversation", Ct))).GetProperty("conversationId").ValueKind);
+        AssertStatus(HttpStatusCode.Created, await dora.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "q2", body = "Another question" }, Ct));
+        var cases = await CasesAsync(dora);
+        Assert.Equal([(2L, true, "open"), (1L, false, "closed")],
+            cases.Select(c => (c.GetProperty("caseNumber").GetInt64(), c.GetProperty("current").GetBoolean(), c.GetProperty("status").GetString())));
+        Assert.True(cases[1].GetProperty("canResume").GetBoolean());
+
+        // The earlier case's public history: messages from both sides, never the internal note.
+        var history = (await JsonAsync(await dora.GetAsync($"/api/v1/widget/visitor/cases/{firstId}/history", Ct))).GetProperty("items").EnumerateArray()
+            .Where(e => e.GetProperty("kind").GetString() == "message").Select(e => e.GetProperty("body").GetString()).ToList();
+        Assert.Equal(["Where is   my order?", "It ships today."], history);
+
+        // Resuming the resolved case makes it current; the next message reopens it.
+        AssertStatus(HttpStatusCode.NoContent, await dora.PostAsync($"/api/v1/widget/visitor/cases/{firstId}/resume", null, Ct));
+        Assert.Equal(firstId, (await JsonAsync(await dora.GetAsync("/api/v1/widget/visitor/conversation", Ct))).GetProperty("conversationId").GetGuid());
+        AssertStatus(HttpStatusCode.Created, await dora.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "q3", body = "It has not arrived." }, Ct));
+        cases = await CasesAsync(dora);
+        Assert.Equal([(1L, true, "open"), (2L, false, "open")],
+            cases.Select(c => (c.GetProperty("caseNumber").GetInt64(), c.GetProperty("current").GetBoolean(), c.GetProperty("status").GetString())));
+
+        // Someone else cannot read or resume Dora's cases; anonymous visitors have no portal.
+        using var eve = await IdentifiedAsync("customer-8", "Eve");
+        Assert.Equal("conversation_not_found", await ErrorCodeAsync(await eve.GetAsync($"/api/v1/widget/visitor/cases/{firstId}/history", Ct)));
+        Assert.Equal("conversation_not_found", await ErrorCodeAsync(await eve.PostAsync($"/api/v1/widget/visitor/cases/{firstId}/resume", null, Ct)));
+        using var anonymous = api.CreateHttpsClient();
+        anonymous.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await StartSessionAsync(anonymous, widgetId));
+        var refused = await anonymous.GetAsync("/api/v1/widget/visitor/cases", Ct);
+        Assert.Equal((HttpStatusCode.Forbidden, "widget_portal_identified_only"), (refused.StatusCode, await ErrorCodeAsync(refused)));
+        Assert.Equal("widget_portal_identified_only", await ErrorCodeAsync(await anonymous.PostAsync("/api/v1/widget/visitor/cases/new", null, Ct)));
+    }
+
+    [Fact]
+    public async Task Cases_resolved_before_the_resume_window_are_read_only()
+    {
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        await using var api = await StartAsync(db, new() { ["Widgets:CaseResumeWindow"] = "00:00:00" });
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        using var _1 = ana;
+        var organizationId = await CreateOrganizationAsync(ana);
+        var (widgetId, secret) = await CreateWidgetAsync(ana, organizationId, responders: [anaId]);
+        using var dora = api.CreateHttpsClient();
+        var token = IdentityTokens.Sign(secret, widgetId, "customer-7", "Dora", null, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        var session = await JsonAsync(await dora.PostAsJsonAsync($"/api/v1/widget/{widgetId}/sessions", new { identityToken = token, parentOrigin = Shop }, Ct));
+        dora.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+        AssertStatus(HttpStatusCode.Created, await dora.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "q1", body = "Hello" }, Ct));
+        var caseId = (await JsonAsync(await dora.GetAsync("/api/v1/widget/visitor/conversation", Ct))).GetProperty("conversationId").GetGuid();
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{caseId}/status", new { status = "closed" }));
+        AssertStatus(HttpStatusCode.NoContent, await dora.PostAsync("/api/v1/widget/visitor/cases/new", null, Ct));
+
+        var listed = Assert.Single((await JsonAsync(await dora.GetAsync("/api/v1/widget/visitor/cases", Ct))).EnumerateArray());
+        Assert.False(listed.GetProperty("canResume").GetBoolean());
+        Assert.Equal("widget_case_not_resumable", await ErrorCodeAsync(await dora.PostAsync($"/api/v1/widget/visitor/cases/{caseId}/resume", null, Ct)));
+        AssertStatus(HttpStatusCode.OK, await dora.GetAsync($"/api/v1/widget/visitor/cases/{caseId}/history", Ct));
+    }
+
     private static async Task<(Guid Id, string Secret)> CreateWidgetAsync(ApiSession owner, Guid organizationId, Guid[] responders, bool allowAnonymous = true)
     {
         var created = await JsonAsync(await owner.PostAsync($"/api/v1/organizations/{organizationId}/widgets", new { name = "Shop" }));

@@ -548,7 +548,9 @@
     "saved_reply_body_invalid": "A saved reply may contain at most 4000 characters.",
     "saved_replies_too_many": "An organization can keep at most 200 saved replies.",
     "saved_reply_not_found": "This saved reply no longer exists.",
-    "support_target_invalid": "Targets must be between 1 minute and 7 days."
+    "support_target_invalid": "Targets must be between 1 minute and 7 days.",
+    "widget_portal_identified_only": "Sign in to the website to see your earlier conversations.",
+    "widget_case_not_resumable": "This conversation was resolved too long ago to continue. Start a new one."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1310,6 +1312,27 @@
     "saveEmail": "Save",
     "emailNeeded": "Please enter an email address like name@example.org.",
     "testNote": "Test conversation: your team sees it marked Test.",
+    "portal": {
+      "open": "Your conversations",
+      "title": "Your conversations",
+      "new": "Start a new conversation",
+      "backToChat": "‹ Back to the chat",
+      "backToList": "‹ All conversations",
+      "current": "Current",
+      "continue": "Continue this conversation",
+      "readOnly": "This conversation was resolved some time ago and cannot be continued.",
+      "empty": "You have no conversations yet.",
+      "loading": "Loading…",
+      "case": "Case #{{number}}",
+      "conversation": "Conversation",
+      "history": "Earlier messages",
+      "noMessage": "(no message)",
+      "statuses": {
+        "open": "Open",
+        "pending": "Waiting for you",
+        "closed": "Resolved"
+      }
+    },
     "errors": {
       "reply_email_invalid": "Please enter an email address like name@example.org.",
       "generic": "Something went wrong. Please try again.",
@@ -1322,7 +1345,9 @@
       "widget_no_responders": "Nobody is available to answer right now.",
       "attachment_too_large": "That file is too large.",
       "attachment_type_not_allowed": "That type of file cannot be sent.",
-      "widget_test_ended": "This test has ended. Start a new one from the widget settings."
+      "widget_test_ended": "This test has ended. Start a new one from the widget settings.",
+      "widget_portal_identified_only": "Sign in to the website to see your earlier conversations.",
+      "widget_case_not_resumable": "This conversation was resolved too long ago to continue. Start a new one."
     }
   },
   "channels": {

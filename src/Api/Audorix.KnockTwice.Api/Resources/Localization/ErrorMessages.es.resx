@@ -23,6 +23,8 @@
   <data name="saved_replies_too_many" xml:space="preserve"><value>Una organización puede guardar como máximo 200 respuestas.</value></data>
   <data name="saved_reply_not_found" xml:space="preserve"><value>Esta respuesta guardada ya no existe.</value></data>
   <data name="support_target_invalid" xml:space="preserve"><value>Los objetivos deben estar entre 1 minuto y 7 días.</value></data>
+  <data name="widget_portal_identified_only" xml:space="preserve"><value>Inicia sesión en el sitio web para ver tus conversaciones anteriores.</value></data>
+  <data name="widget_case_not_resumable" xml:space="preserve"><value>Esta conversación se resolvió hace demasiado tiempo para continuarla. Empieza una nueva.</value></data>
   <data name="widget_test_needs_enabled" xml:space="preserve"><value>Activa el widget y guarda para probarlo.</value></data>
   <data name="reply_email_invalid" xml:space="preserve"><value>Escribe una dirección de correo como nombre@ejemplo.org.</value></data>
   <data name="support_capacity_invalid" xml:space="preserve"><value>La capacidad debe estar entre 1 y 50 conversaciones abiertas.</value></data>

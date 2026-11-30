@@ -256,6 +256,13 @@ inbox; responders see the conversations they take part in.
   `PUT …/support/me/availability { availability }` sets your own availability
   (`support_availability_invalid`). `PUT …/support/agents/{userId} { capacity }` sets an agent's
   capacity, 1-50 (`support_capacity_invalid`, `support_agent_not_found`; people who manage support).
+- **Customer portal (Phase 60):** visitors your server identified can list their cases
+  (`GET /api/v1/widget/visitor/cases`: `caseNumber`, `status`, `title` (their first message),
+  `lastActivityAtUtc`, `current`, `canResume`), read one (`GET …/cases/{id}/history`), make one current
+  again (`POST …/cases/{id}/resume`; a resolved case reopens with the next message;
+  `widget_case_not_resumable` after `Widgets:CaseResumeWindow`, default 30 days) or start a new case
+  (`POST …/cases/new`). Anonymous visitors get 403 `widget_portal_identified_only`. The visitor's
+  conversation endpoints work on the current case.
 - **First-response targets and metrics (Phase 59):** support conversations carry `firstResponseAtUtc`
   and, while unanswered, `firstResponseDueAtUtc` (case start plus the priority's target).
   `GET`/`PUT /api/v1/organizations/{orgId}/support/targets { low, normal, high, urgent }` (minutes,

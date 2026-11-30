@@ -132,6 +132,28 @@ internal static class WidgetEndpoints
                 view.Case is null ? null : ToResponse(view.Case)));
         }).WithSummary("The visitor's conversation (empty until the first message), newest page first; items ascending. Includes the case: reference, waiting position, who answers.");
 
+        visitor.MapGet("/cases", async (HttpContext http, VisitorService visitors, CancellationToken ct) =>
+            TypedResults.Ok((await visitors.ListCasesAsync(VisitorAuthenticationHandler.RequireVisitor(http.User), ct))
+                .Select(c => new VisitorCaseSummaryResponse(c.ConversationId, c.CaseNumber, Endpoints.BusinessEndpoints.StatusName(c.Status), c.Title,
+                    c.CreatedAtUtc, c.LastActivityAtUtc, c.Current, c.CanResume)).ToList()))
+            .WithSummary("Customer portal (Phase 60): the signed-in visitor's cases, most recent first. Visitors your server identified only (403 widget_portal_identified_only).");
+        visitor.MapGet("/cases/{conversationId:guid}/history", async (Guid conversationId, string? before, HttpContext http, VisitorService visitors, CancellationToken ct) =>
+        {
+            var page = await visitors.GetCaseHistoryAsync(VisitorAuthenticationHandler.RequireVisitor(http.User), conversationId, ConversationEndpoints.DecodeCursor(before), ct);
+            return TypedResults.Ok(new ConversationHistoryResponse(page.Items.Select(ConversationEndpoints.ToEntry).ToList(),
+                page.NextBeforeSequence is { } next ? ConversationEndpoints.EncodeCursor(next) : null, page.HasMore));
+        }).WithSummary("The public history of one of the signed-in visitor's cases, newest page first (never internal notes).");
+        visitor.MapPost("/cases/{conversationId:guid}/resume", async (Guid conversationId, HttpContext http, VisitorService visitors, CancellationToken ct) =>
+        {
+            await visitors.ResumeCaseAsync(VisitorAuthenticationHandler.RequireVisitor(http.User), conversationId, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Makes one of the signed-in visitor's cases the current conversation; a resolved case reopens with the next message. 400 widget_case_not_resumable when resolved too long ago.");
+        visitor.MapPost("/cases/new", async (HttpContext http, VisitorService visitors, CancellationToken ct) =>
+        {
+            await visitors.StartNewCaseAsync(VisitorAuthenticationHandler.RequireVisitor(http.User), ct);
+            return TypedResults.NoContent();
+        }).WithSummary("The signed-in visitor's next message starts a new case; earlier cases stay in their list.");
+
         visitor.MapPut("/reply-address", async (VisitorReplyEmailRequest request, HttpContext http, VisitorService visitors, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await visitors.SetReplyEmailAsync(VisitorAuthenticationHandler.RequireVisitor(http.User), request.Email, ct))))
             .WithSummary("Leaves an email address to be answered at (for example outside business hours). Send the first message before this.");

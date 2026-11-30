@@ -8,6 +8,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Customer portal in the widget (Release 2, Phase 60).** Customers signed in to the host website
+  see their earlier conversations in the chat, read them, continue one that is open or recently
+  resolved, or start a new conversation with its own case number.
 - **First-response targets and the supervisor view (Release 2, Phase 59).** Cases show when the
   team's first reply is due and turn red when it is overdue, with targets per priority set by owners
   and administrators. A queue panel on the support page shows waiting cases, the longest wait and

@@ -2351,6 +2351,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<Guid?>("CurrentConversationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("current_conversation_id");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(80)

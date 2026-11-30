@@ -9,6 +9,9 @@ namespace Audorix.KnockTwice.Application.Conversations;
 /// an agent (and how many are ahead), who is answering, and where they asked to be answered by email.
 /// </summary>
 /// <param name="QueuePosition">1 for the next conversation to be assigned; null unless waiting.</param>
+/// <summary>Phase 60: one of a visitor's cases with its first message (the visitor's question).</summary>
+public sealed record VisitorCaseSummary(Conversation Conversation, string? FirstMessage);
+
 public sealed record VisitorCaseView(long? CaseNumber, SupportStatus Status, UserSummary? AssignedTo, int? QueuePosition, string? ReplyEmail);
 
 public sealed partial class ConversationService
@@ -57,4 +60,22 @@ public sealed partial class ConversationService
         conversation.CaseNumber is { } number
         && long.TryParse(text.TrimStart('#'), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var wanted)
         && wanted == number;
+
+    /// <summary>
+    /// Phase 60: the visitor's cases, most recent activity first, each with its first message. Only
+    /// conversations the visitor takes part in; internal notes are never part of a conversation.
+    /// </summary>
+    public async Task<IReadOnlyList<VisitorCaseSummary>> ListVisitorCasesAsync(Guid visitorUserId, IReadOnlyList<Guid> conversationIds, CancellationToken cancellationToken)
+    {
+        var cases = new List<Conversation>();
+        foreach (var id in conversationIds)
+        {
+            var (conversation, _) = await RequireAccessAsync(visitorUserId, id, cancellationToken).ConfigureAwait(false);
+            cases.Add(conversation);
+        }
+
+        var first = await store.ListEdgeMessagesAsync(conversationIds, newest: false, cancellationToken).ConfigureAwait(false);
+        return cases.OrderByDescending(c => c.LastActivityAtUtc).ThenByDescending(c => c.Id)
+            .Select(c => new VisitorCaseSummary(c, first.GetValueOrDefault(c.Id)?.Body)).ToList();
+    }
 }
