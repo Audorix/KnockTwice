@@ -57,6 +57,7 @@ Full guide: [Deploying with Docker](https://github.com/Audorix/KnockTwice/blob/m
 
 ## Tags
 
+- `1.2.0-rc.1`: release candidate for 1.2.0 (customer support desk), for pilots; not `latest`
 - `1.1.0`: release 1.1.0
 - `latest`: the newest release
 
