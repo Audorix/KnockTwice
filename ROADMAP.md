@@ -167,7 +167,7 @@ permissions (Release 1), and visitor reconnects. The planned phases:
 | 60 | Customer portal: verified visitors see and resume their cases | **Done** |
 | 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | **Done** (live provider check deferred until an account is available) |
 
-After Phase 59 the pilot gate checks above can run.
+The pilot gate checks passed on a local installation on 2026-11-30 ([results](docs/releases/release-2-pilot-gate.md)); a pilot with real agents and visitors, and the email pilot with a real inbound provider, are still to come.
 
 ## Release 3: Mobile and shared media
 
