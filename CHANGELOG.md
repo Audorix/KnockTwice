@@ -6,6 +6,27 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ## [Unreleased]
 
+### Added
+
+- **Logging with Serilog (Release 2, Phase 62).** The API, the setup wizard and the `migrate` and
+  `grant-role` commands log through Serilog: one JSON object per line on standard output in
+  production (`Timestamp`, `Level`, `Category`, `Message`, `TraceId`, `Properties`), one line of
+  text in development. Each request gets one log line with its method, route template, status and
+  duration, so pilot problems can be traced from the `traceId` of an error response. A rolling log
+  file can be added in the `Serilog` section. The `Logging:LogLevel` keys work as before.
+
+### Changed
+
+- **Log format.** The JSON log lines have new field names (`Level`, `Category`, `Message`,
+  `Properties` instead of `LogLevel`, `Category`, `Message`, `State` and `Scopes`), and the
+  `Logging:Console:FormatterOptions` settings no longer apply. Log queries or alerts that read the
+  old fields need updating. Raw request paths are no longer logged.
+
+### Fixed
+
+- **The administration shows the full version.** A release candidate showed as `1.2.0` in the
+  administration header and overview; it now shows `1.2.0-rc.1` (`version` in `GET /api/v1/admin/overview`).
+
 ## [1.2.0-rc.1] - 2026-11-30
 
 Release candidate for Release 2 (customer support desk), for the pilot with real agents and

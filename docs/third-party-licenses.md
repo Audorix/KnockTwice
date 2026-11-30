@@ -13,21 +13,28 @@ build only), nginx (BSD-2-Clause), PostgreSQL (PostgreSQL License), Docker image
 `mcr.microsoft.com`, `node`, `nginxinc/nginx-unprivileged`, `postgres` and `axllent/mailpit`
 (development only) under their own licenses.
 
-## .NET packages in the API (29)
+## .NET packages in the API (59)
 
-Licenses: MIT (23), Apache-2.0 (4), PostgreSQL (2).
+Licenses: MIT (41), Apache-2.0 (14), PostgreSQL (2), see LICENSE.txt in the package (1), see https://github.com/dotnet/corefx/blob/master/LICENSE.TXT (1).
 
 | Package | Version | License |
 | --- | --- | --- |
+| Apache.Arrow | 22.1.0 | see LICENSE.txt in the package |
+| Azure.Core | 1.60.0 | MIT |
+| Azure.Storage.Blobs | 12.30.1 | MIT |
+| Azure.Storage.Common | 12.29.0 | MIT |
 | MailKit | 5.0.0 | MIT |
 | MessagePack | 2.5.303 | MIT |
 | MessagePack.Annotations | 2.5.303 | MIT |
 | Microsoft.AspNetCore.Authentication.Google | 10.0.15 | MIT |
 | Microsoft.AspNetCore.Authentication.MicrosoftAccount | 10.0.15 | MIT |
+| Microsoft.AspNetCore.Authentication.OpenIdConnect | 10.0.15 | MIT |
 | Microsoft.AspNetCore.DataProtection.EntityFrameworkCore | 10.0.15 | MIT |
 | Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.15 | MIT |
 | Microsoft.AspNetCore.OpenApi | 10.0.15 | MIT |
 | Microsoft.AspNetCore.SignalR.StackExchangeRedis | 10.0.15 | MIT |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.9 | MIT |
+| Microsoft.Bcl.Cryptography | 10.0.2 | MIT |
 | Microsoft.Data.Sqlite.Core | 10.0.15 | MIT |
 | Microsoft.EntityFrameworkCore | 10.0.15 | MIT |
 | Microsoft.EntityFrameworkCore.Abstractions | 10.0.15 | MIT |
@@ -36,26 +43,51 @@ Licenses: MIT (23), Apache-2.0 (4), PostgreSQL (2).
 | Microsoft.EntityFrameworkCore.Sqlite | 10.0.15 | MIT |
 | Microsoft.EntityFrameworkCore.Sqlite.Core | 10.0.15 | MIT |
 | Microsoft.Extensions.DependencyModel | 10.0.15 | MIT |
+| Microsoft.Identity.Client | 4.84.2 | MIT |
+| Microsoft.Identity.Client.Extensions.Msal | 4.84.2 | MIT |
+| Microsoft.IdentityModel.Abstractions | 8.19.2 | MIT |
+| Microsoft.IdentityModel.JsonWebTokens | 8.19.2 | MIT |
+| Microsoft.IdentityModel.Logging | 8.19.2 | MIT |
+| Microsoft.IdentityModel.Protocols | 8.19.2 | MIT |
+| Microsoft.IdentityModel.Protocols.OpenIdConnect | 8.19.2 | MIT |
+| Microsoft.IdentityModel.Tokens | 8.19.2 | MIT |
 | Microsoft.NET.StringTools | 17.6.3 | MIT |
 | Microsoft.OpenApi | 2.13.0 | MIT |
 | MimeKit.Core | 5.0.0 | MIT |
 | Npgsql | 10.0.4 | PostgreSQL |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | PostgreSQL |
 | Pipelines.Sockets.Unofficial | 2.2.8 | MIT |
+| Serilog | 4.4.1 | Apache-2.0 |
+| Serilog.AspNetCore | 10.0.0 | Apache-2.0 |
+| Serilog.Expressions | 5.1.0 | Apache-2.0 |
+| Serilog.Extensions.Hosting | 10.0.0 | Apache-2.0 |
+| Serilog.Extensions.Logging | 10.0.0 | Apache-2.0 |
+| Serilog.Formatting.Compact | 3.0.0 | Apache-2.0 |
+| Serilog.Settings.Configuration | 10.0.0 | Apache-2.0 |
+| Serilog.Sinks.Console | 6.1.1 | Apache-2.0 |
+| Serilog.Sinks.Debug | 3.0.0 | Apache-2.0 |
+| Serilog.Sinks.File | 7.0.0 | Apache-2.0 |
 | SQLitePCLRaw.bundle_e_sqlite3 | 2.1.13 | Apache-2.0 |
 | SQLitePCLRaw.core | 2.1.13 | Apache-2.0 |
 | SQLitePCLRaw.lib.e_sqlite3 | 2.1.13 | Apache-2.0 |
 | SQLitePCLRaw.provider.e_sqlite3 | 2.1.13 | Apache-2.0 |
 | StackExchange.Redis | 2.7.27 | MIT |
 | Swashbuckle.AspNetCore.SwaggerUI | 11.0.1 | MIT |
+| System.ClientModel | 1.14.0 | MIT |
+| System.IdentityModel.Tokens.Jwt | 8.19.2 | MIT |
+| System.IO.Hashing | 10.0.9 | MIT |
+| System.Memory.Data | 10.0.9 | MIT |
+| System.Security.Cryptography.ProtectedData | 4.5.0 | see https://github.com/dotnet/corefx/blob/master/LICENSE.TXT |
 
-## npm packages in the web app and website chat (27)
+## npm packages in the web app and website chat (29)
 
-Licenses: MIT (24), Unlicense (1), BSD-3-Clause (1), BSD-2-Clause (1).
+Licenses: MIT (25), SEE LICENSE IN LICENSE.md (1), Unlicense (1), BSD-3-Clause (1), BSD-2-Clause (1).
 
 | Package | Version | License |
 | --- | --- | --- |
 | @babel/runtime | 7.29.15 | MIT |
+| @dicebear/core | 11.0.0 | MIT |
+| @dicebear/styles | 11.0.0 | SEE LICENSE IN LICENSE.md |
 | @microsoft/signalr | 10.0.11 | MIT |
 | abort-controller | 3.0.0 | MIT |
 | bootstrap | 5.3.9 | MIT |

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using Audorix.KnockTwice.Application.Identity;
 using Audorix.KnockTwice.Domain.Authorization;
@@ -477,6 +478,10 @@ public sealed class AdministrationTests
             var overview = await JsonAsync(await admin.GetAsync("/api/v1/admin/overview"));
             Assert.Contains("email", overview.GetProperty("restartRequiredFor").EnumerateArray().Select(e => e.GetString()));
             Assert.Contains("queue", overview.GetProperty("restartRequiredFor").EnumerateArray().Select(e => e.GetString()));
+            // The release version as built, with a pre-release suffix such as "-rc.1" but no "+commit".
+            var version = overview.GetProperty("version").GetString()!;
+            Assert.Equal(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0], version);
+            Assert.DoesNotContain("+", version, StringComparison.Ordinal);
 
             var audit = await admin.GetAsync("/api/v1/admin/audit?action=admin.provider.");
             var auditText = await audit.Content.ReadAsStringAsync(Ct);

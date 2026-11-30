@@ -211,9 +211,37 @@ Behind a reverse proxy all clients share the proxy's IP unless `Network:TrustedP
 
 ## `Logging`
 
-Production uses the JSON console formatter (structured, UTC timestamps); Development uses
-single-line text. EF Core command logging is at `Warning`, and sensitive-data logging is never
-enabled. Standard `Logging:LogLevel:*` keys apply.
+Logs are written with [Serilog](https://serilog.net/) to standard output, where Docker, systemd or
+a log collector picks them up. EF Core command logging is at `Warning`, and sensitive-data logging
+is never enabled.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `Logging:LogLevel:Default` and `Logging:LogLevel:<category>` | `Information`; `Microsoft.AspNetCore` and `Microsoft.EntityFrameworkCore` at `Warning` | The standard level keys (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, `None`), per category prefix such as `Audorix.KnockTwice`. |
+| `Logging:Console:FormatterName` | `json` (`simple` in `appsettings.Development.json`) | `json`: one JSON object per line with `Timestamp` (UTC), `Level`, `Category`, `Message`, `Exception`, `TraceId`, `SpanId` and `Properties`. `simple`: one line of text. |
+| `Logging:Requests:Enabled` | `true` | One line per request: method, route template (for example `/api/v1/conversations/{conversationId:guid}`), status and duration. Server errors at `Error`, health checks at `Debug`, the rest at `Information` (category `Serilog.AspNetCore.RequestLoggingMiddleware`). |
+| `Serilog` section | (none) | Extra Serilog settings in the usual `Serilog.Settings.Configuration` form; only the bundled console and file sinks are available. Its `MinimumLevel` takes precedence over `Logging:LogLevel`. |
+
+Logs name requests by method and route template only, never by the raw path or query string,
+which can hold ids and addresses; message text, tokens and secrets are not logged. The `TraceId`
+of a request's log lines is the middle part of the `traceId` in its error responses
+(`00-<TraceId>-<span>-00`), so a reported error can be found in the log.
+
+**Log file.** To also keep a rolling file (for example in the data volume of the Docker images),
+add a file sink:
+
+```json
+"Serilog": {
+  "WriteTo": [
+    { "Name": "File", "Args": { "path": "/app/data/logs/knocktwice-.log", "rollingInterval": "Day", "retainedFileCountLimit": 14 } }
+  ]
+}
+```
+
+or as environment variables: `Serilog__WriteTo__0__Name=File`,
+`Serilog__WriteTo__0__Args__path=/app/data/logs/knocktwice-.log`,
+`Serilog__WriteTo__0__Args__rollingInterval=Day`, `Serilog__WriteTo__0__Args__retainedFileCountLimit=14`.
+The file sink writes text lines in the server's local time.
 
 ## `Realtime`
 

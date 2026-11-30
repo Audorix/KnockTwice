@@ -221,9 +221,11 @@ public static class ChatXApiComposition
 
     internal static WebApplication UseChatXForwardedHeaders(this WebApplication app) => NetworkSettings.UseForwardedHeadersFrom(app);
 
-    /// <summary>Localization, problem responses and security headers; the start of both pipelines.</summary>
+    /// <summary>Request log, localization, problem responses and security headers; the start of both pipelines.</summary>
     internal static WebApplication UseChatXRequestBasics(this WebApplication app)
     {
+        // Outermost, so the logged status is the one the client got (after error handling).
+        app.UseChatXRequestLogging();
         // Localization first so error responses produced further out use the request language.
         app.UseRequestLocalization();
         app.UseExceptionHandler();

@@ -152,7 +152,7 @@ administrators: see [installation.md](installation.md#administrators).
 
 | Task | Command |
 | --- | --- |
-| Logs | `docker compose -f docker/compose.production.yaml --env-file docker/.env.production logs -f api` |
+| Logs | `docker compose -f docker/compose.production.yaml --env-file docker/.env.production logs -f api` (JSON lines; for a rolling log file in the data volume see [Logging](development/configuration.md#logging)) |
 | Health | `curl -fsS https://chat.example.org/health/ready` |
 | Stop (keeps data) | `docker compose -f docker/compose.production.yaml --env-file docker/.env.production down` |
 

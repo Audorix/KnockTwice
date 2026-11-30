@@ -13,18 +13,10 @@ internal sealed class ChatXExceptionHandler(
     IProblemDetailsService problemDetails,
     ILogger<ChatXExceptionHandler> logger) : IExceptionHandler
 {
-    private static readonly string[] KnownMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+    // Logs name the request by method and route template only (see RequestLogText).
+    private static string MethodOf(HttpContext httpContext) => RequestLogText.MethodOf(httpContext);
 
-    /// <summary>
-    /// The HTTP method for logs, as one of the known names. Logs never carry text taken from the
-    /// request, so a caller cannot forge or inject log lines (and paths can hold ids or addresses).
-    /// </summary>
-    private static string MethodOf(HttpContext httpContext) =>
-        KnownMethods.FirstOrDefault(m => string.Equals(m, httpContext.Request.Method, StringComparison.OrdinalIgnoreCase)) ?? "OTHER";
-
-    /// <summary>The matched endpoint's route template (for example <c>/api/v1/conversations/{conversationId}</c>), never the raw path.</summary>
-    private static string RouteOf(HttpContext httpContext) =>
-        (httpContext.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(no matching endpoint)";
+    private static string RouteOf(HttpContext httpContext) => RequestLogText.RouteOf(httpContext);
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {

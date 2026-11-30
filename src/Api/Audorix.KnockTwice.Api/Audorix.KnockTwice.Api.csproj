@@ -33,6 +33,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
     <!-- Optional scale-out (Phase 21): only used when ScaleOut:Redis is configured. -->
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
+    <!-- Logging: console JSON or text, optional sinks from the "Serilog" section, request log. -->
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Expressions" />
   </ItemGroup>
 
   <ItemGroup>

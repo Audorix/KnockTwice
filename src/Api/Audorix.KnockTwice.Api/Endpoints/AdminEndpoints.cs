@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Security.Cryptography;
 using Audorix.KnockTwice.Api.Administration;
@@ -35,6 +36,25 @@ internal sealed record StorageMigrationRollbackRequest(Guid ReverseCopyJobId);
 /// </summary>
 internal static class AdminEndpoints
 {
+    /// <summary>
+    /// The release version with any pre-release suffix (<c>1.2.0-rc.1</c>), from the informational
+    /// version without its build metadata (the <c>+commit</c> the SDK appends).
+    /// </summary>
+    internal static readonly string ProductVersion = ReadProductVersion();
+
+    private static string ReadProductVersion()
+    {
+        var assembly = typeof(AdminEndpoints).Assembly;
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            var plus = informational.IndexOf('+', StringComparison.Ordinal);
+            return plus >= 0 ? informational[..plus] : informational;
+        }
+
+        return assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    }
+
     public static RouteGroupBuilder MapAdminEndpoints(this RouteGroupBuilder v1)
     {
         var admin = v1.MapGroup("/admin").WithTags("Administration");
@@ -602,7 +622,7 @@ internal static class AdminEndpoints
         var organizations = await directory.SearchOrganizationsAsync(null, 0, 1, ct);
         return TypedResults.Ok(new AdminOverviewResponse(
             installation?.Id,
-            typeof(AdminEndpoints).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
+            ProductVersion,
             environment.EnvironmentName,
             users.Total,
             disabled.Total,

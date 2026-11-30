@@ -17,6 +17,7 @@ internal static class ChatXProgram
             var builder = WebApplication.CreateBuilder(args);
             builder.AddChatXSettingsFile();
             builder.AddDatabaseConnectionSecretFile();
+            builder.AddChatXLogging();
 
             if (ChatXSettingsFile.IsSetupRequired(builder.Configuration) && !ChatXHost.IsCommand(args))
             {
