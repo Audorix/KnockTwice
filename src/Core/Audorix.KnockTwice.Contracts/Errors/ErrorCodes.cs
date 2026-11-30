@@ -29,7 +29,8 @@ public static class ErrorCodes
     public const string RegistrationDisabled = "registration_disabled";
     public const string CaptchaFailed = "captcha_failed";
     public const string CaptchaUnavailable = "captcha_unavailable";
-    public const string EmailUnavailable = "email_unavailable";
+    /// <summary>The outgoing mail service did not accept a message (the code clients see stays <c>email_unavailable</c>).</summary>
+    public const string MailDeliveryUnavailable = "email_unavailable";
     public const string ExternalProviderNotEnabled = "external_provider_not_enabled";
     public const string SessionNotFound = "session_not_found";
 

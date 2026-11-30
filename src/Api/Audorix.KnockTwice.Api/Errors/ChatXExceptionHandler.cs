@@ -55,7 +55,7 @@ internal sealed class ChatXExceptionHandler(
             ApplicationRuleException rule => (StatusCodes.Status400BadRequest, rule.Code),
             DomainRuleException rule => (StatusCodes.Status400BadRequest, rule.Code),
             AntiforgeryValidationException => (StatusCodes.Status400BadRequest, ErrorCodes.CsrfTokenInvalid),
-            EmailDeliveryException => (StatusCodes.Status503ServiceUnavailable, ErrorCodes.EmailUnavailable),
+            EmailDeliveryException => (StatusCodes.Status503ServiceUnavailable, ErrorCodes.MailDeliveryUnavailable),
             BadHttpRequestException bad => (bad.StatusCode, ErrorCodes.BadRequest),
             _ => (StatusCodes.Status500InternalServerError, ErrorCodes.InternalError),
         };
