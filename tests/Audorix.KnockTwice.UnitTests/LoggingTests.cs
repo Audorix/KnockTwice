@@ -81,6 +81,22 @@ public sealed class LoggingTests
         Assert.True(properties.ContainsKey("RoutePattern"));
     }
 
+    [Theory]
+    [InlineData("/health/ready", 503, false, LogEventLevel.Debug)]
+    [InlineData("/health/live", 200, false, LogEventLevel.Debug)]
+    [InlineData("/health/ready", 500, true, LogEventLevel.Error)]
+    [InlineData("/api/v1/conversations", 503, false, LogEventLevel.Error)]
+    [InlineData("/api/v1/conversations", 500, true, LogEventLevel.Error)]
+    [InlineData("/api/v1/conversations", 404, false, LogEventLevel.Information)]
+    [InlineData("/healthy-looking/path", 503, false, LogEventLevel.Error)]
+    public void Request_lines_are_errors_for_server_failures_but_health_checks_stay_at_debug(string path, int status, bool threw, LogEventLevel expected)
+    {
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        context.Request.Path = path;
+        context.Response.StatusCode = status;
+        Assert.Equal(expected, ChatXLogging.RequestLevel(context, threw ? new InvalidOperationException("boom") : null));
+    }
+
     private static string Render(string template, string messageTemplate, params object[] values)
     {
         var parser = new Serilog.Parsing.MessageTemplateParser();

@@ -97,13 +97,21 @@ internal static class ChatXLogging
                 new LogEventProperty("StatusCode", new ScalarValue(status)),
                 new LogEventProperty("Elapsed", new ScalarValue(elapsed)),
             ];
-            options.GetLevel = static (context, _, exception) =>
-                exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError ? LogEventLevel.Error
-                : context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) ? LogEventLevel.Debug
-                : LogEventLevel.Information;
+            options.GetLevel = static (context, _, exception) => RequestLevel(context, exception);
         });
         return app;
     }
+
+    /// <summary>
+    /// The level of a request's log line. Health checks are polled all the time and answer 503 by
+    /// design while the API is not ready (during setup, before <c>migrate</c>), so they stay at
+    /// Debug unless they throw; other server errors are logged at Error.
+    /// </summary>
+    internal static LogEventLevel RequestLevel(HttpContext context, Exception? exception) =>
+        exception is not null ? LogEventLevel.Error
+        : context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) ? LogEventLevel.Debug
+        : context.Response.StatusCode >= StatusCodes.Status500InternalServerError ? LogEventLevel.Error
+        : LogEventLevel.Information;
 
     /// <summary>Removes the raw request path that ASP.NET Core adds to its request scope.</summary>
     private sealed class DropRawRequestPath : ILogEventEnricher

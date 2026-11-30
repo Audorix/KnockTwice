@@ -6,6 +6,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ## [Unreleased]
 
+### Fixed
+
+- **Health checks no longer log errors while the API is not ready.** A `/health/ready` probe that
+  answered 503 during setup or before `migrate` was logged at `Error` in the request log; health
+  checks are now always logged at `Debug` unless they fail with an exception.
+
+## [1.2.0] - 2026-11-30
+
+Release 2: the customer support desk. Tagged on the same commit as `1.2.0-rc.2`, with the changes
+listed under the two release candidates below. The email pilot ships switched off.
+
 ## [1.2.0-rc.2] - 2026-11-30
 
 Second release candidate for Release 2, for the pilot: adds logging with Serilog, so problems
@@ -806,7 +817,8 @@ First public release. Delivery records for each phase are in [docs/releases](doc
 - **Data deletion:** account deletion and data-retention policies are still to be decided
   (delivered in Phase 13, see Unreleased).
 
-[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.2...HEAD
+[Unreleased]: https://github.com/Audorix/KnockTwice/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Audorix/KnockTwice/compare/v1.1.0...v1.2.0
 [1.2.0-rc.2]: https://github.com/Audorix/KnockTwice/compare/v1.2.0-rc.1...v1.2.0-rc.2
 [1.2.0-rc.1]: https://github.com/Audorix/KnockTwice/compare/v1.1.0...v1.2.0-rc.1
 [1.1.0]: https://github.com/Audorix/KnockTwice/compare/v1.0.0...v1.1.0
