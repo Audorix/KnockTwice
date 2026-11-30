@@ -122,7 +122,8 @@ describe('My profile (redesign 2026-11)', () => {
       'PUT /api/v1/users/me/links': (init) => {
         const body = JSON.parse(String(init?.body)) as { links: typeof stored };
         saves.push(body.links);
-        if (body.links.some((l) => l.platform === 'linkedin' && !l.url.includes('linkedin.com'))) {
+        const host = (url: string) => { try { return new URL(url).hostname; } catch { return ''; } };
+        if (body.links.some((l) => l.platform === 'linkedin' && host(l.url) !== 'linkedin.com' && !host(l.url).endsWith('.linkedin.com'))) {
           return json(400, { code: 'validation_failed', errors: { 'links[1].url': ['link_url_platform'] } });
         }
         stored = body.links;

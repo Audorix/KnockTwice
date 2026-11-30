@@ -67,7 +67,8 @@ internal sealed class TurnstileCaptchaVerifier(HttpClient http, IOptions<Captcha
             // Bind the token to the operation it was issued for when the widget declared an action.
             if (!string.IsNullOrEmpty(result.Action) && !string.Equals(result.Action, action, StringComparison.Ordinal))
             {
-                logger.LogInformation("Turnstile token action {Actual} did not match {Expected}.", result.Action, action);
+                // The values are not logged: one comes from the provider's response.
+                logger.LogInformation("Turnstile token was issued for a different action.");
                 return CaptchaOutcome.Failed;
             }
 

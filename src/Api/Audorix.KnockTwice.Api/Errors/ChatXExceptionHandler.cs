@@ -13,12 +13,25 @@ internal sealed class ChatXExceptionHandler(
     IProblemDetailsService problemDetails,
     ILogger<ChatXExceptionHandler> logger) : IExceptionHandler
 {
+    private static readonly string[] KnownMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+    /// <summary>
+    /// The HTTP method for logs, as one of the known names. Logs never carry text taken from the
+    /// request, so a caller cannot forge or inject log lines (and paths can hold ids or addresses).
+    /// </summary>
+    private static string MethodOf(HttpContext httpContext) =>
+        KnownMethods.FirstOrDefault(m => string.Equals(m, httpContext.Request.Method, StringComparison.OrdinalIgnoreCase)) ?? "OTHER";
+
+    /// <summary>The matched endpoint's route template (for example <c>/api/v1/conversations/{conversationId}</c>), never the raw path.</summary>
+    private static string RouteOf(HttpContext httpContext) =>
+        (httpContext.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(no matching endpoint)";
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
         {
             // The client went away; nothing useful can be written.
-            logger.LogDebug("Request {Method} {Path} was cancelled by the client.", httpContext.Request.Method, httpContext.Request.Path);
+            logger.LogDebug("Request {Method} {Route} was cancelled by the client.", MethodOf(httpContext), RouteOf(httpContext));
             httpContext.Response.StatusCode = 499;
             return true;
         }
@@ -51,7 +64,7 @@ internal sealed class ChatXExceptionHandler(
             and not DependencyUnavailableException and not Infrastructure.AI.AiTranslationUnavailableException)
         {
             // Server-side log keeps the exception for diagnosis; the response never does.
-            logger.LogError(exception, "Unhandled exception while processing {Method} {Path}.", httpContext.Request.Method, httpContext.Request.Path);
+            logger.LogError(exception, "Unhandled exception while processing {Method} {Route}.", MethodOf(httpContext), RouteOf(httpContext));
         }
         else
         {
