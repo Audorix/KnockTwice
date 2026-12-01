@@ -168,12 +168,29 @@ permissions (Release 1), and visitor reconnects. The planned phases:
 | 61 | Email pilot: inbound email intake and threaded replies (needs an inbound email provider account) | **Done** (live provider check deferred until an account is available) |
 | 62 | Logging for the pilot: Serilog with JSON lines on standard output, a request log by route template, trace ids that match error responses, an optional rolling log file | **Done** |
 
-The pilot gate checks passed on a local installation on 2026-11-30 ([results](docs/releases/release-2-pilot-gate.md)); a pilot with real agents and visitors, and the email pilot with a real inbound provider, are still to come. Release candidates `v1.2.0-rc.1` and `v1.2.0-rc.2` (with Phase 62 logging) were tagged on 2026-11-30.
+The pilot gate checks passed on a local installation on 2026-11-30 ([results](docs/releases/release-2-pilot-gate.md)). Release candidates `v1.2.0-rc.1` and `v1.2.0-rc.2` (with Phase 62 logging) were tagged on 2026-11-30.
 
-**Released as 1.2.0 on 2026-11-30** (tag `v1.2.0`, the `v1.2.0-rc.2` commit). The email pilot ships
-switched off and is turned on once an inbound email provider account is available. Fixes found in
-use go into 1.2.x patch releases: 1.2.1 (same day) carries the correct version number, the first
-Docker images of 1.2, and health checks logged at `Debug`.
+**Released as 1.2.0 on 2026-11-30** (tag `v1.2.0`, the `v1.2.0-rc.2` commit, which still reports
+`1.2.0-rc.2`). **1.2.1** followed the same day with the correct version number, the first Docker
+images of 1.2 (`ikemyle/knocktwice-api:1.2.1`, `ikemyle/knocktwice-web:1.2.1`, also `latest`) and
+health checks logged at `Debug`. Use 1.2.1, not 1.2.0.
+
+**Pilot on 1.2.1** (from 2026-12-01, about two weeks, until mid-December 2026):
+
+1. Install 1.2.1 for a few real agents and one real website, with PostgreSQL and HTTPS as in
+   [Deploying with Docker](docs/deployment-docker.md), and keep the JSON logs.
+2. Check in real use what the local pilot gate checked: setup and the install check, after-hours
+   intake, visitor reconnects on phones and real networks, handoffs, capacity limits and two agents
+   picking up at once. Track first-response time, queue abandonment and successful handoffs on the
+   supervisor view.
+3. For each problem, find the request in the log by the `traceId` of the error response, fix it in
+   a 1.2.x patch release, and move the pilot to that release. No new features in the meantime.
+4. The pilot is done when two weeks pass without a problem that blocks agents or visitors. Record
+   the results next to the [pilot gate results](docs/releases/release-2-pilot-gate.md); Release 3
+   starts after that.
+
+The email pilot ships switched off and is tried with a real inbound provider once an account is
+available; it does not hold up the pilot.
 
 ## Release 3: Mobile and shared media
 
