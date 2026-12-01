@@ -103,7 +103,9 @@ Run it when an account exists, on a throwaway installation (for example the quic
 4. Send a message with an attachment, download it as the other participant and compare the bytes;
    delete the message and confirm the blob is removed from the container.
 5. Optionally, run a storage migration Local -> Azure Blob -> Local with cutover and rollback
-   (Phase 50) to cover the migration paths on Azure.
+   (Phase 50) to cover the migration paths on Azure. On 2026-12-01 these paths ran against the
+   Azurite emulator ([Release 1 release checks](release-1-release-checks.md)); a real account is
+   still to be checked.
 6. Record the date and results here, and mark the Azure item in `ROADMAP.md` as done.
 
 ## Operational references

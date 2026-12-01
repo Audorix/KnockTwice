@@ -36,6 +36,9 @@ attachment IDs remain unchanged.
 
 The old provider's objects are never deleted automatically; see [Source cleanup](#source-cleanup).
 
+A switch that is still running (its request is verifying the files) is never reset by the worker;
+the request checks that the job is still switching before it changes the provider setting.
+
 If the process exits during the provider-setting change, the background worker reconciles the
 durable transition state with the configured provider on restart and either completes or releases
 the cutover gate.

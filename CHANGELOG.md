@@ -6,6 +6,27 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ## [Unreleased]
 
+### Fixed
+
+- **Storage migration to S3.** Copy jobs to S3-compatible storage failed for every file: the
+  upload disposed the stream whose checksum the copy verifies afterwards. Copies to Local and Azure
+  Blob were not affected.
+- **Storage switch kept on track.** While a cutover or rollback verified the copied files, the
+  background worker could take it for an interrupted switch and reset the job. The provider
+  setting still changed, but uploads were not paused for the restart and the switch could no longer
+  be rolled back from the job. A running switch is now left alone.
+- **Interrupted copy jobs resume within minutes.** After the API stopped during a copy, the job
+  waited up to 30 minutes before continuing. Leases are now 2 minutes and renewed while a file is
+  copied, so a long file is not taken over by another worker.
+
+### Changed
+
+- **Failed files are named.** A copy job's report and the administration page list the files
+  that could not be copied (up to 20), with the error. They stay on the source and are still
+  served from there.
+- **Permission changes in the audit log say where they apply.** Role and group changes record the
+  scope (installation, organization or workspace) and the organization and workspace.
+
 ## [1.2.1] - 2026-11-30
 
 Patch release for 1.2.0, and the first 1.2 release with Docker images: builds of the `v1.2.0` tag

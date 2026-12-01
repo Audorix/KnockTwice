@@ -41,7 +41,9 @@ Make Knock Twice easier to set up and give teams the tools to write clear busine
 ### Implementation sequence and current status
 
 Release 1 is complete except for one deferred check, the live Azure Blob test (see the end of this
-section). The rich-text/code-editor slice is implemented (Phase 19), and locally
+section). The migration and support layout release checks ran on 2026-12-01
+([results](docs/releases/release-1-release-checks.md)); the migration check found four defects in
+storage copying and switching, which are fixed. The rich-text/code-editor slice is implemented (Phase 19), and locally
 generated avatars are available (Phase 44). The owner/admin setup checklist guides people to
 branding, the default workspace, and team invitations/roles (Phase 30); verified domains and
 optional organization SSO are implemented (Phases 31-34). Group-based scoped permissions now cover
@@ -71,8 +73,10 @@ both directions for channels and direct conversations, a no-backplane negative c
 stop with reconnect and catch-up (Phase 52 notes).
 
 **Deferred:** the live Azure Blob check (connection test and attachment write/read/delete against a
-real Azure container) waits for an Azure account; the procedure is in the Phase 51 notes. All other
-Release 1 work and release checks are done. Release 1 is complete except for this deferred check.
+real Azure container) waits for an Azure account; the procedure is in the Phase 51 notes. The
+migration paths ran on the Azurite emulator on 2026-12-01. All four Release 1 release checks have
+passed (editor 2026-11-28, multi-node 2026-11-29, migration and support layout 2026-12-01). Release 1
+is complete except for this deferred check.
 
 The desktop support chat layout is included in Release 1. The current implementation adds a
 per-chat maximize/restore control to the two- and four-chat workspace, preserves the pane assignments

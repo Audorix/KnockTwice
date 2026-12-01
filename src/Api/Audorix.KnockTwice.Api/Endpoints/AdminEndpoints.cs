@@ -183,10 +183,12 @@ internal static class AdminEndpoints
                     throw new ConflictException("storage_migration_reconciliation_required");
                 await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
                 var referencesMoved = await MoveProviderReferencesAsync(db, job.SourceProvider, job.DestinationProvider, providers.DefaultProvider, ct).ConfigureAwait(false);
+                // The job must still be ours before the provider setting changes.
+                if (await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.State == "CuttingOver")
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "AwaitingRestart").SetProperty(x => x.UpdatedAtUtc, DateTimeOffset.UtcNow), ct).ConfigureAwait(false) != 1)
+                    throw new ConflictException("storage_migration_not_ready_for_cutover");
                 await SaveStorageProviderAsync(settings, http.User.RequireUserId(), job.DestinationProvider, ct).ConfigureAwait(false);
                 providerSettingSaved = true;
-                await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.State == "CuttingOver")
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "AwaitingRestart").SetProperty(x => x.UpdatedAtUtc, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
                 await audit.RecordAsync(AuditActions.StorageMigrationCutover, http.User.RequireUserId(), "storage_migration", jobId.ToString("D"),
                     new Dictionary<string, object?> { ["sourceProvider"] = job.SourceProvider, ["destinationProvider"] = job.DestinationProvider, ["referencesMoved"] = referencesMoved },
                     cancellationToken: ct).ConfigureAwait(false);
@@ -223,10 +225,11 @@ internal static class AdminEndpoints
                     throw new ConflictException("storage_migration_reconciliation_required");
                 await using var transaction = await db.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
                 var referencesMoved = await MoveProviderReferencesAsync(db, job.DestinationProvider, job.SourceProvider, providers.DefaultProvider, ct).ConfigureAwait(false);
+                if (await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.State == "RollbackCuttingOver")
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "RollbackAwaitingRestart").SetProperty(x => x.UpdatedAtUtc, DateTimeOffset.UtcNow), ct).ConfigureAwait(false) != 1)
+                    throw new ConflictException("storage_migration_not_ready_for_rollback");
                 await SaveStorageProviderAsync(settings, http.User.RequireUserId(), job.SourceProvider, ct).ConfigureAwait(false);
                 providerSettingSaved = true;
-                await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.State == "RollbackCuttingOver")
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "RollbackAwaitingRestart").SetProperty(x => x.UpdatedAtUtc, DateTimeOffset.UtcNow), ct).ConfigureAwait(false);
                 await audit.RecordAsync(AuditActions.StorageMigrationRollback, http.User.RequireUserId(), "storage_migration", jobId.ToString("D"),
                     new Dictionary<string, object?> { ["reverseCopyJobId"] = request.ReverseCopyJobId, ["restoredProvider"] = job.SourceProvider, ["referencesMoved"] = referencesMoved },
                     cancellationToken: ct).ConfigureAwait(false);
@@ -761,6 +764,11 @@ internal static class AdminEndpoints
         var counts = await db.AttachmentStorageMigrationFiles.AsNoTracking().Where(x => x.JobId == job.Id)
             .GroupBy(x => x.State).Select(g => new { State = g.Key, Count = g.LongCount() }).ToListAsync(ct).ConfigureAwait(false);
         long Count(string state) => counts.FirstOrDefault(x => x.State == state)?.Count ?? 0;
+        // Failed files stay on the source and keep being served from it; the report names them.
+        List<StorageMigrationFailedItem> failedItems = Count("Failed") == 0 ? [] : await db.AttachmentStorageMigrationFiles.AsNoTracking()
+            .Where(x => x.JobId == job.Id && x.State == "Failed").OrderBy(x => x.Id).Take(20)
+            .Select(x => new StorageMigrationFailedItem(x.AttachmentId, x.FileName, x.Size, x.Attempts, x.LastError))
+            .ToListAsync(ct).ConfigureAwait(false);
         return new
         {
             job.Id, job.SourceProvider, job.DestinationProvider, job.State, job.CreatedAtUtc, job.UpdatedAtUtc, job.LastError,
@@ -771,8 +779,12 @@ internal static class AdminEndpoints
             PendingFiles = Count("Pending") + Count("Copying"),
             SourceCleanupAvailableAtUtc = job.State == "CutoverComplete" ? SourceCleanupAvailableAt(job, settings) : (DateTimeOffset?)null,
             SourceDeletedFiles = Count("SourceDeleted"), SourceKeptFiles = Count("SourceKept"), SourceCleanupFailedFiles = Count("SourceCleanupFailed"),
+            FailedItems = failedItems,
         };
     }
+
+    /// <summary>A file a copy job could not copy (up to 20 per job in the report).</summary>
+    private sealed record StorageMigrationFailedItem(Guid AttachmentId, string FileName, long Size, int Attempts, string? Error);
 
     /// <summary>The rollback window starts when the cutover completes (the job's last state change).</summary>
     private static DateTimeOffset SourceCleanupAvailableAt(AttachmentStorageMigrationJob job, AttachmentSettings settings) =>

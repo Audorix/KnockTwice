@@ -104,6 +104,49 @@ public sealed class AdministrationTests
     }
 
     [Fact]
+    public async Task Only_users_granted_messages_translate_can_translate_and_deny_takes_it_away()
+    {
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        await using var api = await StartAsync(db);
+        var (admin, adminId) = await SignedInAsync(api, "translate-admin@example.org", "Translate Admin");
+        var (ana, anaId) = await SignedInAsync(api, "translate-ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "translate-ben@example.org", "Ben");
+        using var _1 = admin; using var _2 = ana; using var _3 = ben;
+        await GrantAsync(api, adminId, Roles.InstallationAdministrator);
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var conversationId = (await JsonAsync(await ana.PostAsync("/api/v1/conversations/direct", new { userId = benId }))).GetProperty("id").GetGuid();
+        var sent = await ana.PostAsync($"/api/v1/conversations/{conversationId}/messages", new { clientMessageId = "translate-1", body = "Hola, ¿cómo estás?" });
+        AssertStatus(HttpStatusCode.Created, sent);
+        var messageId = (await JsonAsync(sent)).GetProperty("id").GetGuid();
+        var translate = $"/api/v1/conversations/{conversationId}/messages/{messageId}/translate";
+
+        // Unassigned: refused before any text could reach a provider.
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.PostAsync(translate, new { targetLanguage = "en" })).StatusCode);
+
+        async Task<Guid> GroupWithRoleAsync(string name, string effect)
+        {
+            var role = await admin.PostAsync("/api/v1/admin/access-control/roles", new { name, permissions = new[] { new { key = "messages.translate", effect } } });
+            AssertStatus(HttpStatusCode.Created, role);
+            var group = await admin.PostAsync("/api/v1/admin/access-control/groups", new { name = name + " users", description = "" });
+            AssertStatus(HttpStatusCode.Created, group);
+            var (roleId, groupId) = ((await JsonAsync(role)).GetProperty("id").GetGuid(), (await JsonAsync(group)).GetProperty("id").GetGuid());
+            AssertStatus(HttpStatusCode.OK, await admin.PostAsync($"/api/v1/admin/access-control/roles/{roleId}/groups/{groupId}"));
+            AssertStatus(HttpStatusCode.OK, await admin.PostAsync($"/api/v1/admin/access-control/groups/{groupId}/members/{benId}"));
+            return groupId;
+        }
+
+        // Granted: the permission check passes (no provider is configured in this test, so the request stops there).
+        await GroupWithRoleAsync("Translators", "allow");
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await ben.PostAsync(translate, new { targetLanguage = "en" })).StatusCode);
+        Assert.Contains("messages.translate", (await JsonAsync(await ben.GetAsync("/api/v1/users/me"))).GetProperty("permissions").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await ana.PostAsync(translate, new { targetLanguage = "en" })).StatusCode);
+
+        // Denied through another group: Deny wins over the grant.
+        await GroupWithRoleAsync("No translation", "deny");
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.PostAsync(translate, new { targetLanguage = "en" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Effective_access_review_supports_organization_and_workspace_contexts()
     {
         await using var db = await TestDatabase.CreateAsync("Sqlite");
@@ -159,6 +202,20 @@ public sealed class AdministrationTests
         Assert.Equal("workspace", workspaceReview.GetProperty("scope").GetString());
         Assert.Contains(workspaceReview.GetProperty("groups").EnumerateArray(), item => item.GetProperty("scope").GetString() == "workspace" && item.GetProperty("name").GetString() == "Channel team");
         Assert.Equal("allowed", workspaceReview.GetProperty("permissions").EnumerateArray().Single(item => item.GetProperty("key").GetString() == "channels.create").GetProperty("outcome").GetString());
+
+        // The audit log says where each permission change applies.
+        var audit = (await JsonAsync(await admin.GetAsync("/api/v1/admin/audit?limit=200"))).GetProperty("items").EnumerateArray()
+            .Where(entry => entry.GetProperty("action").GetString()!.StartsWith("admin.access_", StringComparison.Ordinal))
+            .Select(entry => (Action: entry.GetProperty("action").GetString(), Target: entry.GetProperty("targetId").GetString(), Details: JsonDocument.Parse(entry.GetProperty("details").GetString()!).RootElement))
+            .ToList();
+        string? Detail(JsonElement details, string name) => details.TryGetProperty(name, out var value) ? value.GetString() : null;
+        var orgRoleCreated = audit.Single(entry => entry.Action == "admin.access_role.created" && entry.Target == orgRoleId.ToString());
+        Assert.Equal(("organization", organizationId.ToString(), null), (Detail(orgRoleCreated.Details, "scope"), Detail(orgRoleCreated.Details, "organizationId"), Detail(orgRoleCreated.Details, "workspaceId")));
+        var orgMemberAdded = audit.Single(entry => entry.Action == "admin.access_group.member_added" && entry.Target == orgGroupId.ToString());
+        Assert.Equal(("organization", organizationId.ToString()), (Detail(orgMemberAdded.Details, "scope"), Detail(orgMemberAdded.Details, "organizationId")));
+        var workspaceRoleAssigned = audit.Single(entry => entry.Action == "admin.access_role.assigned" && entry.Target == workspaceGroupId.ToString());
+        Assert.Equal(("workspace", organizationId.ToString(), workspaceId.ToString()),
+            (Detail(workspaceRoleAssigned.Details, "scope"), Detail(workspaceRoleAssigned.Details, "organizationId"), Detail(workspaceRoleAssigned.Details, "workspaceId")));
     }
 
     [Theory]

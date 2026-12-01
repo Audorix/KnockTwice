@@ -7,7 +7,8 @@ an incomplete or previous copy.
 
 The worker copies one attachment at a time. It checks that the source metadata still matches the
 snapshot, streams the bytes to the destination, verifies size and SHA-256 on both the source stream
-and destination readback, then records the result. Transient failures retry with capped exponential
+and destination readback, then records the result (the checksum is kept outside the uploaded
+stream, which an S3 upload disposes). Transient failures retry with capped exponential
 backoff up to five attempts. Administrators can view recent job progress and pause or resume active
 jobs. Job and per-file state are stored in the database, and worker leases allow recovery after an
 API process exits.
@@ -26,3 +27,14 @@ Endpoints require `providers.manage`:
 - `POST /api/v1/admin/storage-migrations/{jobId}/resume` resumes a paused job.
 
 SQLite and PostgreSQL each receive a Phase 48 migration that adds the job and per-file tables.
+
+## Changes after the release check (2026-12-01)
+
+- Job and file leases last 2 minutes and are renewed every 30 seconds while a file is copied, so
+  after a process exit the job continues within about 2 minutes (it waited up to 30 minutes
+  before). A file another worker is still copying is left to it.
+- Copying to S3-compatible storage works again: it failed for every file before.
+- A job response lists up to 20 failed files (`failedItems`: attachment id, file name, size,
+  attempts, error); the admin page shows them.
+
+See [Release 1 release checks](release-1-release-checks.md).

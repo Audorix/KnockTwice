@@ -104,6 +104,8 @@ export interface StorageMigrationJob {
   /** While the cutover is complete: when the rollback window ends and the source copies may be removed. */
   sourceCleanupAvailableAtUtc: string | null;
   sourceDeletedFiles: number; sourceKeptFiles: number; sourceCleanupFailedFiles: number;
+  /** Files the job could not copy (at most 20); they stay on the source and are still served from there. */
+  failedItems?: { attachmentId: string; fileName: string; size: number; attempts: number; error: string | null }[];
 }
 
 export interface AuditEntry {

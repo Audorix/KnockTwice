@@ -74,6 +74,30 @@ describe('AdminPage', () => {
     expect(screen.queryByRole('button', { name: 'Remove copies from Local' })).not.toBeInTheDocument();
   });
 
+  it('names the files a copy job could not copy and says they stay on the source', async () => {
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/admin/storage-migrations': () => json(200, [{
+        id: 'job-2', sourceProvider: 'Local', destinationProvider: 'AzureBlob', state: 'CompletedWithErrors', totalFiles: 30, copiedFiles: 27, failedFiles: 3,
+        skippedFiles: 0, pendingFiles: 0, createdAtUtc: '2026-12-01T10:00:00Z', updatedAtUtc: '2026-12-01T10:05:00Z', lastError: null,
+        sourceCleanupAvailableAtUtc: null, sourceDeletedFiles: 0, sourceKeptFiles: 0, sourceCleanupFailedFiles: 0,
+        failedItems: [
+          { attachmentId: 'a-1', fileName: 'contract.pdf', size: 2048, attempts: 5, error: 'IOException: destination_verification_failed' },
+          { attachmentId: 'a-2', fileName: 'photo.png', size: 4096, attempts: 5, error: null },
+        ],
+      }]),
+    });
+    render(<StorageMigrationDryRun canManage activeProvider="Local" />);
+
+    expect(await screen.findByText('Files not copied (3)')).toBeInTheDocument();
+    expect(screen.getByText('contract.pdf')).toBeInTheDocument();
+    expect(screen.getByText(/destination_verification_failed/)).toBeInTheDocument();
+    expect(screen.getByText('photo.png')).toBeInTheDocument();
+    expect(screen.getByText('and 1 more')).toBeInTheDocument();
+    expect(screen.getByText(/These files stay on Local and are still served from there/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Switch to/ })).not.toBeInTheDocument();
+  });
+
   it('lets an administrator disable a user after confirming', async () => {
     window.history.replaceState(null, '', '/admin?tab=users');
     const calls: string[] = [];

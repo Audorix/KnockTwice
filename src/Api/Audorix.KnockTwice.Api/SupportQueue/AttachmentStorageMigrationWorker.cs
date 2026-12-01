@@ -12,11 +12,18 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
     ILogger<AttachmentStorageMigrationWorker> logger) : QuietBackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(30);
+    // Short leases, renewed while a file is worked on: after a process exit another worker (or the
+    // restarted one) takes the job over within LeaseDuration.
+    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan LeaseRenewal = TimeSpan.FromSeconds(30);
     private const int MaxAttempts = 5;
+
+    /// <summary>When this process started: only a switch begun before it can have been interrupted by an exit.</summary>
+    private DateTimeOffset _startedAtUtc;
 
     protected override async Task RunAsync(CancellationToken stoppingToken)
     {
+        _startedAtUtc = time.GetUtcNow();
         using var timer = new PeriodicTimer(PollInterval, time);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
@@ -32,7 +39,7 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         var db = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
         var activeProvider = scope.ServiceProvider.GetRequiredService<IAttachmentStorageProviderRegistry>().DefaultProvider;
         var now = time.GetUtcNow();
-        await RecoverInterruptedSwitchesAsync(db, activeProvider, now, ct).ConfigureAwait(false);
+        await RecoverInterruptedSwitchesAsync(db, activeProvider, _startedAtUtc, now, ct).ConfigureAwait(false);
         await db.AttachmentStorageMigrationJobs
             .Where(x => x.State == "AwaitingRestart" && x.DestinationProvider == activeProvider)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "CutoverComplete").SetProperty(x => x.UpdatedAtUtc, now), ct)
@@ -62,19 +69,24 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         {
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == candidate && x.LeaseToken == token, ct).ConfigureAwait(false);
             if (job is null || job.State != "Running") return;
+            var ticks = time.GetUtcNow().UtcTicks;
+            // A file another worker is still copying (its lease is live) is left to it.
             var fileId = await db.AttachmentStorageMigrationFiles.AsNoTracking()
-                .Where(x => x.JobId == candidate && (x.State == "Pending" || x.State == "Copying") && x.AvailableAtTicks <= time.GetUtcNow().UtcTicks)
+                .Where(x => x.JobId == candidate && x.AvailableAtTicks <= ticks
+                    && (x.State == "Pending" || (x.State == "Copying" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= ticks))))
                 .OrderBy(x => x.Id).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct).ConfigureAwait(false);
             if (fileId is null) { await CompleteIfFinishedAsync(db, candidate.Value, token, ct).ConfigureAwait(false); return; }
             var itemToken = Guid.NewGuid();
-            var claimed = await db.AttachmentStorageMigrationFiles.Where(x => x.Id == fileId && x.JobId == candidate
-                    && (x.State == "Pending" || x.State == "Copying") && x.AvailableAtTicks <= time.GetUtcNow().UtcTicks)
+            var claimed = await db.AttachmentStorageMigrationFiles.Where(x => x.Id == fileId && x.JobId == candidate && x.AvailableAtTicks <= ticks
+                    && (x.State == "Pending" || (x.State == "Copying" && (x.LeaseExpiresAtTicks == null || x.LeaseExpiresAtTicks <= ticks))))
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.State, "Copying")
                     .SetProperty(x => x.Attempts, x => x.Attempts + 1)
                     .SetProperty(x => x.LeaseToken, (Guid?)itemToken)
                     .SetProperty(x => x.LeaseExpiresAtTicks, (long?)(time.GetUtcNow() + LeaseDuration).UtcTicks), ct).ConfigureAwait(false);
             if (claimed != 1) continue;
             var item = await db.AttachmentStorageMigrationFiles.AsNoTracking().SingleAsync(x => x.Id == fileId && x.LeaseToken == itemToken, ct).ConfigureAwait(false);
+            using var renewal = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var renewing = RenewLeasesAsync(candidate.Value, token, item.Id, itemToken, renewal.Token);
             try
             {
                 var attachment = await db.Attachments.AsNoTracking().SingleOrDefaultAsync(x => x.Id == item.AttachmentId, ct).ConfigureAwait(false);
@@ -88,9 +100,11 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
                 var source = registry.Resolve(job.SourceProvider);
                 var destination = registry.Resolve(job.DestinationProvider);
                 await using var input = await source.OpenReadAsync(item.StorageKey, ct).ConfigureAwait(false) ?? throw new IOException("source_file_missing");
-                using var hashing = new HashingReadStream(input);
+                // The hash lives outside the stream: a destination may dispose the stream it uploads (S3 sends it as HTTP content).
+                using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                using var hashing = new HashingReadStream(input, sha256);
                 await destination.PutAsync(item.StorageKey, hashing, item.Size, item.ContentType, ct).ConfigureAwait(false);
-                if (hashing.BytesRead != item.Size || !string.Equals(Convert.ToHexStringLower(hashing.Finish()), item.Sha256, StringComparison.Ordinal))
+                if (hashing.BytesRead != item.Size || !string.Equals(Convert.ToHexStringLower(sha256.GetHashAndReset()), item.Sha256, StringComparison.Ordinal))
                     throw new IOException("source_content_mismatch");
                 await using var copied = await destination.OpenReadAsync(item.StorageKey, ct).ConfigureAwait(false) ?? throw new IOException("destination_file_missing");
                 var (bytes, hash) = await HashAsync(copied, ct).ConfigureAwait(false);
@@ -108,12 +122,53 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
                 logger.LogWarning("Attachment migration file {FileId} failed on attempt {Attempt}.", item.Id, attempts);
                 if (!terminal)
                 {
+                    await StopRenewingAsync(renewal, renewing).ConfigureAwait(false);
                     await db.AttachmentStorageMigrationJobs.Where(x => x.Id == candidate && x.LeaseToken == token && x.State == "Running")
                         .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, (long?)retryAt.UtcTicks), ct).ConfigureAwait(false);
                     return;
                 }
             }
+            finally
+            {
+                await StopRenewingAsync(renewal, renewing).ConfigureAwait(false);
+            }
         }
+    }
+
+    /// <summary>Keeps the job's and the file's leases alive while one file is copied or cleaned up, however long it takes.</summary>
+    private async Task RenewLeasesAsync(Guid jobId, Guid jobToken, Guid fileId, Guid fileToken, CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(LeaseRenewal, time);
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            {
+                try
+                {
+                    await using var scope = scopes.CreateAsyncScope();
+                    var db = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+                    var until = (long?)(time.GetUtcNow() + LeaseDuration).UtcTicks;
+                    await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.LeaseToken == jobToken)
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, until), ct).ConfigureAwait(false);
+                    await db.AttachmentStorageMigrationFiles.Where(x => x.Id == fileId && x.LeaseToken == fileToken)
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, until), ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "Renewing the lease of migration file {FileId} failed ({ExceptionType}).", fileId, ex.GetType().Name);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The file is done.
+        }
+    }
+
+    private static async Task StopRenewingAsync(CancellationTokenSource renewal, Task renewing)
+    {
+        if (!renewal.IsCancellationRequested) await renewal.CancelAsync().ConfigureAwait(false);
+        await renewing.ConfigureAwait(false);
     }
 
     /// <summary>
@@ -165,6 +220,8 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
                     .SetProperty(x => x.LeaseExpiresAtTicks, (long?)(time.GetUtcNow() + LeaseDuration).UtcTicks), ct).ConfigureAwait(false);
             if (claimed != 1) continue;
             var item = await db.AttachmentStorageMigrationFiles.AsNoTracking().SingleAsync(x => x.Id == fileId && x.LeaseToken == itemToken, ct).ConfigureAwait(false);
+            using var renewal = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var renewing = RenewLeasesAsync(job.Id, token, item.Id, itemToken, renewal.Token);
             try
             {
                 var (state, reason) = await CleanUpSourceFileAsync(db, registry, source, job.SourceProvider, item, ct).ConfigureAwait(false);
@@ -180,10 +237,15 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
                 logger.LogWarning("Source cleanup for migration file {FileId} failed on attempt {Attempt}.", item.Id, item.Attempts);
                 if (!terminal)
                 {
+                    await StopRenewingAsync(renewal, renewing).ConfigureAwait(false);
                     await db.AttachmentStorageMigrationJobs.Where(x => x.Id == job.Id && x.LeaseToken == token && x.State == "SourceCleaning")
                         .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, (long?)retryAt.UtcTicks), ct).ConfigureAwait(false);
                     return;
                 }
+            }
+            finally
+            {
+                await StopRenewingAsync(renewal, renewing).ConfigureAwait(false);
             }
         }
     }
@@ -238,12 +300,17 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         logger.LogInformation("Storage migration {JobId}: source cleanup finished ({Deleted} removed, {Kept} kept, {Failed} failed).", job.Id, deleted, kept, failed);
     }
 
-    private static async Task RecoverInterruptedSwitchesAsync(ChatXDbContext db, string activeProvider, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// Finishes or releases a switch that a process exit left half done. A switch that began after this
+    /// process started is still being carried out by an admin request (verification can take a while),
+    /// so it is left alone.
+    /// </summary>
+    private static async Task RecoverInterruptedSwitchesAsync(ChatXDbContext db, string activeProvider, DateTimeOffset startedAtUtc, DateTimeOffset now, CancellationToken ct)
     {
-        var interrupted = await db.AttachmentStorageMigrationJobs.AsNoTracking()
+        var switching = await db.AttachmentStorageMigrationJobs.AsNoTracking()
             .Where(x => x.State == "CuttingOver" || x.State == "RollbackCuttingOver")
             .ToListAsync(ct).ConfigureAwait(false);
-        foreach (var job in interrupted)
+        foreach (var job in switching.Where(x => x.UpdatedAtUtc < startedAtUtc))
         {
             if (job.State == "CuttingOver" && activeProvider == job.SourceProvider)
             {
@@ -287,8 +354,9 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         var remaining = await db.AttachmentStorageMigrationFiles.AnyAsync(x => x.JobId == jobId && (x.State == "Pending" || x.State == "Copying"), ct).ConfigureAwait(false);
         if (remaining)
         {
-            var nextRetry = await db.AttachmentStorageMigrationFiles.Where(x => x.JobId == jobId && x.State == "Pending")
-                .Select(x => (long?)x.AvailableAtTicks).MinAsync(ct).ConfigureAwait(false);
+            // Look again when the next retry is due or another worker's file lease runs out, whichever comes first.
+            var nextRetry = await db.AttachmentStorageMigrationFiles.Where(x => x.JobId == jobId && (x.State == "Pending" || x.State == "Copying"))
+                .Select(x => (long?)(x.State == "Pending" ? x.AvailableAtTicks : x.LeaseExpiresAtTicks ?? 0)).MinAsync(ct).ConfigureAwait(false);
             if (nextRetry is not null)
                 await db.AttachmentStorageMigrationJobs.Where(x => x.Id == jobId && x.LeaseToken == token && x.State == "Running")
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.LeaseExpiresAtTicks, nextRetry), ct).ConfigureAwait(false);
@@ -317,23 +385,21 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         return (bytes, Convert.ToHexStringLower(hash.GetHashAndReset()));
     }
 
-    private sealed class HashingReadStream(Stream inner) : Stream
+    /// <summary>Counts and hashes what is read through it. Does not own <paramref name="hash"/>, which stays usable after the stream is disposed.</summary>
+    private sealed class HashingReadStream(Stream inner, IncrementalHash hash) : Stream
     {
-        private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         public long BytesRead { get; private set; }
-        public byte[] Finish() => _hash.GetHashAndReset();
         public override bool CanRead => inner.CanRead;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException();
         public override long Position { get => BytesRead; set => throw new NotSupportedException(); }
-        public override int Read(byte[] buffer, int offset, int count) { var n = inner.Read(buffer, offset, count); _hash.AppendData(buffer, offset, n); BytesRead += n; return n; }
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) { var n = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false); _hash.AppendData(buffer.Span[..n]); BytesRead += n; return n; }
+        public override int Read(byte[] buffer, int offset, int count) { var n = inner.Read(buffer, offset, count); hash.AppendData(buffer, offset, n); BytesRead += n; return n; }
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) { var n = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false); hash.AppendData(buffer.Span[..n]); BytesRead += n; return n; }
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
         public override void Flush() => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        protected override void Dispose(bool disposing) { if (disposing) _hash.Dispose(); base.Dispose(disposing); }
     }
 }

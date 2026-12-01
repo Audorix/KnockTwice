@@ -67,7 +67,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
 
         await store.SaveRoleAsync(role, ct).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AccessRoleCreated, actorId, "access_role", role.Id.ToString(),
-            new Dictionary<string, object?> { ["name"] = role.Name, ["permissions"] = role.Permissions.Select(item => new { item.PermissionKey, Effect = item.Effect.ToString() }).ToArray() }, cancellationToken: ct).ConfigureAwait(false);
+            Scoped(role, new Dictionary<string, object?> { ["name"] = role.Name, ["permissions"] = role.Permissions.Select(item => new { item.PermissionKey, Effect = item.Effect.ToString() }).ToArray() }), cancellationToken: ct).ConfigureAwait(false);
         return await RequireRoleAsync(role.Id, ct).ConfigureAwait(false);
     }
 
@@ -83,7 +83,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
 
         await store.SaveRoleAsync(role, ct).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AccessRoleUpdated, actorId, "access_role", role.Id.ToString(),
-            new Dictionary<string, object?> { ["name"] = role.Name, ["permissions"] = role.Permissions.Select(item => new { item.PermissionKey, Effect = item.Effect.ToString() }).ToArray() }, cancellationToken: ct).ConfigureAwait(false);
+            Scoped(role, new Dictionary<string, object?> { ["name"] = role.Name, ["permissions"] = role.Permissions.Select(item => new { item.PermissionKey, Effect = item.Effect.ToString() }).ToArray() }), cancellationToken: ct).ConfigureAwait(false);
         return await RequireRoleAsync(role.Id, ct).ConfigureAwait(false);
     }
 
@@ -93,7 +93,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
         var role = await RequireRoleEntityAsync(roleId, scope, organizationId, workspaceId, ct).ConfigureAwait(false);
         await store.DeleteRoleAsync(role, ct).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AccessRoleDeleted, actorId, "access_role", roleId.ToString(),
-            new Dictionary<string, object?> { ["name"] = role.Name }, cancellationToken: ct).ConfigureAwait(false);
+            Scoped(role, new Dictionary<string, object?> { ["name"] = role.Name }), cancellationToken: ct).ConfigureAwait(false);
     }
 
     public async Task<AccessGroupView> CreateGroupAsync(Guid actorId, string? name, string? description, CancellationToken ct,
@@ -108,7 +108,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
 
         await store.SaveGroupAsync(group, ct).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AccessGroupCreated, actorId, "access_group", group.Id.ToString(),
-            new Dictionary<string, object?> { ["name"] = group.Name }, cancellationToken: ct).ConfigureAwait(false);
+            Scoped(group, new Dictionary<string, object?> { ["name"] = group.Name }), cancellationToken: ct).ConfigureAwait(false);
         return await RequireGroupAsync(group.Id, ct).ConfigureAwait(false);
     }
 
@@ -124,7 +124,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
 
         await store.SaveGroupAsync(group, ct).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AccessGroupUpdated, actorId, "access_group", group.Id.ToString(),
-            new Dictionary<string, object?> { ["name"] = group.Name }, cancellationToken: ct).ConfigureAwait(false);
+            Scoped(group, new Dictionary<string, object?> { ["name"] = group.Name }), cancellationToken: ct).ConfigureAwait(false);
         return await RequireGroupAsync(group.Id, ct).ConfigureAwait(false);
     }
 
@@ -134,7 +134,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
         var group = await RequireGroupEntityAsync(groupId, scope, organizationId, workspaceId, ct).ConfigureAwait(false);
         await store.DeleteGroupAsync(group, ct).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AccessGroupDeleted, actorId, "access_group", groupId.ToString(),
-            new Dictionary<string, object?> { ["name"] = group.Name }, cancellationToken: ct).ConfigureAwait(false);
+            Scoped(group, new Dictionary<string, object?> { ["name"] = group.Name }), cancellationToken: ct).ConfigureAwait(false);
     }
 
     public async Task<AccessGroupView> AddMemberAsync(Guid actorId, Guid groupId, Guid userId, CancellationToken ct,
@@ -146,7 +146,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
         {
             await store.AddGroupMemberAsync(groupId, userId, actorId, time.GetUtcNow(), ct).ConfigureAwait(false);
             await audit.RecordAsync(AuditActions.AccessGroupMemberAdded, actorId, "access_group", groupId.ToString(),
-                new Dictionary<string, object?> { ["user"] = userId.ToString() }, cancellationToken: ct).ConfigureAwait(false);
+                Scoped(group, new Dictionary<string, object?> { ["user"] = userId.ToString() }), cancellationToken: ct).ConfigureAwait(false);
         }
 
         return await RequireGroupAsync(group.Id, ct).ConfigureAwait(false);
@@ -160,7 +160,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
         {
             await store.RemoveGroupMemberAsync(groupId, userId, ct).ConfigureAwait(false);
             await audit.RecordAsync(AuditActions.AccessGroupMemberRemoved, actorId, "access_group", groupId.ToString(),
-                new Dictionary<string, object?> { ["user"] = userId.ToString() }, cancellationToken: ct).ConfigureAwait(false);
+                Scoped(group, new Dictionary<string, object?> { ["user"] = userId.ToString() }), cancellationToken: ct).ConfigureAwait(false);
         }
 
         return await RequireGroupAsync(group.Id, ct).ConfigureAwait(false);
@@ -175,7 +175,7 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
         {
             await store.AssignRoleToGroupAsync(roleId, groupId, actorId, time.GetUtcNow(), ct).ConfigureAwait(false);
             await audit.RecordAsync(AuditActions.AccessRoleAssigned, actorId, "access_group", groupId.ToString(),
-                new Dictionary<string, object?> { ["role"] = role.Name, ["group"] = group.Name }, cancellationToken: ct).ConfigureAwait(false);
+                Scoped(group, new Dictionary<string, object?> { ["role"] = role.Name, ["group"] = group.Name }), cancellationToken: ct).ConfigureAwait(false);
         }
 
         return await RequireGroupAsync(groupId, ct).ConfigureAwait(false);
@@ -190,10 +190,25 @@ public sealed class ScopedAccessControlService(IScopedAccessStore store, AuditSe
         {
             await store.RemoveRoleFromGroupAsync(roleId, groupId, ct).ConfigureAwait(false);
             await audit.RecordAsync(AuditActions.AccessRoleUnassigned, actorId, "access_group", groupId.ToString(),
-                new Dictionary<string, object?> { ["role"] = role.Name, ["group"] = group.Name }, cancellationToken: ct).ConfigureAwait(false);
+                Scoped(group, new Dictionary<string, object?> { ["role"] = role.Name, ["group"] = group.Name }), cancellationToken: ct).ConfigureAwait(false);
         }
 
         return await RequireGroupAsync(groupId, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Adds where a change applies, so installation, organization and workspace changes can be told apart in the audit log.</summary>
+    private static Dictionary<string, object?> Scoped(AccessRole role, Dictionary<string, object?> details) =>
+        Scoped(details, role.Scope, role.OrganizationId, role.WorkspaceId);
+
+    private static Dictionary<string, object?> Scoped(AccessGroup group, Dictionary<string, object?> details) =>
+        Scoped(details, group.Scope, group.OrganizationId, group.WorkspaceId);
+
+    private static Dictionary<string, object?> Scoped(Dictionary<string, object?> details, string scope, Guid? organizationId, Guid? workspaceId)
+    {
+        details["scope"] = scope;
+        if (organizationId is { } organization) details["organizationId"] = organization.ToString();
+        if (workspaceId is { } workspace) details["workspaceId"] = workspace.ToString();
+        return details;
     }
 
     public Task<EffectivePermissionSet> GetEffectivePermissionsAsync(Guid userId, CancellationToken ct) => store.GetEffectivePermissionsAsync(userId, ct);

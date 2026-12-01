@@ -66,6 +66,179 @@ public sealed class AttachmentTests
     }
 
     [Fact]
+    public async Task Storage_migration_copy_job_copies_local_files_to_s3()
+    {
+        // S3 uploads dispose the stream they send; the copy must still verify the hash it read.
+        await using var s3 = await FakeS3.StartAsync();
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        var settings = new Dictionary<string, string?>(FakeS3.Settings("chatx")) { ["Storage:Provider"] = "Local" };
+        await using var api = await StartAsync(db, settings, services =>
+            services.AddHttpClient(S3AttachmentStorage.HttpClientName).ConfigurePrimaryHttpMessageHandler(s3.CreateHandler));
+        var (admin, adminId) = await SignedInAsync(api, "migration-to-s3-admin@example.org", "Migration Admin");
+        var (ana, anaId) = await SignedInAsync(api, "migration-to-s3-ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "migration-to-s3-ben@example.org", "Ben");
+        using var _1 = admin; using var _2 = ana; using var _3 = ben;
+        await using (var scope = api.Services.CreateAsyncScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IUserAccountManager>().AddToRoleAsync(adminId, Roles.InstallationAdministrator, Ct)).Succeeded);
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var conversationId = await DirectAsync(ana, benId);
+        var content = TestFiles.Png(64 * 1024);
+        var attachmentId = await UploadReadyAsync(ana, conversationId, "to-s3.png", content);
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{conversationId}/messages", new
+        {
+            clientMessageId = "migration-to-s3-message", body = "File for S3.", attachmentIds = new[] { attachmentId },
+        }));
+        Assert.Empty(s3.Objects);
+
+        var started = await admin.PostAsync("/api/v1/admin/storage-migrations", new { sourceProvider = "Local", destinationProvider = "S3" });
+        AssertStatus(HttpStatusCode.Accepted, started);
+        var jobId = (await JsonAsync(started)).GetProperty("id").GetGuid();
+        JsonElement job = default;
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(25);
+        do
+        {
+            await Task.Delay(250, Ct);
+            job = await JsonAsync(await admin.GetAsync($"/api/v1/admin/storage-migrations/{jobId}"));
+        } while ((job.GetProperty("state").GetString() is "Queued" or "Running") && DateTimeOffset.UtcNow < deadline);
+
+        Assert.Equal(("Completed", 1L, 0L), (job.GetProperty("state").GetString(), job.GetProperty("copiedFiles").GetInt64(), job.GetProperty("failedFiles").GetInt64()));
+        Assert.Equal(content, Assert.Single(s3.Objects).Value.Data);
+    }
+
+    [Fact]
+    public async Task Storage_migration_copy_job_left_by_an_exit_resumes_leaves_a_busy_file_and_reports_failed_ones()
+    {
+        // A job whose worker exited (expired lease) is taken over. A file with a live lease belongs to a
+        // worker that is still copying it and is not copied a second time.
+        await using var s3 = await FakeS3.StartAsync();
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        var settings = new Dictionary<string, string?>(FakeS3.Settings("chatx")) { ["Storage:Provider"] = "Local" };
+        await using var api = await StartAsync(db, settings, services =>
+            services.AddHttpClient(S3AttachmentStorage.HttpClientName).ConfigurePrimaryHttpMessageHandler(s3.CreateHandler));
+        var (admin, adminId) = await SignedInAsync(api, "migration-resume-admin@example.org", "Migration Admin");
+        var (ana, anaId) = await SignedInAsync(api, "migration-resume-ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "migration-resume-ben@example.org", "Ben");
+        using var _0 = admin; using var _1 = ana; using var _2 = ben;
+        await using (var scope = api.Services.CreateAsyncScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IUserAccountManager>().AddToRoleAsync(adminId, Roles.InstallationAdministrator, Ct)).Succeeded);
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var conversationId = await DirectAsync(ana, benId);
+        var ids = new List<Guid>();
+        foreach (var name in new[] { "busy", "left", "failed" })
+        {
+            ids.Add(await UploadReadyAsync(ana, conversationId, $"{name}.png", TestFiles.Png(4096)));
+            AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{conversationId}/messages", new
+            {
+                clientMessageId = $"migration-resume-{name}", body = name, attachmentIds = new[] { ids[^1] },
+            }));
+        }
+
+        var jobId = Guid.CreateVersion7();
+        var busyFile = Guid.CreateVersion7();
+        var leftFile = Guid.CreateVersion7();
+        var failedFile = Guid.CreateVersion7();
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            var rows = await data.Attachments.AsNoTracking().Where(x => ids.Contains(x.Id)).ToListAsync(Ct);
+            AttachmentStorageMigrationFile FileFor(Guid id, Guid attachmentId, string state, Guid? lease, long? until)
+            {
+                var row = rows.Single(x => x.Id == attachmentId);
+                return new AttachmentStorageMigrationFile
+                {
+                    Id = id, JobId = jobId, AttachmentId = row.Id, StorageKey = row.StorageKey, FileName = row.FileName, ContentType = row.ContentType,
+                    Size = row.Size, Sha256 = row.Sha256, State = state, Attempts = state == "Copying" ? 1 : 0, LeaseToken = lease, LeaseExpiresAtTicks = until,
+                };
+            }
+            data.AttachmentStorageMigrationJobs.Add(new AttachmentStorageMigrationJob
+            {
+                Id = jobId, SourceProvider = "Local", DestinationProvider = "S3", State = "Running", CreatedAtUtc = now.AddMinutes(-5), UpdatedAtUtc = now.AddMinutes(-5),
+                LeaseToken = Guid.NewGuid(), LeaseExpiresAtTicks = now.AddSeconds(-1).UtcTicks,
+            });
+            data.AttachmentStorageMigrationFiles.Add(FileFor(busyFile, ids[0], "Copying", Guid.NewGuid(), now.AddMinutes(10).UtcTicks));
+            data.AttachmentStorageMigrationFiles.Add(FileFor(leftFile, ids[1], "Pending", null, null));
+            var failed = FileFor(failedFile, ids[2], "Failed", null, null);
+            failed.Attempts = 5;
+            failed.LastError = "IOException: destination_verification_failed";
+            data.AttachmentStorageMigrationFiles.Add(failed);
+            await data.SaveChangesAsync(Ct);
+        }
+
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(20);
+        string leftState;
+        do
+        {
+            await Task.Delay(500, Ct);
+            await using var scope = api.Services.CreateAsyncScope();
+            leftState = (await scope.ServiceProvider.GetRequiredService<ChatXDbContext>().AttachmentStorageMigrationFiles.AsNoTracking().SingleAsync(x => x.Id == leftFile, Ct)).State;
+        } while (leftState != "Copied" && DateTimeOffset.UtcNow < deadline);
+        await Task.Delay(TimeSpan.FromSeconds(4), Ct); // more worker passes
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            var files = await data.AttachmentStorageMigrationFiles.AsNoTracking().Where(x => x.JobId == jobId).ToListAsync(Ct);
+            var job = await data.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == jobId, Ct);
+            Assert.Equal(("Copied", "Copying", "Running"), (files.Single(x => x.Id == leftFile).State, files.Single(x => x.Id == busyFile).State, job.State));
+            // The job looks again when the other worker's file lease runs out, not later.
+            Assert.Equal(files.Single(x => x.Id == busyFile).LeaseExpiresAtTicks, job.LeaseExpiresAtTicks);
+        }
+        Assert.Single(s3.Objects);
+
+        // The report names the file that could not be copied; it is still served from the source.
+        var report = await JsonAsync(await admin.GetAsync($"/api/v1/admin/storage-migrations/{jobId}"));
+        var item = Assert.Single(report.GetProperty("failedItems").EnumerateArray());
+        Assert.Equal((ids[2], "failed.png", 5, "IOException: destination_verification_failed"),
+            (item.GetProperty("attachmentId").GetGuid(), item.GetProperty("fileName").GetString(), item.GetProperty("attempts").GetInt32(), item.GetProperty("error").GetString()));
+        AssertStatus(HttpStatusCode.OK, await ben.GetAsync($"/api/v1/attachments/{ids[2]}/content"));
+    }
+
+    [Fact]
+    public async Task Storage_migration_switches_left_by_an_exit_are_released_but_a_switch_in_progress_is_not()
+    {
+        // The worker releases a switch a process exit left behind. A switch begun after the worker
+        // started belongs to a running admin request (its verification can take a while) and must not
+        // be reset under it.
+        await using var s3 = await FakeS3.StartAsync();
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        var settings = new Dictionary<string, string?>(FakeS3.Settings("chatx")) { ["Storage:Provider"] = "Local" };
+        await using var api = await StartAsync(db, settings, services =>
+            services.AddHttpClient(S3AttachmentStorage.HttpClientName).ConfigurePrimaryHttpMessageHandler(s3.CreateHandler));
+        var leftBehind = Guid.CreateVersion7();
+        var inProgress = Guid.CreateVersion7();
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            data.AttachmentStorageMigrationJobs.Add(new AttachmentStorageMigrationJob
+            {
+                Id = leftBehind, SourceProvider = "Local", DestinationProvider = "S3", State = "CuttingOver", CreatedAtUtc = now.AddHours(-2), UpdatedAtUtc = now.AddHours(-1),
+            });
+            data.AttachmentStorageMigrationJobs.Add(new AttachmentStorageMigrationJob
+            {
+                Id = inProgress, SourceProvider = "Local", DestinationProvider = "S3", State = "CuttingOver", CreatedAtUtc = now, UpdatedAtUtc = now.AddSeconds(1),
+            });
+            await data.SaveChangesAsync(Ct);
+        }
+
+        string StateOf(ChatXDbContext data, Guid id) => data.AttachmentStorageMigrationJobs.AsNoTracking().Single(x => x.Id == id).State;
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(15);
+        string released;
+        do
+        {
+            await Task.Delay(500, Ct);
+            await using var scope = api.Services.CreateAsyncScope();
+            released = StateOf(scope.ServiceProvider.GetRequiredService<ChatXDbContext>(), leftBehind);
+        } while (released == "CuttingOver" && DateTimeOffset.UtcNow < deadline);
+        await Task.Delay(TimeSpan.FromSeconds(5), Ct); // more worker passes
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            Assert.Equal(("Completed", "CuttingOver"), (StateOf(data, leftBehind), StateOf(data, inProgress)));
+        }
+    }
+
+    [Fact]
     public async Task Storage_migration_copy_job_verifies_destination_and_keeps_live_reference_unchanged()
     {
         await using var s3 = await FakeS3.StartAsync();
