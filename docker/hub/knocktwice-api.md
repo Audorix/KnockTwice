@@ -2,7 +2,7 @@
 
 # Knock Twice API
 
-The server for **Knock Twice by Audorix**: open-source, self-hosted team and customer chat. One messaging engine serves personal chat, business communication and an embeddable website chat. Built with ASP.NET Core (.NET 10), runs on SQLite or PostgreSQL, in English and Spanish. MIT licensed.
+The server for **Knock Twice by Audorix**: open-source, self-hosted team and customer chat. One messaging engine serves personal chat, business communication and an embeddable website chat. Built with ASP.NET Core (.NET 10), runs on SQLite or PostgreSQL, in English and Spanish. MIT licensed, with an attribution condition: keep the "Copyright 2026 KnockTwice by audorix.com" notice visible on every page.
 
 Use it together with [`ikemyle/knocktwice-web`](https://hub.docker.com/r/ikemyle/knocktwice-web), which serves the web app and forwards requests to this API. Start them together with Docker Compose, not with `docker run` or the Docker Desktop **Run** button: Knock Twice needs several containers working together.
 

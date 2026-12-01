@@ -514,3 +514,17 @@ body.chatx-embed > #root {
 .chatx-case-meta { font-size: 12px; color: var(--chatx-muted); }
 .chatx-case-current { margin-inline-start: 6px; color: var(--chatx-accent); }
 .chatx-case-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The notice the license requires (LICENSE, "Attribution"): always visible in the open panel. */
+.chatx-copyright {
+  flex: none;
+  margin: 0;
+  padding: 4px 12px 8px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--chatx-muted);
+}
+
+.chatx-copyright a {
+  color: inherit;
+}

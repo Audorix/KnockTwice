@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
+import { CopyrightNotice } from '../shared/CopyrightNotice';
 import { useTranslation } from 'react-i18next';
 import { Link, navigate, useLocation } from './router';
 import { useAuth } from '../features/auth/AuthContext';
@@ -183,6 +184,7 @@ export function AppShell() {
         </span>
         <span className="cx-footer-divider" aria-hidden="true" />
         <span className="cx-footnote">{t('landing.licenseShort')}</span>
+        <CopyrightNotice />
       </footer>
     </div>
   );
@@ -368,6 +370,7 @@ function AppNavigation() {
           <span className="visually-hidden">{t('nav.signOut')}</span>
         </button>
       </div>
+      <CopyrightNotice />
     </nav>
   );
 }

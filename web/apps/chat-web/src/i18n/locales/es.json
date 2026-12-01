@@ -6,7 +6,7 @@
     "stage": "1.0",
     "tagline": "Comunicación de código abierto, construida de forma abierta.",
     "intro": "Chatea con contactos y colegas, organiza equipos en espacios de trabajo y canales, comparte archivos, mantén chats privados que nunca se guardan y añade un chat a tu sitio web. Autoalojado, con SQLite o PostgreSQL.",
-    "footer": "Código abierto con licencia MIT."
+    "footer": "Código abierto con licencia MIT y condición de atribución."
   },
   "nav": {
     "label": "Navegación principal",
@@ -1992,8 +1992,8 @@
     "theme": "Tema de color",
     "footerBrand": "Knock Twice",
     "footerTagline": "Código abierto. Hecho para conectar.",
-    "license": "Código abierto con licencia MIT.",
-    "licenseShort": "Licencia MIT.",
+    "license": "Código abierto con licencia MIT y condición de atribución.",
+    "licenseShort": "Licencia MIT con atribución.",
     "eyebrow": "Código abierto · Autoalojado",
     "title1": "Sus conversaciones.",
     "title2": "Su equipo.",

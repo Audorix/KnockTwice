@@ -73,6 +73,10 @@ describe('AppShell (signed in)', () => {
     expect(within(nav).getByRole('link', { name: /Profile/ })).toHaveAttribute('href', '/account');
     expect(document.title).toBe('(2) Knock Twice');
 
+    // The copyright notice the license requires, on every signed-in page.
+    expect(within(nav).getByText((_, element) => element?.textContent === 'Copyright 2026 KnockTwice by audorix.com')).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'audorix.com' })).toHaveAttribute('href', 'https://audorix.com');
+
     // The account's saved theme wins over the system setting.
     expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark');
 

@@ -2,7 +2,7 @@
 
 # Knock Twice web app
 
-The web front end for **Knock Twice by Audorix**: open-source, self-hosted team and customer chat. This image is nginx serving the React web app, the embeddable website-chat page and its loader. It forwards `/api`, `/hubs` (realtime, WebSocket) and `/health` to the API. MIT licensed.
+The web front end for **Knock Twice by Audorix**: open-source, self-hosted team and customer chat. This image is nginx serving the React web app, the embeddable website-chat page and its loader. It forwards `/api`, `/hubs` (realtime, WebSocket) and `/health` to the API. MIT licensed, with an attribution condition: keep the "Copyright 2026 KnockTwice by audorix.com" notice visible on every page.
 
 It needs the API image [`ikemyle/knocktwice-api`](https://hub.docker.com/r/ikemyle/knocktwice-api), reachable as the service `api`. Start them together with Docker Compose, not with `docker run` or the Docker Desktop **Run** button: Knock Twice needs several containers working together.
 

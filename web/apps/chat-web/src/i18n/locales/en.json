@@ -6,7 +6,7 @@
     "stage": "1.0",
     "tagline": "Open-source communication, built in the open.",
     "intro": "Chat with contacts and colleagues, organize teams in workspaces and channels, share files, keep private chats that are never saved, and add a chat to your website. Self-hosted, with SQLite or PostgreSQL.",
-    "footer": "Open source under the MIT License."
+    "footer": "Open source under the MIT license, with an attribution condition."
   },
   "nav": {
     "label": "Main navigation",
@@ -1992,8 +1992,8 @@
     "theme": "Colour theme",
     "footerBrand": "Knock Twice",
     "footerTagline": "Open source. Made for connection.",
-    "license": "Open source under the MIT license.",
-    "licenseShort": "MIT license.",
+    "license": "Open source under the MIT license, with an attribution condition.",
+    "licenseShort": "MIT license with attribution.",
     "eyebrow": "Open source · Self-hosted",
     "title1": "Your conversations.",
     "title2": "Your team.",

@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "Knock Twice first-party web application.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "dev": "vite",

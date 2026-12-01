@@ -13,12 +13,16 @@
     <Version>1.2.1</Version>
     <Authors>Knock Twice contributors</Authors>
     <Company>Audorix</Company>
-    <Copyright>Copyright (c) 2026 Audorix</Copyright>
+    <Copyright>Copyright 2026 KnockTwice by audorix.com</Copyright>
     <Product>Knock Twice</Product>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <RepositoryUrl>https://github.com/Audorix/KnockTwice</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <!-- CA1848/CA1873: LoggerMessage source generators are not required for the foundation's few log sites. -->
     <NoWarn>$(NoWarn);CA1848;CA1873</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- MIT with an attribution condition, so packages carry the license file instead of an SPDX id. -->
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
 </Project>

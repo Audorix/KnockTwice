@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { CopyrightNotice } from '../../shared/CopyrightNotice';
 import { useTranslation } from 'react-i18next';
 import { currentLanguage } from '../../i18n/i18n';
 import { ApiError, getJson } from '../../shared/api/httpClient';
@@ -677,6 +678,7 @@ export function SetupWizard() {
         )}
         <div className="cx-card cx-setup-card">{body}</div>
       </main>
+      <CopyrightNotice />
     </div>
   );
 }

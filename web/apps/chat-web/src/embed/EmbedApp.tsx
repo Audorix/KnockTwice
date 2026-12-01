@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react';
+import { CopyrightNotice } from '../shared/CopyrightNotice';
 import { useTranslation } from 'react-i18next';
 import type { ConversationEntryResponse, MessageAttachmentResponse, UserSummary, VisitorCaseResponse, WidgetConfigResponse } from '../shared/api/contracts';
 import { ApiError } from '../shared/api/httpClient';
@@ -586,6 +587,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
           {!test && <p className="chatx-notice">{session?.identified ? t('embed.noticeIdentified', { name: session.displayName }) : t('embed.notice')}</p>}
         </form>
         </>)}
+        <CopyrightNotice className="chatx-copyright" />
       </section>
     </div>
   );

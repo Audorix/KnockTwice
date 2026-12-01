@@ -26,6 +26,9 @@ describe('Unknown addresses (1.0)', () => {
     render(<AuthProvider><AppShell /></AuthProvider>);
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/');
+    // The copyright notice the license requires, in the signed-out footer.
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Copyright 2026 KnockTwice by audorix.com');
+    expect(screen.getByRole('link', { name: 'audorix.com' })).toHaveAttribute('href', 'https://audorix.com');
   });
 
   it('corrects an address with extra leading and trailing slashes instead of leaving the site', async () => {

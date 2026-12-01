@@ -21,6 +21,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
+- **License: MIT with an attribution condition.** Anyone running Knock Twice must keep the notice
+  "Copyright 2026 KnockTwice by audorix.com", linked to audorix.com, visible on every page. The web
+  app shows it on every page: the signed-out footer, the bottom of the navigation (above the tab
+  bar on phones), the setup wizard and the open website chat. Releases up to 1.2.1 stay plain MIT.
 - **Failed files are named.** A copy job's report and the administration page list the files
   that could not be copied (up to 20), with the error. They stay on the source and are still
   served from there.
