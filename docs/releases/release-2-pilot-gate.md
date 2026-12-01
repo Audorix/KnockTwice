@@ -1,8 +1,8 @@
 # Release 2 pilot gate: local run (2026-11-30)
 
 The roadmap's Release 2 pilot gate, run on a local installation with the code of `a3b110e`. This
-covers the gate's checks end to end on one machine; a pilot with real agents and visitors over time
-is still to come.
+covers the gate's checks end to end on one machine. The pilot with real agents and visitors started
+on 2026-12-01 on 1.2.1 ([below](#pilot-with-real-agents-on-121)).
 
 ## Setup
 
@@ -54,3 +54,36 @@ The supervisor view for the day, with the owner's test conversation left out:
   local SMTP server in Phase 61.
 - Several installations behind a load balancer for the support desk (multi-node SignalR was checked
   in Phase 52).
+
+## Pilot with real agents on 1.2.1
+
+Started on 2026-12-01 and planned for about two weeks, until mid-December 2026, as described in the
+[roadmap](../../ROADMAP.md#implementation-sequence-and-current-status-1).
+
+- **Version:** 1.2.1 (tag `v1.2.1`, images `ikemyle/knocktwice-api:1.2.1` and
+  `ikemyle/knocktwice-web:1.2.1`). CI run #64 and code scanning passed for that commit; before
+  publishing, the images passed the upgrade drill from 1.1.0 (29 checks) and a quick-start check.
+- **Who:** a few real agents and one real website, on PostgreSQL behind HTTPS.
+- **Logs:** JSON lines kept from the start. A reported error is found in the log by the `traceId`
+  of its error response.
+- **Email pilot:** switched off until an inbound email provider account is available.
+
+### What is checked in real use
+
+The same checks as the local run, under a real workload: setup and the install check, after-hours
+intake, visitor reconnects on phones and real networks, handoffs, capacity limits, and two agents
+picking up at once. First-response time, queue abandonment and handoffs are read from the supervisor
+view.
+
+### Problems found
+
+| Date | Problem | Trace id | Fixed in |
+| --- | --- | --- | --- |
+| | None recorded yet | | |
+
+Each fix ships in a 1.2.x patch release, and the pilot moves to that release.
+
+### Exit
+
+The pilot is done when two weeks pass without a problem that blocks agents or visitors. The tracked
+numbers for the whole pilot, and the result, are recorded here.
