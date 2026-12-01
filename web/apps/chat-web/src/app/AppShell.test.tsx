@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import i18n, { initI18n } from '../i18n/i18n';
 import { resetCsrfToken } from '../shared/api/httpClient';
 import { setThemePreference } from '../shared/theme';
@@ -71,7 +71,8 @@ describe('AppShell (signed in)', () => {
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
     expect(await within(chats).findByLabelText('2 unread messages')).toHaveTextContent('2');
     expect(within(nav).getByRole('link', { name: /Profile/ })).toHaveAttribute('href', '/account');
-    expect(document.title).toBe('(2) Knock Twice');
+    // Set from an effect, after the badge renders (and after any title reset on a language change).
+    await waitFor(() => expect(document.title).toBe('(2) Knock Twice'));
 
     // The copyright notice the license requires, on every signed-in page.
     expect(within(nav).getByText((_, element) => element?.textContent === 'Copyright 2026 KnockTwice by audorix.com')).toBeInTheDocument();
