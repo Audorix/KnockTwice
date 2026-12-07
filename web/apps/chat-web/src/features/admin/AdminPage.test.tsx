@@ -175,7 +175,7 @@ describe('AdminPage', () => {
     expect(await screen.findByText('Nothing found.')).toBeInTheDocument();
     expect(calls).toContain('filtered');
     // Every section the administrator may use is offered.
-    expect(screen.getAllByRole('link').slice(0, 8).map((l) => l.textContent)).toEqual(['Overview', 'Users', 'Organizations', 'Roles', 'Groups', 'Settings', 'Providers', 'Audit log']);
+    expect(screen.getAllByRole('link').slice(0, 9).map((l) => l.textContent)).toEqual(['Overview', 'Users', 'Organizations', 'Roles', 'Groups', 'Settings', 'Providers', 'Branding', 'Audit log']);
   });
 
   it('saves live settings and shows locked ones as read-only', async () => {
@@ -221,6 +221,60 @@ describe('AdminPage', () => {
     expect(saved).toEqual([{ values: { 'PrivateChats:Enabled': false } }]);
     await user.click(screen.getByRole('button', { name: 'Features' }));
     expect(screen.getByRole('button', { name: 'Reset to default' })).toBeInTheDocument();
+  });
+
+  it('adds a branding removal key, explains a refused one and removes it after confirming', async () => {
+    window.history.replaceState(null, '', '/admin?tab=branding');
+    const none = { status: 'none', brandingRemoved: false, keyId: null, licensee: null, domains: [], issuedOn: null, expiresOn: null, host: 'chat.acme.example', source: 'default', locked: false };
+    const active = { ...none, status: 'active', brandingRemoved: true, keyId: 'acme-1', licensee: 'Acme Ltd', domains: ['*.acme.example'], issuedOn: '2026-12-07', expiresOn: null, source: 'database' };
+    const sent: unknown[] = [];
+    let config: typeof authConfig & { brandingRemoved?: boolean } = authConfig;
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, config),
+      'GET /api/v1/users/me': () => json(200, me(allPermissions, ['InstallationAdministrator'])),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/admin/branding': () => json(200, none),
+      'PUT /api/v1/admin/branding': (init) => {
+        const body = JSON.parse(String(init?.body)) as { removalKey: string };
+        sent.push(body);
+        if (body.removalKey === 'KT1.other') return json(400, { code: 'validation_failed', errors: { removalKey: ['branding_key_wrong_domain'] } });
+        config = { ...authConfig, brandingRemoved: true };
+        return json(200, active);
+      },
+      'DELETE /api/v1/admin/branding': () => json(200, none),
+    });
+    const user = userEvent.setup();
+    render(
+      <AuthProvider>
+        <AdminPage />
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText('No key')).toBeInTheDocument();
+    expect(screen.getByText(/shows on every page, as the license requires/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove key' })).not.toBeInTheDocument();
+
+    // A key for another domain is refused with the reason.
+    await user.type(screen.getByLabelText('Branding removal key'), 'KT1.other');
+    await user.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(await screen.findByText(/This branding removal key is for another domain/)).toBeInTheDocument();
+
+    // The right key: saved, and the page shows who it is for.
+    await user.clear(screen.getByLabelText('Branding removal key'));
+    await user.type(screen.getByLabelText('Branding removal key'), 'KT1.acme');
+    await user.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(await screen.findByText('Key saved. The copyright notice is hidden.')).toBeInTheDocument();
+    expect(screen.getByText('Key active')).toBeInTheDocument();
+    expect(screen.getByText('Acme Ltd')).toBeInTheDocument();
+    expect(screen.getByText('*.acme.example')).toBeInTheDocument();
+    expect(screen.getByLabelText('Branding removal key')).toHaveValue('');
+    expect(sent).toEqual([{ removalKey: 'KT1.other' }, { removalKey: 'KT1.acme' }]);
+
+    await user.click(screen.getByRole('button', { name: 'Remove key' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove the branding removal key?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remove key' }));
+    expect(await screen.findByText('Key removed. The copyright notice shows again.')).toBeInTheDocument();
+    expect(screen.getByText('No key')).toBeInTheDocument();
   });
 
   it('shows providers as cards and configures the selected one, with a test beside it', async () => {

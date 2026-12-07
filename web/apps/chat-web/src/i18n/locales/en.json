@@ -552,7 +552,12 @@
     "widget_portal_identified_only": "Sign in to the website to see your earlier conversations.",
     "widget_case_not_resumable": "This conversation was resolved too long ago to continue. Start a new one.",
     "widget_inbound_email_invalid": "Enter an email address like support@example.org.",
-    "widget_inbound_email_taken": "Another website chat already uses this email address."
+    "widget_inbound_email_taken": "Another website chat already uses this email address.",
+    "branding_key_invalid": "This is not a valid branding removal key from Audorix. Check that it was pasted in full.",
+    "branding_key_expired": "This branding removal key has expired.",
+    "branding_key_wrong_domain": "This branding removal key is for another domain. It must cover this installation's public address.",
+    "branding_key_no_public_url": "Set the public address (App:PublicBaseUrl) before adding a branding removal key.",
+    "setting_locked": "This value is set outside the application and cannot be changed here."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",

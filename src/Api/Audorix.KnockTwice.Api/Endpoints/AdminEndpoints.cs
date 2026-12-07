@@ -71,6 +71,19 @@ internal static class AdminEndpoints
             .RequireAuthorization("settings.manage")
             .WithSummary("Changes live settings; they apply to the next request. A null value resets a setting. Keys set by the environment are locked.");
 
+        // ---- Branding removal key (LICENSE, "Attribution") ----
+        admin.MapGet("/branding", (BrandingManager branding) => TypedResults.Ok(branding.Describe()))
+            .RequireAuthorization("settings.read")
+            .WithSummary("The branding removal key: whether the copyright notice is hidden, for whom and which domains. The key text is never returned.");
+        admin.MapPut("/branding", async (AdminBrandingRequest request, HttpContext http, BrandingManager branding, CancellationToken ct) =>
+            TypedResults.Ok(await branding.SaveAsync(http.User.RequireUserId(), request.RemovalKey, ct)))
+            .RequireAuthorization("settings.manage")
+            .WithSummary("Saves a branding removal key from Audorix. Refused unless it is valid, unexpired and covers this installation's public address.");
+        admin.MapDelete("/branding", async (HttpContext http, BrandingManager branding, CancellationToken ct) =>
+            TypedResults.Ok(await branding.RemoveAsync(http.User.RequireUserId(), ct)))
+            .RequireAuthorization("settings.manage")
+            .WithSummary("Removes the saved branding removal key; the copyright notice shows again.");
+
         admin.MapGet("/providers", (ProviderSettingsManager providers) => TypedResults.Ok(providers.Describe().Select(ToResponse).ToList()))
             .RequireAuthorization("providers.read")
             .WithSummary("Email, captcha, storage and scanning settings. Secret values are never returned.");

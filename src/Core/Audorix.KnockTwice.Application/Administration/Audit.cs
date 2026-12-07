@@ -61,6 +61,8 @@ public static class AuditActions
     public const string UserUnblocked = "contacts.unblocked";
 
     public const string SettingsChanged = "admin.settings.changed";
+    public const string BrandingKeyAdded = "admin.branding.key_added";
+    public const string BrandingKeyRemoved = "admin.branding.key_removed";
     public const string ProviderChanged = "admin.provider.changed";
     public const string ProviderTested = "admin.provider.tested";
     public const string StorageMigrationCutover = "admin.storage_migration.cutover";

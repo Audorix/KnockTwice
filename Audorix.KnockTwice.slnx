@@ -14,6 +14,7 @@
     <Project Path="src/Infrastructure/Audorix.KnockTwice.Persistence.Sqlite/Audorix.KnockTwice.Persistence.Sqlite.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/Audorix.KnockTwice.BrandingKeys/Audorix.KnockTwice.BrandingKeys.csproj" />
     <Project Path="tools/Audorix.KnockTwice.LoadTest/Audorix.KnockTwice.LoadTest.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -44,6 +44,8 @@ export interface AuthConfigurationResponse {
   autoConfirmEmail: boolean;
   /** Installation administrators may populate demo data (development installations only). */
   demoDataEnabled: boolean;
+  /** A branding removal key covers this installation: the copyright notice is hidden. */
+  brandingRemoved?: boolean;
 }
 
 // ---- Setup wizard (/api/v1/setup) ---------------------------------------------------------
@@ -681,6 +683,8 @@ export interface WidgetConfigResponse {
   maxFileSize: number;
   /** Phase 56: inside business hours (always true without them). */
   open?: boolean;
+  /** A branding removal key covers this installation: the copyright notice is hidden. */
+  brandingRemoved?: boolean;
   /** Phase 56: the next opening while closed. */
   opensAtUtc?: string | null;
 }

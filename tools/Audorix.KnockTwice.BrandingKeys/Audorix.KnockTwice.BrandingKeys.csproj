@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Issues branding removal keys (see docs/branding-removal.md). Only Audorix runs it, with the
+    private signing key, which is never stored in this repository.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Core\Audorix.KnockTwice.Application\Audorix.KnockTwice.Application.csproj" />
+  </ItemGroup>
+
+</Project>

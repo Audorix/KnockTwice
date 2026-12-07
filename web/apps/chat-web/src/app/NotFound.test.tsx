@@ -40,6 +40,18 @@ describe('Unknown addresses (1.0)', () => {
     expect(window.location.pathname + window.location.search).toBe('/sign-in?returnUrl=%2Fcontacts');
   });
 
+  it('leaves out the copyright notice when a branding removal key covers the installation', async () => {
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, { ...authConfig, brandingRemoved: true }),
+      'GET /api/v1/users/me': () => json(401, { code: 'unauthorized' }),
+      'GET /health/ready': () => json(200, { status: 'healthy', checks: [] }),
+    });
+    window.history.replaceState(null, '', '/no-such-page');
+    render(<AuthProvider><AppShell /></AuthProvider>);
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).not.toHaveTextContent('Copyright 2026 KnockTwice');
+  });
+
   it('ignores a trailing slash on a known address', async () => {
     window.history.replaceState(null, '', '/sign-in/');
     render(<AuthProvider><AppShell /></AuthProvider>);

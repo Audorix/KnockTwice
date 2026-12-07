@@ -12,6 +12,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "providers": "Providers",
+      "branding": "Branding",
       "audit": "Audit log"
     },
     "restartPending": "Restart the server to apply the saved {{groups}} settings.",
@@ -617,7 +618,9 @@
         "admin_provider_tested": "Provider tested",
         "admin_demo_data_populated": "Demo data populated",
         "admin_demo_data_cleared": "Demo data cleared",
-        "retention_applied": "Retention applied"
+        "retention_applied": "Retention applied",
+        "admin_branding_key_added": "Branding key added",
+        "admin_branding_key_removed": "Branding key removed"
       }
     },
     "searchIndex": {
@@ -665,6 +668,46 @@
       "hours_other": "{{count}} hours",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days"
+    },
+    "branding": {
+      "title": "Branding",
+      "subtitle": "The copyright notice on every page, and the key that removes it.",
+      "noticeShown": "The notice \"Copyright 2026 KnockTwice by audorix.com\" shows on every page, as the license requires.",
+      "noticeHidden": "The copyright notice is hidden on this installation.",
+      "status": {
+        "none": "No key",
+        "active": "Key active",
+        "invalid": "Key not valid",
+        "expired": "Key expired",
+        "wrong_domain": "Key for another domain",
+        "no_public_url": "Public address missing"
+      },
+      "statusHelp": {
+        "invalid": "The key is not a valid key from Audorix. The notice shows.",
+        "expired": "The key expired on {{date}}. The notice shows again.",
+        "wrong_domain": "The key covers {{domains}}, not {{host}}. The notice shows.",
+        "no_public_url": "Set the public address (App:PublicBaseUrl) so the key can be checked. The notice shows."
+      },
+      "licensee": "Licensed to",
+      "domains": "Domains",
+      "host": "This installation",
+      "issuedOn": "Issued",
+      "expiresOn": "Expires",
+      "never": "Never",
+      "keyId": "Key",
+      "keyLabel": "Branding removal key",
+      "keyHelp": "Paste the key you received from Audorix. Spaces and line breaks are ignored. The key is checked here, without contacting anyone.",
+      "save": "Save key",
+      "saved": "Key saved. The copyright notice is hidden.",
+      "remove": "Remove key",
+      "removed": "Key removed. The copyright notice shows again.",
+      "removeConfirm": {
+        "title": "Remove the branding removal key?",
+        "text": "The copyright notice will show again on every page.",
+        "action": "Remove key"
+      },
+      "locked": "The key is set outside the application ({{source}}) and cannot be changed here.",
+      "howTo": "A key covers the domains it was issued for; localhost and .test addresses accept any valid key for testing. To get one, contact Audorix at audorix.com."
     }
   }
 }

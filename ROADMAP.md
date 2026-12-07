@@ -12,6 +12,9 @@ Knock Twice by Audorix is a self-hosted messaging platform for team conversation
 | **4** | [Partner collaboration and data control](#release-4-partner-collaboration-and-data-control) | Work with external partners, connect company drives and business systems, and move or recover conversation data. |
 | **5** | [AI for conversations and business teams](#release-5-ai-for-conversations-and-business-teams) | Translate messages, turn recordings into searchable notes, and give teams specialized assistants, including a support agent that can work with tickets. |
 
+Alongside the releases: [Branding removal](#branding-removal), the paid key that hides the
+copyright notice the license requires.
+
 ## Release 1: Company setup and access
 
 Make Knock Twice easier to set up and give teams the tools to write clear business messages and share technical details.
@@ -256,6 +259,21 @@ Give organizations AI tools for multilingual conversations, meeting follow-up, c
 - **Permissions and approvals.** Scope each request to what both the requester and assistant may access. Check permissions before retrieval and before sharing output in a channel, so confidential figures stay within the authorized audience. Start with read-only tools and drafts. Posting to a ledger, approving invoices, and moving funds are outside the pilot. Record assistant use and review decisions without copying sensitive content into routine logs.
 
 **Release gate:** Check that translations preserve the original, transcripts and summaries inherit source access and retention rules, and source removal is reflected in derived results. Temporary private chats stay outside all AI processing. Verify that disabling a capability stops new or queued dispatches, credentials stay out of clients and logs, and provider failures leave core chat and support usable. Review translation and transcript quality, citation accuracy, draft acceptance, and cost before expanding each pilot. Verify that department assistants cannot read across organizations or share restricted records with unauthorized channel members.
+
+## Branding removal
+
+Since 2026-12-01 the license requires every deployment to show "Copyright 2026 KnockTwice by
+audorix.com" on every page. Customers who need their own branding buy a branding removal key,
+modelled on nopCommerce's copyright removal key.
+
+- **Done (2026-12-07, unreleased):** the license exception for a key, offline key checks (signed
+  by Audorix, bound to domains, optional expiry; local and `.test` hosts accept any genuine key),
+  **Administration > Branding** to add and remove a key with an audit entry, the notice hidden in
+  the web app and the website chat while a key is active, and a tool to issue keys. See
+  [Branding removal](docs/branding-removal.md).
+- **Next:** decide the price and terms (per domain, perpetual or tied to a major version), have the
+  license wording reviewed, and set up how customers order a key and receive it.
+- **Later, as a separate tier:** white-label (product name, logo and colours).
 
 ## Product boundaries
 

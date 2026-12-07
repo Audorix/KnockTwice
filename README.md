@@ -189,8 +189,9 @@ issues.
 Anyone running Knock Twice must keep the notice "Copyright 2026 KnockTwice by audorix.com", with its
 link to audorix.com, visible on every page of the user interface. The web app shows it in the
 footer of the signed-out pages, at the bottom of the navigation when signed in, in the setup wizard
-and in the open website chat. Releases up to and including 1.2.1 were published under the plain MIT
-license.
+and in the open website chat. A branding removal key from Audorix lifts this condition for the
+domains it names; see [Branding removal](docs/branding-removal.md). Releases up to and including
+1.2.1 were published under the plain MIT license.
 
 Third-party components are listed in
 [docs/third-party-licenses.md](docs/third-party-licenses.md).

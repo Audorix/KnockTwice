@@ -9920,7 +9920,7 @@ button.cx-person:hover .cx-person-name {
     padding-top: 0.125rem;
   }
 
-  .cx-app-main {
+  .cx-app:has(> .cx-rail > .cx-copyright) .cx-app-main {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 }
@@ -9928,7 +9928,7 @@ button.cx-person:hover .cx-person-name {
 /* Wider windows: pinned to the bottom of the rail, so a short window cannot push it out of view.
    The rail keeps room for it below the profile link. */
 @media (min-width: 768px) {
-  .cx-rail {
+  .cx-rail:has(> .cx-copyright) {
     padding-bottom: 5rem;
   }
 
@@ -9944,7 +9944,7 @@ button.cx-person:hover .cx-person-name {
 }
 
 @media (min-width: 1200px) {
-  .cx-rail {
+  .cx-rail:has(> .cx-copyright) {
     padding-bottom: 3rem;
   }
 
@@ -9956,7 +9956,7 @@ button.cx-person:hover .cx-person-name {
   }
 
   /* The Support desk keeps the compact rail. */
-  .cx-app.is-support-app .cx-rail {
+  .cx-app.is-support-app .cx-rail:has(> .cx-copyright) {
     padding-bottom: 5rem;
   }
 

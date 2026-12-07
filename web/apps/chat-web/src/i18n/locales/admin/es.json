@@ -12,6 +12,7 @@
       "groups": "Grupos",
       "settings": "Ajustes",
       "providers": "Proveedores",
+      "branding": "Marca",
       "audit": "Registro de auditoría"
     },
     "restartPending": "Reinicie el servidor para aplicar los ajustes guardados de {{groups}}.",
@@ -617,7 +618,9 @@
         "admin_provider_tested": "Proveedor probado",
         "admin_demo_data_populated": "Datos de demostración cargados",
         "admin_demo_data_cleared": "Datos de demostración borrados",
-        "retention_applied": "Retención aplicada"
+        "retention_applied": "Retención aplicada",
+        "admin_branding_key_added": "Clave de marca añadida",
+        "admin_branding_key_removed": "Clave de marca quitada"
       }
     },
     "searchIndex": {
@@ -665,6 +668,46 @@
       "hours_other": "{{count}} horas",
       "days_one": "{{count}} día",
       "days_other": "{{count}} días"
+    },
+    "branding": {
+      "title": "Marca",
+      "subtitle": "El aviso de copyright en cada página y la clave que lo quita.",
+      "noticeShown": "El aviso \"Copyright 2026 KnockTwice by audorix.com\" aparece en cada página, como exige la licencia.",
+      "noticeHidden": "El aviso de copyright está oculto en esta instalación.",
+      "status": {
+        "none": "Sin clave",
+        "active": "Clave activa",
+        "invalid": "Clave no válida",
+        "expired": "Clave caducada",
+        "wrong_domain": "Clave para otro dominio",
+        "no_public_url": "Falta la dirección pública"
+      },
+      "statusHelp": {
+        "invalid": "La clave no es una clave válida de Audorix. El aviso se muestra.",
+        "expired": "La clave caducó el {{date}}. El aviso vuelve a mostrarse.",
+        "wrong_domain": "La clave cubre {{domains}}, no {{host}}. El aviso se muestra.",
+        "no_public_url": "Configura la dirección pública (App:PublicBaseUrl) para poder comprobar la clave. El aviso se muestra."
+      },
+      "licensee": "Licenciatario",
+      "domains": "Dominios",
+      "host": "Esta instalación",
+      "issuedOn": "Emitida",
+      "expiresOn": "Caduca",
+      "never": "Nunca",
+      "keyId": "Clave",
+      "keyLabel": "Clave para quitar la marca",
+      "keyHelp": "Pega la clave que recibiste de Audorix. Se ignoran espacios y saltos de línea. La clave se comprueba aquí, sin contactar con nadie.",
+      "save": "Guardar clave",
+      "saved": "Clave guardada. El aviso de copyright está oculto.",
+      "remove": "Quitar clave",
+      "removed": "Clave quitada. El aviso de copyright vuelve a mostrarse.",
+      "removeConfirm": {
+        "title": "¿Quitar la clave para quitar la marca?",
+        "text": "El aviso de copyright volverá a mostrarse en cada página.",
+        "action": "Quitar clave"
+      },
+      "locked": "La clave se fija fuera de la aplicación ({{source}}) y no se puede cambiar aquí.",
+      "howTo": "Una clave cubre los dominios para los que se emitió; las direcciones localhost y .test aceptan cualquier clave válida para pruebas. Para obtener una, contacta con Audorix en audorix.com."
     }
   }
 }

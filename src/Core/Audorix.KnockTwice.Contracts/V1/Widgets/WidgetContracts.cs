@@ -78,9 +78,10 @@ public sealed record UpdateWidgetRequest(
 /// <summary>Public widget configuration for the embedded chat. Contains no secrets.</summary>
 /// <param name="Open">Phase 56: inside business hours (always true without them).</param>
 /// <param name="OpensAtUtc">Phase 56: the next opening while closed.</param>
+/// <param name="BrandingRemoved">A branding removal key covers this installation: hide the copyright notice.</param>
 public sealed record WidgetConfigResponse(
     Guid Id, string Title, string? WelcomeMessage, string AccentColor, string Position, string DefaultLanguage, bool AllowAnonymous, long MaxFileSize,
-    bool Open = true, DateTimeOffset? OpensAtUtc = null);
+    bool Open = true, DateTimeOffset? OpensAtUtc = null, bool BrandingRemoved = false);
 
 /// <summary>
 /// The visitor's case (Phase 56). <paramref name="CaseNumber"/>: shown as <c>#1042</c>.

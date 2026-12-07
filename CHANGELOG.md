@@ -19,6 +19,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
   waited up to 30 minutes before continuing. Leases are now 2 minutes and renewed while a file is
   copied, so a long file is not taken over by another worker.
 
+### Added
+
+- **Branding removal key.** A key from Audorix lifts the license's notice condition for the
+  domains it names. Paste it in **Administration > Branding** (or set `Branding:RemovalKey`);
+  the copyright notice is then hidden in the footer, the navigation and the website chat. The key
+  is checked offline, refused unless it is genuine, unexpired and covers the public address, and
+  adding or removing it is audited. See [Branding removal](docs/branding-removal.md).
+
 ### Changed
 
 - **License: MIT with an attribution condition.** Anyone running Knock Twice must keep the notice

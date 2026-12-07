@@ -76,7 +76,7 @@ const routes: Record<string, ComponentType> = {
 export function AppShell() {
   const { t } = useTranslation();
   const { pathname, query } = useLocation();
-  const { user } = useAuth();
+  const { user, config } = useAuth();
   const main = useRef<HTMLElement>(null);
   // "/contacts/" is "/contacts" and "/index.html" is "/": the address is corrected, so layouts and the
   // highlighted menu item follow. Any other unknown address says so instead of showing the home page.
@@ -184,7 +184,7 @@ export function AppShell() {
         </span>
         <span className="cx-footer-divider" aria-hidden="true" />
         <span className="cx-footnote">{t('landing.licenseShort')}</span>
-        <CopyrightNotice />
+        {!config?.brandingRemoved && <CopyrightNotice />}
       </footer>
     </div>
   );
@@ -293,7 +293,7 @@ function MoreMenu({ items }: { items: { to: string; label: string; icon: NavIcon
 function AppNavigation() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { user, signOut } = useAuth();
+  const { user, signOut, config } = useAuth();
   const { unread, invitations, mentions, dueReminders } = useNotifications();
   const activity = mentions + dueReminders;
   const supportDesk = useSupportDesk(user?.id);
@@ -370,7 +370,8 @@ function AppNavigation() {
           <span className="visually-hidden">{t('nav.signOut')}</span>
         </button>
       </div>
-      <CopyrightNotice />
+      {/* Required by the license unless a branding removal key covers this installation (Administration, Branding). */}
+      {!config?.brandingRemoved && <CopyrightNotice />}
     </nav>
   );
 }

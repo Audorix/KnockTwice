@@ -17,6 +17,10 @@ internal static class AdministrationSetup
         services.AddSingleton<PendingRestart>();
         services.AddSingleton<ConfigurationSources>();
         services.AddScoped<RuntimeSettingsManager>();
+        // The factory picks the Audorix keys; letting DI choose would pass an empty key list to the other constructor.
+        services.AddSingleton(_ => new BrandingSigningKeys());
+        services.AddSingleton<BrandingLicense>();
+        services.AddScoped<BrandingManager>();
         services.AddScoped<ProviderSettingsManager>();
         services.AddScoped<AiTranslationProviderProfiles>();
         services.AddHostedService<AuditRetentionService>();

@@ -81,13 +81,14 @@ internal static class WidgetEndpoints
         group.WithTags("Widget (visitors)");
 
         group.MapGet("/{widgetId:guid}/config", async (
-            Guid widgetId, string? origin, VisitorService visitors, IOptionsSnapshot<AttachmentSettings> attachments, TimeProvider time, CancellationToken ct) =>
+            Guid widgetId, string? origin, VisitorService visitors, IOptionsSnapshot<AttachmentSettings> attachments, TimeProvider time,
+            Administration.BrandingLicense branding, CancellationToken ct) =>
         {
             var w = await visitors.RequirePublicWidgetAsync(widgetId, ct);
             await visitors.ReportPageViewAsync(w, origin, ct);
             var now = time.GetUtcNow();
             return TypedResults.Ok(new WidgetConfigResponse(w.Id, w.Title, w.WelcomeMessage, w.AccentColor, PositionName(w.Position), w.DefaultLanguage, w.AllowAnonymous,
-                attachments.Value.Enabled ? attachments.Value.MaxFileSize : 0, w.IsOpenAt(now), w.NextOpeningAfter(now)));
+                attachments.Value.Enabled ? attachments.Value.MaxFileSize : 0, w.IsOpenAt(now), w.NextOpeningAfter(now), branding.Evaluate().Removed));
         }).WithSummary("Public appearance of an enabled widget. Contains no secrets. With origin (the embedding page), allowed websites are marked as seen for the install check.");
 
         group.MapGet("/{widgetId:guid}/frame-policy", async (Guid widgetId, HttpContext http, IWidgetStore store, IOptionsSnapshot<WidgetSettings> settings, CancellationToken ct) =>

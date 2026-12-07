@@ -2,6 +2,7 @@ namespace Audorix.KnockTwice.Contracts.V1.Auth;
 
 /// <summary>Public sign-in configuration for the web app (no secrets).</summary>
 /// <param name="AutoConfirmEmail">Development mode: registration creates a confirmed account and sends no email.</param>
+/// <param name="BrandingRemoved">A branding removal key covers this installation: hide the copyright notice.</param>
 public sealed record AuthConfigurationResponse(
     bool RegistrationEnabled,
     bool RequireConfirmedEmail,
@@ -10,7 +11,8 @@ public sealed record AuthConfigurationResponse(
     IReadOnlyList<string> ExternalProviders,
     bool AutoConfirmEmail,
     bool DemoDataEnabled,
-    string RegistrationMode = "open");
+    string RegistrationMode = "open",
+    bool BrandingRemoved = false);
 
 /// <param name="Provider"><c>turnstile</c> or <c>none</c>.</param>
 /// <param name="SiteKey">Public site key; null when no challenge is required.</param>

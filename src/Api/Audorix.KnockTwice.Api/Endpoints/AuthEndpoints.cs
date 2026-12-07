@@ -67,7 +67,8 @@ internal static class AuthEndpoints
         IOptionsSnapshot<AccountSettings> account,
         IOptions<ExternalAuthenticationSettings> external,
         IOptions<Application.Demo.DemoDataSettings> demo,
-        ICaptchaVerifier captcha)
+        ICaptchaVerifier captcha,
+        Administration.BrandingLicense branding)
     {
         var settings = account.Value;
         return TypedResults.Ok(new AuthConfigurationResponse(
@@ -78,7 +79,8 @@ internal static class AuthEndpoints
             external.Value.EnabledProviders,
             settings.AutoConfirmEmail,
             demo.Value.Enabled,
-            settings.EffectiveRegistrationMode));
+            settings.EffectiveRegistrationMode,
+            branding.Evaluate().Removed));
     }
 
     private static Ok<CsrfTokenResponse> GetCsrfToken(HttpContext context, IAntiforgery antiforgery)

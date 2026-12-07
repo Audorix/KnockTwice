@@ -587,7 +587,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
           {!test && <p className="chatx-notice">{session?.identified ? t('embed.noticeIdentified', { name: session.displayName }) : t('embed.notice')}</p>}
         </form>
         </>)}
-        <CopyrightNotice className="chatx-copyright" />
+        {!ready.brandingRemoved && <CopyrightNotice className="chatx-copyright" />}
       </section>
     </div>
   );

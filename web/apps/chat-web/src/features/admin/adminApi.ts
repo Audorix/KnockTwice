@@ -295,3 +295,21 @@ export const getAuditPage = async (filters: {
       order: filters.order === 'oldest' ? 'oldest' : null, skip: filters.skip, limit: filters.take,
     })}`,
   )).body!;
+
+/** The branding removal key (LICENSE, "Attribution"). The key text itself is never returned. */
+export interface AdminBranding {
+  status: 'none' | 'active' | 'invalid' | 'expired' | 'wrong_domain' | 'no_public_url';
+  brandingRemoved: boolean;
+  keyId: string | null;
+  licensee: string | null;
+  domains: string[];
+  issuedOn: string | null;
+  expiresOn: string | null;
+  host: string | null;
+  source: string;
+  locked: boolean;
+}
+
+export const getBranding = async () => (await getJson<AdminBranding>('/api/v1/admin/branding')).body!;
+export const saveBranding = async (removalKey: string) => (await sendJson<AdminBranding>('PUT', '/api/v1/admin/branding', { removalKey }))!;
+export const removeBranding = async () => (await sendJson<AdminBranding>('DELETE', '/api/v1/admin/branding'))!;

@@ -552,7 +552,12 @@
     "widget_portal_identified_only": "Inicia sesión en el sitio web para ver tus conversaciones anteriores.",
     "widget_case_not_resumable": "Esta conversación se resolvió hace demasiado tiempo para continuarla. Empieza una nueva.",
     "widget_inbound_email_invalid": "Escribe una dirección de correo como soporte@ejemplo.org.",
-    "widget_inbound_email_taken": "Otro chat de sitio web ya usa esta dirección de correo."
+    "widget_inbound_email_taken": "Otro chat de sitio web ya usa esta dirección de correo.",
+    "branding_key_invalid": "No es una clave válida de Audorix para quitar la marca. Comprueba que se pegó completa.",
+    "branding_key_expired": "Esta clave para quitar la marca ha caducado.",
+    "branding_key_wrong_domain": "Esta clave para quitar la marca es para otro dominio. Debe cubrir la dirección pública de esta instalación.",
+    "branding_key_no_public_url": "Configura la dirección pública (App:PublicBaseUrl) antes de añadir una clave para quitar la marca.",
+    "setting_locked": "Este valor se fija fuera de la aplicación y no se puede cambiar aquí."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
