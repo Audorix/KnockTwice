@@ -616,7 +616,7 @@ h3,
 
   .is-chat .cx-conversation-list {
     height: 100vh;
-    height: 100dvh;
+    height: var(--cx-page-h, 100dvh);
     padding: 1.25rem 0.875rem;
     border: 0;
     border-right: 1px solid var(--cx-border);
@@ -650,7 +650,7 @@ h3,
 @media (min-width: 768px) {
   .is-chat .cx-conversation-main {
     height: 100vh;
-    height: 100dvh;
+    height: var(--cx-page-h, 100dvh);
     background: var(--cx-chat);
   }
 
@@ -1133,7 +1133,7 @@ h3,
   }
 
   .is-chat .cx-timeline {
-    height: calc(100dvh - 23.75rem);
+    height: calc(var(--cx-page-h, 100dvh) - 23.75rem);
   }
 
   .cx-chat-tabs .cx-tab {
@@ -2367,7 +2367,7 @@ button.cx-person:hover .cx-person-name {
 @media (min-width: 992px) {
   .cx-app-main.is-support {
     height: 100vh;
-    height: 100dvh;
+    height: var(--cx-page-h, 100dvh);
     min-height: 0;
     max-width: none;
     gap: 0;
@@ -5129,7 +5129,7 @@ button.cx-person:hover .cx-person-name {
 .cx-support-body {
   display: grid;
   grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr);
-  height: max(32rem, calc(100dvh - 17rem));
+  height: max(32rem, calc(var(--cx-page-h, 100dvh) - 17rem));
   border: 1px solid var(--cx-border);
   border-radius: var(--cx-radius);
   background: var(--cx-surface);
@@ -5657,7 +5657,7 @@ button.cx-person:hover .cx-person-name {
 
   .cx-support.has-selection .cx-support-detail {
     display: flex;
-    height: max(28rem, calc(100dvh - 6rem));
+    height: max(28rem, calc(var(--cx-page-h, 100dvh) - 6rem));
   }
 
   .cx-support.has-selection .cx-page-header,
@@ -9897,73 +9897,53 @@ button.cx-person:hover .cx-person-name {
   color: inherit;
 }
 
-.cx-rail .cx-copyright {
-  font-size: 0.625rem;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
 .cx-setup > .cx-copyright {
   padding: 1rem;
   text-align: center;
 }
 
-/* Phones: a line under the tab bar; the page keeps clear of the taller bar. */
-@media (max-width: 767.98px) {
-  .cx-rail {
-    flex-wrap: wrap;
-  }
-
-  .cx-rail .cx-copyright {
-    order: 1;
-    flex: 0 0 100%;
-    padding-top: 0.125rem;
-  }
-
-  .cx-app:has(> .cx-rail > .cx-copyright) .cx-app-main {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
-  }
+/* Signed in: a strip under the page in the main column. Pages that fill the window (chats, the
+   Support desk) use --cx-page-h, the window height less the strip, so it never pushes them out. */
+.cx-app {
+  --cx-copyright-h: 2rem;
 }
 
-/* Wider windows: pinned to the bottom of the rail, so a short window cannot push it out of view.
-   The rail keeps room for it below the profile link. */
+.cx-app:has(> .cx-app-copyright) {
+  --cx-page-h: calc(100dvh - var(--cx-copyright-h));
+}
+
+.cx-app-copyright {
+  height: var(--cx-copyright-h);
+  overflow: hidden;
+  padding: 0 1rem;
+  line-height: var(--cx-copyright-h);
+  text-align: center;
+  white-space: nowrap;
+}
+
 @media (min-width: 768px) {
-  .cx-rail:has(> .cx-copyright) {
-    padding-bottom: 5rem;
+  .cx-app {
+    grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .cx-rail .cx-copyright {
-    position: fixed;
-    left: 0;
-    bottom: 0;
-    z-index: 1030;
-    width: calc(4.75rem - 1px);
-    padding: 0.375rem 0.25rem 0.5rem;
-    background: var(--cx-rail);
+  .cx-app > .cx-rail {
+    grid-row: 1 / span 2;
+  }
+
+  .cx-app-copyright {
+    grid-column: 2;
   }
 }
 
-@media (min-width: 1200px) {
-  .cx-rail:has(> .cx-copyright) {
-    padding-bottom: 3rem;
+/* Phones: the strip sits above the tab bar, which covers the bottom of the page. */
+@media (max-width: 767.98px) {
+  .cx-app:has(> .cx-app-copyright) .cx-app-main {
+    padding-bottom: 0.5rem;
   }
 
-  .cx-rail .cx-copyright {
-    width: calc(15.5rem - 1px);
-    padding: 0.5rem 1.25rem 0.75rem;
-    font-size: 0.6875rem;
-    text-align: left;
-  }
-
-  /* The Support desk keeps the compact rail. */
-  .cx-app.is-support-app .cx-rail:has(> .cx-copyright) {
-    padding-bottom: 5rem;
-  }
-
-  .cx-app.is-support-app .cx-rail .cx-copyright {
-    width: calc(4.75rem - 1px);
-    padding: 0.375rem 0.25rem 0.5rem;
-    font-size: 0.625rem;
-    text-align: center;
+  .cx-app-copyright {
+    height: auto;
+    padding: 0.5rem 1rem calc(4.5rem + env(safe-area-inset-bottom));
+    line-height: 1.3;
   }
 }

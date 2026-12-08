@@ -117,6 +117,8 @@ export function AppShell() {
             <Page />
           </Suspense>
         </main>
+        {/* Required by the license unless a branding removal key covers this installation (Administration, Branding). */}
+        {!config?.brandingRemoved && <CopyrightNotice className="cx-copyright cx-app-copyright" />}
         <NotificationToasts />
         <PrivateChatInvites />
       </div>
@@ -293,7 +295,7 @@ function MoreMenu({ items }: { items: { to: string; label: string; icon: NavIcon
 function AppNavigation() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { user, signOut, config } = useAuth();
+  const { user, signOut } = useAuth();
   const { unread, invitations, mentions, dueReminders } = useNotifications();
   const activity = mentions + dueReminders;
   const supportDesk = useSupportDesk(user?.id);
@@ -370,8 +372,6 @@ function AppNavigation() {
           <span className="visually-hidden">{t('nav.signOut')}</span>
         </button>
       </div>
-      {/* Required by the license unless a branding removal key covers this installation (Administration, Branding). */}
-      {!config?.brandingRemoved && <CopyrightNotice />}
     </nav>
   );
 }

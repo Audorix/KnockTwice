@@ -3,8 +3,8 @@
 The [license](../LICENSE) requires every deployment to keep the notice
 "Copyright 2026 KnockTwice by audorix.com", linked to audorix.com, visible on every page. A
 **branding removal key** from Audorix lifts that condition for the domains it names. The web app
-then hides the notice everywhere it appears: the signed-out footer, the navigation, and the open
-website chat. The setup wizard always shows it, because no key is checked before setup.
+then hides the notice everywhere it appears: the signed-out footer, the strip under signed-in
+pages, and the open website chat. The setup wizard always shows it, because no key is checked before setup.
 
 ## For administrators
 

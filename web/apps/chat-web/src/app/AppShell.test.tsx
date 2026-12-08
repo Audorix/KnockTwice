@@ -74,9 +74,11 @@ describe('AppShell (signed in)', () => {
     // Set from an effect, after the badge renders (and after any title reset on a language change).
     await waitFor(() => expect(document.title).toBe('(2) Knock Twice'));
 
-    // The copyright notice the license requires, on every signed-in page.
-    expect(within(nav).getByText((_, element) => element?.textContent === 'Copyright 2026 KnockTwice by audorix.com')).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'audorix.com' })).toHaveAttribute('href', 'https://audorix.com');
+    // The copyright notice the license requires, on every signed-in page: under the page, not in the navigation.
+    const notice = screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'Copyright 2026 KnockTwice by audorix.com');
+    expect(notice).toHaveClass('cx-app-copyright');
+    expect(nav).not.toContainElement(notice);
+    expect(within(notice).getByRole('link', { name: 'audorix.com' })).toHaveAttribute('href', 'https://audorix.com');
 
     // The account's saved theme wins over the system setting.
     expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark');

@@ -23,7 +23,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 - **Branding removal key.** A key from Audorix lifts the license's notice condition for the
   domains it names. Paste it in **Administration > Branding** (or set `Branding:RemovalKey`);
-  the copyright notice is then hidden in the footer, the navigation and the website chat. The key
+  the copyright notice is then hidden in the footer, under signed-in pages and in the website chat. The key
   is checked offline, refused unless it is genuine, unexpired and covers the public address, and
   adding or removing it is audited. See [Branding removal](docs/branding-removal.md).
 
@@ -31,7 +31,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 - **License: MIT with an attribution condition.** Anyone running Knock Twice must keep the notice
   "Copyright 2026 KnockTwice by audorix.com", linked to audorix.com, visible on every page. The web
-  app shows it on every page: the signed-out footer, the bottom of the navigation (above the tab
+  app shows it on every page: the signed-out footer, a strip under signed-in pages (above the tab
   bar on phones), the setup wizard and the open website chat. Releases up to 1.2.1 stay plain MIT.
 - **Failed files are named.** A copy job's report and the administration page list the files
   that could not be copied (up to 20), with the error. They stay on the source and are still

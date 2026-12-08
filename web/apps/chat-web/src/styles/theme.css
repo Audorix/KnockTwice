@@ -1587,7 +1587,7 @@ body {
   /* Conversations and private chats fill the window; only the lists and the timeline scroll. */
   .cx-app-main.is-chat {
     height: 100vh;
-    height: 100dvh;
+    height: var(--cx-page-h, 100dvh);
     padding-block: 1rem;
   }
 
@@ -1644,13 +1644,13 @@ body {
 @media (max-width: 767.98px) {
   .is-chat .cx-timeline {
     max-height: none;
-    height: calc(100dvh - 20rem);
+    height: calc(var(--cx-page-h, 100dvh) - 20rem);
     min-height: 12rem;
   }
 
   .is-chat .cx-private-timeline {
     max-height: none;
-    height: calc(100dvh - 22rem);
+    height: calc(var(--cx-page-h, 100dvh) - 22rem);
     min-height: 12rem;
   }
 
