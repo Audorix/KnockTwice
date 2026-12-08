@@ -108,23 +108,28 @@ internal static class AdminEndpoints
         {
             var profile = await profiles.SaveAsync(http.User.RequireUserId(), null, request, ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/admin/providers/ai/translation/{profile.Id}", profile);
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Adds a named AI translation provider to the settings file. The first one becomes active when no provider is configured.");
         translationProviders.MapPut("/{profileId}", async (string profileId, AiTranslationProviderProfileRequest request, HttpContext http, AiTranslationProviderProfiles profiles, CancellationToken ct) =>
             TypedResults.Ok(await profiles.SaveAsync(http.User.RequireUserId(), profileId, request, ct).ConfigureAwait(false)))
-            .RequireAuthorization("providers.manage");
+            .RequireAuthorization("providers.manage")
+            .WithSummary("Updates a named AI translation provider. An omitted API key stays unchanged; clearApiKey removes it.");
         translationProviders.MapPost("/{profileId}/activate", async (string profileId, HttpContext http, AiTranslationProviderProfiles profiles, CancellationToken ct) =>
         {
             await profiles.ActivateAsync(http.User.RequireUserId(), profileId, ct).ConfigureAwait(false);
             return TypedResults.NoContent();
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Makes a named AI translation provider the one used for translations (legacy selects the provider from configuration).");
         translationProviders.MapDelete("/{profileId}", async (string profileId, HttpContext http, AiTranslationProviderProfiles profiles, CancellationToken ct) =>
         {
             await profiles.DeleteAsync(http.User.RequireUserId(), profileId, ct).ConfigureAwait(false);
             return TypedResults.NoContent();
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Deletes a named AI translation provider. The active provider cannot be deleted.");
         translationProviders.MapPost("/{profileId}/test", async (string profileId, HttpContext http, AiTranslationProviderProfiles profiles, CancellationToken ct) =>
             TypedResults.Ok(new ProviderTestResponse(await profiles.TestAsync(http.User.RequireUserId(), profileId, ct).ConfigureAwait(false))))
-            .RequireAuthorization("providers.manage");
+            .RequireAuthorization("providers.manage")
+            .WithSummary("Translates a sample text with a provider without activating it, and returns ok or the failure code.");
 
         admin.MapPost("/storage-migrations/dry-run", async (StorageMigrationDryRunRequest request, StorageMigrationService migrations, CancellationToken ct) =>
         {
@@ -170,14 +175,16 @@ internal static class AdminEndpoints
             var result = new List<object>();
             foreach (var job in jobs) result.Add(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
             return TypedResults.Ok(result);
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Lists the 50 most recent attachment copy jobs with progress counts.");
 
         admin.MapGet("/storage-migrations/{jobId:guid}", async (Guid jobId, ChatXDbContext db, IOptions<AttachmentSettings> attachmentSettings, CancellationToken ct) =>
         {
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == jobId, ct).ConfigureAwait(false)
                 ?? throw new ResourceNotFoundException("storage_migration_not_found");
             return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Gets attachment copy job status and progress.");
 
         admin.MapPost("/storage-migrations/{jobId:guid}/cutover", async (Guid jobId, HttpContext http, ChatXDbContext db,
             IAttachmentStorageProviderRegistry providers, ProviderSettingsManager settings, AuditService audit, CancellationToken ct) =>
@@ -305,7 +312,8 @@ internal static class AdminEndpoints
             if (updated == 0 && !await db.AttachmentStorageMigrationJobs.AnyAsync(x => x.Id == jobId, ct).ConfigureAwait(false)) throw new ResourceNotFoundException("storage_migration_not_found");
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == jobId, ct).ConfigureAwait(false);
             return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Pauses a queued or running attachment copy job.");
 
         admin.MapPost("/storage-migrations/{jobId:guid}/resume", async (Guid jobId, ChatXDbContext db, IOptions<AttachmentSettings> attachmentSettings, CancellationToken ct) =>
         {
@@ -316,7 +324,8 @@ internal static class AdminEndpoints
             if (updated == 0 && !await db.AttachmentStorageMigrationJobs.AnyAsync(x => x.Id == jobId, ct).ConfigureAwait(false)) throw new ResourceNotFoundException("storage_migration_not_found");
             var job = await db.AttachmentStorageMigrationJobs.AsNoTracking().SingleAsync(x => x.Id == jobId, ct).ConfigureAwait(false);
             return TypedResults.Ok(await StorageMigrationJobResponseAsync(db, job, attachmentSettings.Value, ct).ConfigureAwait(false));
-        }).RequireAuthorization("providers.manage");
+        }).RequireAuthorization("providers.manage")
+            .WithSummary("Resumes a paused attachment copy job.");
 
         // ---- Users and roles ----
         var users = admin.MapGroup("/users");
@@ -327,7 +336,8 @@ internal static class AdminEndpoints
         }).RequireAuthorization(Permissions.UsersRead)
             .WithSummary("Searches accounts by email or name; filter: all, enabled, disabled, unconfirmed (or a role name); role: a role name or none; sort: nameAsc, nameDesc.");
         users.MapGet("/{userId:guid}", async (Guid userId, UserAdministrationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.GetAsync(userId, ct)))).RequireAuthorization(Permissions.UsersRead);
+            TypedResults.Ok(ToResponse(await service.GetAsync(userId, ct)))).RequireAuthorization(Permissions.UsersRead)
+            .WithSummary("One account: state, roles, last sign-in, active sessions and organization count.");
         users.MapPost("/{userId:guid}/disable", async (Guid userId, HttpContext http, UserAdministrationService service, IServiceProvider services, CancellationToken ct) =>
         {
             var result = await service.SetDisabledAsync(http.User.RequireUserId(), userId, true, ct);
@@ -342,7 +352,8 @@ internal static class AdminEndpoints
         }).RequireAuthorization(Permissions.UsersManage)
             .WithSummary("Deletes an account: personal data is erased, messages stay as \"Deleted user\". Refused for yourself, the last administrator and sole organization owners (409 sole_owner).");
         users.MapPost("/{userId:guid}/enable", async (Guid userId, HttpContext http, UserAdministrationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.SetDisabledAsync(http.User.RequireUserId(), userId, false, ct)))).RequireAuthorization(Permissions.UsersManage);
+            TypedResults.Ok(ToResponse(await service.SetDisabledAsync(http.User.RequireUserId(), userId, false, ct)))).RequireAuthorization(Permissions.UsersManage)
+            .WithSummary("Enables a disabled account so it can sign in again.");
         users.MapPost("/{userId:guid}/revoke-sessions", async (Guid userId, HttpContext http, UserAdministrationService service, IServiceProvider services, CancellationToken ct) =>
         {
             var revoked = await service.RevokeSessionsAsync(http.User.RequireUserId(), userId, ct);
@@ -350,12 +361,14 @@ internal static class AdminEndpoints
             return TypedResults.Ok(new AdminSessionsRevokedResponse(revoked));
         }).RequireAuthorization(Permissions.UsersManage).WithSummary("Signs the account out on every device.");
         users.MapPost("/{userId:guid}/confirm-email", async (Guid userId, HttpContext http, UserAdministrationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.ConfirmEmailAsync(http.User.RequireUserId(), userId, ct)))).RequireAuthorization(Permissions.UsersManage);
+            TypedResults.Ok(ToResponse(await service.ConfirmEmailAsync(http.User.RequireUserId(), userId, ct)))).RequireAuthorization(Permissions.UsersManage)
+            .WithSummary("Marks the account's email address as confirmed.");
         users.MapPost("/{userId:guid}/resend-confirmation", async (Guid userId, HttpContext http, UserAdministrationService service, CancellationToken ct) =>
         {
             await service.ResendConfirmationAsync(http.User.RequireUserId(), userId, ct);
             return TypedResults.NoContent();
-        }).RequireAuthorization(Permissions.UsersManage);
+        }).RequireAuthorization(Permissions.UsersManage)
+            .WithSummary("Sends the email confirmation message again.");
         users.MapPost("/{userId:guid}/roles", async (Guid userId, AdminRoleRequest request, HttpContext http, UserAdministrationService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.GrantRoleAsync(http.User.RequireUserId(), userId, request.Role, ct))))
             .RequireAuthorization(Permissions.UsersManage).WithSummary("Grants an installation role.");
@@ -384,49 +397,61 @@ internal static class AdminEndpoints
         var access = admin.MapGroup("/access-control").WithTags("Administration");
         access.MapGet("/roles", async (ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListRolesAsync(ct).ConfigureAwait(false)).Select(ToResponse).ToList()))
-            .RequireAuthorization("roles.read");
+            .RequireAuthorization("roles.read")
+            .WithSummary("Lists custom installation roles with their permissions.");
         access.MapPost("/roles", async (CreateAccessControlRoleRequest request, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var role = await service.CreateRoleAsync(http.User.RequireUserId(), request.Name, request.Description, ToPermissionAssignments(request.Permissions), ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/admin/access-control/roles/{role.Role.Id}", ToResponse(role));
-        }).RequireAuthorization("roles.manage").RequireAuthorization("permissions.manage").RequireAuthorization("permissions.read");
+        }).RequireAuthorization("roles.manage").RequireAuthorization("permissions.manage").RequireAuthorization("permissions.read")
+            .WithSummary("Creates a custom installation role with allow and deny permissions.");
         access.MapPut("/roles/{roleId:guid}", async (Guid roleId, UpdateAccessControlRoleRequest request, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.UpdateRoleAsync(http.User.RequireUserId(), roleId, request.Name, request.Description, ToPermissionAssignments(request.Permissions), ct).ConfigureAwait(false))))
-            .RequireAuthorization("roles.manage").RequireAuthorization("permissions.manage").RequireAuthorization("permissions.read");
+            .RequireAuthorization("roles.manage").RequireAuthorization("permissions.manage").RequireAuthorization("permissions.read")
+            .WithSummary("Updates a custom installation role.");
         access.MapDelete("/roles/{roleId:guid}", async (Guid roleId, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
         {
             await service.DeleteRoleAsync(http.User.RequireUserId(), roleId, ct).ConfigureAwait(false);
             return TypedResults.NoContent();
-        }).RequireAuthorization("roles.manage");
+        }).RequireAuthorization("roles.manage")
+            .WithSummary("Deletes a custom installation role.");
         access.MapPost("/roles/{roleId:guid}/groups/{groupId:guid}", async (Guid roleId, Guid groupId, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.AssignRoleToGroupAsync(http.User.RequireUserId(), groupId, roleId, ct).ConfigureAwait(false))))
-            .RequireAuthorization("roles.manage").RequireAuthorization("groups.manage");
+            .RequireAuthorization("roles.manage").RequireAuthorization("groups.manage")
+            .WithSummary("Grants a custom role to a group.");
         access.MapDelete("/roles/{roleId:guid}/groups/{groupId:guid}", async (Guid roleId, Guid groupId, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.RemoveRoleFromGroupAsync(http.User.RequireUserId(), groupId, roleId, ct).ConfigureAwait(false))))
-            .RequireAuthorization("roles.manage").RequireAuthorization("groups.manage");
+            .RequireAuthorization("roles.manage").RequireAuthorization("groups.manage")
+            .WithSummary("Revokes a custom role from a group.");
 
         access.MapGet("/groups", async (ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListGroupsAsync(ct).ConfigureAwait(false)).Select(ToResponse).ToList()))
-            .RequireAuthorization("groups.read");
+            .RequireAuthorization("groups.read")
+            .WithSummary("Lists custom installation groups.");
         access.MapPost("/groups", async (CreateAccessControlGroupRequest request, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var group = await service.CreateGroupAsync(http.User.RequireUserId(), request.Name, request.Description, ct).ConfigureAwait(false);
             return TypedResults.Created($"/api/v1/admin/access-control/groups/{group.Group.Id}", ToResponse(group));
-        }).RequireAuthorization("groups.manage");
+        }).RequireAuthorization("groups.manage")
+            .WithSummary("Creates a custom installation group.");
         access.MapPut("/groups/{groupId:guid}", async (Guid groupId, UpdateAccessControlGroupRequest request, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.UpdateGroupAsync(http.User.RequireUserId(), groupId, request.Name, request.Description, ct).ConfigureAwait(false))))
-            .RequireAuthorization("groups.manage");
+            .RequireAuthorization("groups.manage")
+            .WithSummary("Updates a custom installation group.");
         access.MapDelete("/groups/{groupId:guid}", async (Guid groupId, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
         {
             await service.DeleteGroupAsync(http.User.RequireUserId(), groupId, ct).ConfigureAwait(false);
             return TypedResults.NoContent();
-        }).RequireAuthorization("groups.manage");
+        }).RequireAuthorization("groups.manage")
+            .WithSummary("Deletes a custom installation group.");
         access.MapPost("/groups/{groupId:guid}/members/{userId:guid}", async (Guid groupId, Guid userId, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.AddMemberAsync(http.User.RequireUserId(), groupId, userId, ct).ConfigureAwait(false))))
-            .RequireAuthorization("groups.manage");
+            .RequireAuthorization("groups.manage")
+            .WithSummary("Adds a user to an installation group.");
         access.MapDelete("/groups/{groupId:guid}/members/{userId:guid}", async (Guid groupId, Guid userId, HttpContext http, ScopedAccessControlService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.RemoveMemberAsync(http.User.RequireUserId(), groupId, userId, ct).ConfigureAwait(false))))
-            .RequireAuthorization("groups.manage");
+            .RequireAuthorization("groups.manage")
+            .WithSummary("Removes a user from an installation group.");
 
         users.MapGet("/{userId:guid}/effective-permissions", async (Guid userId, ScopedAccessControlService service, IUserAccountManager accounts, CancellationToken ct) =>
         {
@@ -438,7 +463,8 @@ internal static class AdminEndpoints
                 .Order(StringComparer.Ordinal).ToList();
             return TypedResults.Ok(new EffectivePermissionsResponse(userId, granted, custom.Denied));
         })
-            .RequireAuthorization("permissions.read");
+            .RequireAuthorization("permissions.read")
+            .WithSummary("A user's effective installation permissions from built-in roles and custom allow and deny rules.");
 
         users.MapGet("/{userId:guid}/access-review-contexts", async (Guid userId, IUserAccountManager accounts, IOrganizationStore organizationStore, CancellationToken ct) =>
         {
@@ -552,7 +578,8 @@ internal static class AdminEndpoints
         }).RequireAuthorization(Permissions.OrganizationsRead)
             .WithSummary("Searches organizations by name; sort: nameAsc, nameDesc, members (most first).");
         organizations.MapGet("/{organizationId:guid}", async (Guid organizationId, OrganizationAdministrationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.GetAsync(organizationId, ct)))).RequireAuthorization(Permissions.OrganizationsRead);
+            TypedResults.Ok(ToResponse(await service.GetAsync(organizationId, ct)))).RequireAuthorization(Permissions.OrganizationsRead)
+            .WithSummary("One organization with its members and their roles.");
         // The organization picture for the administration list: administrators are usually not members.
         organizations.MapGet("/{organizationId:guid}/photo", async (Guid organizationId, int? v, HttpContext http, OrganizationMediaService media, CancellationToken ct) =>
         {
@@ -574,7 +601,8 @@ internal static class AdminEndpoints
         organizations.MapPut("/{organizationId:guid}", async (
             Guid organizationId, AdminRenameOrganizationRequest request, HttpContext http, OrganizationAdministrationService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.RenameAsync(http.User.RequireUserId(), organizationId, request.Name, ct))))
-            .RequireAuthorization(Permissions.OrganizationsManage);
+            .RequireAuthorization(Permissions.OrganizationsManage)
+            .WithSummary("Renames an organization.");
         organizations.MapPost("/{organizationId:guid}/delete", async (
             Guid organizationId, Contracts.V1.Organizations.DeleteOrganizationRequest request, HttpContext http, OrganizationDeletionService service, CancellationToken ct) =>
         {

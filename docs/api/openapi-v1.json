@@ -5692,6 +5692,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Lists the 50 most recent attachment copy jobs with progress counts.",
         "responses": {
           "200": {
             "description": "OK",
@@ -5711,6 +5712,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Gets attachment copy job status and progress.",
         "parameters": [
           {
             "name": "jobId",
@@ -5840,6 +5842,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Pauses a queued or running attachment copy job.",
         "parameters": [
           {
             "name": "jobId",
@@ -5868,6 +5871,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Resumes a paused attachment copy job.",
         "parameters": [
           {
             "name": "jobId",
@@ -6076,6 +6080,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Adds a named AI translation provider to the settings file. The first one becomes active when no provider is configured.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6105,6 +6110,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Updates a named AI translation provider. An omitted API key stays unchanged; clearApiKey removes it.",
         "parameters": [
           {
             "name": "profileId",
@@ -6142,6 +6148,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Deletes a named AI translation provider. The active provider cannot be deleted.",
         "parameters": [
           {
             "name": "profileId",
@@ -6164,6 +6171,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Makes a named AI translation provider the one used for translations (legacy selects the provider from configuration).",
         "parameters": [
           {
             "name": "profileId",
@@ -6186,6 +6194,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Translates a sample text with a provider without activating it, and returns ok or the failure code.",
         "parameters": [
           {
             "name": "profileId",
@@ -6289,6 +6298,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "One account: state, roles, last sign-in, active sessions and organization count.",
         "parameters": [
           {
             "name": "userId",
@@ -6372,6 +6382,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Enables a disabled account so it can sign in again.",
         "parameters": [
           {
             "name": "userId",
@@ -6433,6 +6444,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Marks the account's email address as confirmed.",
         "parameters": [
           {
             "name": "userId",
@@ -6463,6 +6475,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Sends the email confirmation message again.",
         "parameters": [
           {
             "name": "userId",
@@ -6566,6 +6579,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "A user's effective installation permissions from built-in roles and custom allow and deny rules.",
         "parameters": [
           {
             "name": "userId",
@@ -6684,6 +6698,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Lists custom installation roles with their permissions.",
         "responses": {
           "200": {
             "description": "OK",
@@ -6704,6 +6719,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Creates a custom installation role with allow and deny permissions.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6733,6 +6749,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Updates a custom installation role.",
         "parameters": [
           {
             "name": "roleId",
@@ -6771,6 +6788,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Deletes a custom installation role.",
         "parameters": [
           {
             "name": "roleId",
@@ -6794,6 +6812,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Grants a custom role to a group.",
         "parameters": [
           {
             "name": "roleId",
@@ -6831,6 +6850,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Revokes a custom role from a group.",
         "parameters": [
           {
             "name": "roleId",
@@ -6870,6 +6890,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Lists custom installation groups.",
         "responses": {
           "200": {
             "description": "OK",
@@ -6890,6 +6911,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Creates a custom installation group.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6919,6 +6941,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Updates a custom installation group.",
         "parameters": [
           {
             "name": "groupId",
@@ -6957,6 +6980,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Deletes a custom installation group.",
         "parameters": [
           {
             "name": "groupId",
@@ -6980,6 +7004,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Adds a user to an installation group.",
         "parameters": [
           {
             "name": "groupId",
@@ -7017,6 +7042,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Removes a user from an installation group.",
         "parameters": [
           {
             "name": "groupId",
@@ -7116,6 +7142,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "One organization with its members and their roles.",
         "parameters": [
           {
             "name": "organizationId",
@@ -7144,6 +7171,7 @@
         "tags": [
           "Administration"
         ],
+        "summary": "Renames an organization.",
         "parameters": [
           {
             "name": "organizationId",
