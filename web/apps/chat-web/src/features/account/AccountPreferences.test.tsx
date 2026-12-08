@@ -64,6 +64,49 @@ describe('Account preferences', () => {
     expect(saved).toEqual([{ theme: 'dark' }, { desktopNotifications: true }]);
   });
 
+  it("saves quiet hours with this browser's time zone, and the support assignment alert", async () => {
+    const saved: unknown[] = [];
+    let current = user({ quietHours: { enabled: false, start: '22:00', end: '07:00', timeZone: null }, supportAssignmentAlerts: true });
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, current),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/auth/sessions': () => json(200, []),
+      'PUT /api/v1/users/me/preferences': (init) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        saved.push(body);
+        current = user({ ...current.preferences, ...body });
+        return json(200, current);
+      },
+    });
+    const actor = userEvent.setup();
+    render(
+      <AuthProvider>
+        <AccountPage />
+      </AuthProvider>,
+    );
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    await actor.click(await screen.findByRole('tab', { name: 'Notifications' }));
+    expect(screen.getByLabelText('From')).toBeDisabled();
+    await actor.click(screen.getByRole('switch', { name: 'Use quiet hours' }));
+    expect(await screen.findByLabelText('From')).toBeEnabled();
+    expect(screen.getByText(`Times are in your time zone (${zone}).`)).toBeInTheDocument();
+
+    const until = screen.getByLabelText('Until');
+    await actor.clear(until);
+    await actor.type(until, '08:30');
+    await actor.tab();
+    await actor.click(screen.getByRole('switch', { name: /support case is assigned to me/ }));
+
+    expect(saved).toEqual([
+      { quietHours: { enabled: true, start: '22:00', end: '07:00', timeZone: zone } },
+      { quietHours: { enabled: true, start: '22:00', end: '08:30', timeZone: zone } },
+      { supportAssignmentAlerts: false },
+    ]);
+    expect(screen.getByRole('switch', { name: /support case is assigned to me/ })).not.toBeChecked();
+  });
+
   it('saves how often to email about unread messages, and explains when push is unavailable', async () => {
     const saved: unknown[] = [];
     let current = user({ emailNotifications: 'batched' });

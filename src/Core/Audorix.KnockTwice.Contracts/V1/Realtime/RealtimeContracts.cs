@@ -61,6 +61,9 @@ public sealed record PlanningChangedEvent(int Version, string Kind);
 /// <summary>Phase 20: a reminder came due. <paramref name="Excerpt"/> is plain text.</summary>
 public sealed record ReminderDueEvent(int Version, Guid ReminderId, Guid ConversationId, Guid MessageId, Guid? ThreadRootId, string? AuthorName, string? Excerpt);
 
+/// <summary>Phase 66: a support case was assigned to you, by routing (<paramref name="Routed"/>) or by someone else.</summary>
+public sealed record SupportCaseAssignedEvent(int Version, Guid ConversationId, Guid OrganizationId, string? Title, bool Routed);
+
 /// <summary>Phase 16: the reactions of a message changed; replaces the message's reactions.</summary>
 public sealed record ReactionChangedEvent(int Version, Guid ConversationId, Guid MessageId, IReadOnlyList<Conversations.ReactionResponse> Reactions);
 

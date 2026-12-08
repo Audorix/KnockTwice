@@ -364,6 +364,13 @@ they take part in, from their join, never deleted messages), newest first.
   `POST /api/v1/notifications/push/subscriptions/remove { endpoint }`. A subscription ends with the
   sign-in session that created it.
 - Pushed payloads (decrypted by the browser) are `{ title, body, url, tag }`.
+- Quiet hours (Phase 66): `quietHours { enabled, start, end, timeZone }` in the preferences, times
+  as `HH:mm` in an IANA time zone (`400` with `quiet_hours_invalid` or `time_zone_invalid` on the
+  field). While quiet, no pushes are sent and unread-message emails wait until the hours end.
+- Support assignments (Phase 66): `supportAssignmentAlerts` (default `true`). When routing or
+  someone else assigns a website chat to you, the chat hub sends `SupportCaseAssigned
+  { conversationId, organizationId, title, routed }`, and a push goes to your browsers while you
+  are offline (`url`: `/support?org=…&id=…`).
 
 ## Drafts, scheduled messages and reminders
 

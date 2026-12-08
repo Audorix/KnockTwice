@@ -135,7 +135,7 @@ public sealed class UserProfileService(
     public async Task<CurrentUser> UpdatePreferencesAsync(
         Guid userId, string? uiLanguage, CancellationToken cancellationToken,
         string? theme = null, bool? desktopNotifications = null, bool? notificationPreviews = null, string? emailNotifications = null,
-        bool? shareEmailWithContacts = null)
+        bool? shareEmailWithContacts = null, QuietHoursChange? quietHours = null, bool? supportAssignmentAlerts = null)
     {
         var current = await GetCurrentAsync(userId, cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
@@ -181,7 +181,41 @@ public sealed class UserProfileService(
             current.Profile.ChangeEmailSharing(share, now);
         }
 
+        if (quietHours is { } quiet)
+        {
+            var start = ParseTime(quiet.Start) ?? throw new RequestValidationException("quietHours.start", "quiet_hours_invalid");
+            var end = ParseTime(quiet.End) ?? throw new RequestValidationException("quietHours.end", "quiet_hours_invalid");
+            var zone = string.IsNullOrWhiteSpace(quiet.TimeZone) ? null : quiet.TimeZone.Trim();
+            if ((quiet.Enabled || zone is not null) && (zone is null || ResolveTimeZone(zone) is null))
+            {
+                throw new RequestValidationException("quietHours.timeZone", "time_zone_invalid");
+            }
+
+            current.Profile.ChangeQuietHours(quiet.Enabled, start, end, zone, now);
+        }
+
+        if (supportAssignmentAlerts is { } alerts)
+        {
+            current.Profile.ChangeSupportAssignmentAlerts(alerts, now);
+        }
+
         await profiles.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return current;
     }
+
+    /// <summary>Minutes after midnight as <c>HH:mm</c>.</summary>
+    public static string FormatTime(int minutes) => FormattableString.Invariant($"{minutes / 60:00}:{minutes % 60:00}");
+
+    /// <summary><c>HH:mm</c> as minutes after midnight, or null.</summary>
+    public static int? ParseTime(string? value) =>
+        TimeOnly.TryParseExact(value?.Trim(), "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time)
+            ? (time.Hour * 60) + time.Minute
+            : null;
+
+    /// <summary>An IANA (or Windows) time zone id known to this server, or null.</summary>
+    public static TimeZoneInfo? ResolveTimeZone(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= UserProfile.TimeZoneMaxLength && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ? zone : null;
 }
+
+/// <summary>Phase 66: new quiet hours, as sent by the client.</summary>
+public sealed record QuietHoursChange(bool Enabled, string? Start, string? End, string? TimeZone);

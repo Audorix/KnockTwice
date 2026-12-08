@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { navigate, useLocation } from '../../app/router';
-import type { ConversationEntryResponse, ConversationSummaryResponse } from '../../shared/api/contracts';
+import type { ConversationEntryResponse, ConversationSummaryResponse, QuietHours } from '../../shared/api/contracts';
 import { useAuth } from '../auth/AuthContext';
 import { countUnreadMentions, listConversations } from '../conversations/conversationsApi';
 import { listReminders } from '../planning/planningApi';
@@ -45,6 +45,33 @@ export function mentionsUser(entry: ConversationEntryResponse, userId: string): 
   const m = entry.mentions;
   return Boolean(m && (m.userIds.includes(userId) || m.everyone || m.here));
 }
+/** Minutes after midnight for "HH:mm", or null. */
+function minutesOf(time: string): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return null;
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  return minutes < 24 * 60 ? minutes : null;
+}
+
+/**
+ * Phase 66: whether it is the person's quiet hours, read in their saved time zone (the browser's
+ * if none). A period may run past midnight; the same start and end means never quiet.
+ */
+export function isQuietNow(quiet: QuietHours | undefined, now: Date = new Date()): boolean {
+  if (!quiet?.enabled) return false;
+  const start = minutesOf(quiet.start);
+  const end = minutesOf(quiet.end);
+  if (start === null || end === null || start === end) return false;
+  let local: number;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(quiet.timeZone ? { timeZone: quiet.timeZone } : {}) }).formatToParts(now);
+    local = Number(parts.find((p) => p.type === 'hour')?.value) * 60 + Number(parts.find((p) => p.type === 'minute')?.value);
+  } catch {
+    local = now.getHours() * 60 + now.getMinutes();
+  }
+  return start < end ? local >= start && local < end : local >= start || local < end;
+}
+
 const NotificationsContext = createContext<NotificationsState>(empty);
 const toastLifetimeMs = 6000;
 
@@ -96,7 +123,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      if (!prefs.current?.desktopNotifications || !desktopNotificationsSupported() || Notification.permission !== 'granted') return;
+      if (!prefs.current?.desktopNotifications || isQuietNow(prefs.current.quietHours) || !desktopNotificationsSupported() || Notification.permission !== 'granted') return;
       try {
         const notification = new Notification(toast.title, { body: desktopBody, tag: toast.href, ...(document.documentElement.lang ? { lang: document.documentElement.lang } : {}) });
         notification.onclick = () => {
@@ -167,6 +194,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         notify(
           { id: `reminder-${event.reminderId}`, title: t('planning.reminderTitle'), body, href, isPrivate: false },
           prefs.current?.notificationPreviews === false ? t('planning.reminderFrom', { name: event.authorName ?? t('conversations.someone') }) : body,
+        );
+      }),
+      // Phase 66: a support case was assigned to you (its own alert, which people can turn off).
+      client.onSupportAssigned((event) => {
+        if (prefs.current?.supportAssignmentAlerts === false) return;
+        const href = `/support?org=${encodeURIComponent(event.organizationId)}&id=${encodeURIComponent(event.conversationId)}`;
+        const open = where.current.pathname === '/support' && where.current.id === event.conversationId;
+        if (open && document.visibilityState === 'visible') return;
+        const body = event.title || t('notifications.websiteChat');
+        notify(
+          { id: `assigned-${event.conversationId}-${Date.now()}`, title: t(event.routed ? 'notifications.supportRouted' : 'notifications.supportAssigned'), body, href, isPrivate: false },
+          body,
         );
       }),
       client.onPrivateChat((event) => {

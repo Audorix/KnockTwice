@@ -2364,9 +2364,30 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("photo_version");
 
+                    b.Property<bool>("QuietHoursEnabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quiet_hours_enabled");
+
+                    b.Property<int>("QuietHoursEnd")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quiet_hours_end");
+
+                    b.Property<int>("QuietHoursStart")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quiet_hours_start");
+
+                    b.Property<string>("QuietHoursTimeZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("quiet_hours_time_zone");
+
                     b.Property<bool>("ShareEmailWithContacts")
                         .HasColumnType("INTEGER")
                         .HasColumnName("share_email_with_contacts");
+
+                    b.Property<bool>("SupportAssignmentAlerts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("support_assignment_alerts");
 
                     b.Property<string>("Theme")
                         .IsRequired()

@@ -256,8 +256,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
             {
                 entry.Property(CreatedAtTicks).CurrentValue = entry.Entity.CreatedAtUtc.UtcTicks;
 
-                // New messages are pushed (Phase 15); demo data loads old history and is not pushed.
-                if (entry.Entity.IsMessage && DateTimeOffset.UtcNow - entry.Entity.CreatedAtUtc < TimeSpan.FromMinutes(5))
+                // New messages are pushed (Phase 15), and support assignments (Phase 66); demo data
+                // loads old history and is not pushed.
+                if ((entry.Entity.IsMessage || entry.Entity.Kind == Domain.Conversations.ConversationEventKind.Assigned) && DateTimeOffset.UtcNow - entry.Entity.CreatedAtUtc < TimeSpan.FromMinutes(5))
                 {
                     pushes.Add(new Notifications.PushQueueItem { EntryId = entry.Entity.Id, EnqueuedAtTicks = DateTimeOffset.UtcNow.UtcTicks });
                 }

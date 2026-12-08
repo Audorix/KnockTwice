@@ -441,6 +441,18 @@ export interface UserPreferences {
   emailNotifications?: 'batched' | 'daily' | 'off';
   /** Contacts see the email address (2026-11-24; off by default). */
   shareEmailWithContacts?: boolean;
+  /** Phase 66: no desktop or push notifications during these hours (emails wait until they end). */
+  quietHours?: QuietHours;
+  /** Phase 66: a separate alert when a support case is assigned to you (on by default). */
+  supportAssignmentAlerts?: boolean;
+}
+
+/** Phase 66: times are HH:mm in the IANA time zone (the browser's when saved). */
+export interface QuietHours {
+  enabled: boolean;
+  start: string;
+  end: string;
+  timeZone: string | null;
 }
 
 export type AttachmentKind = 'image' | 'file';

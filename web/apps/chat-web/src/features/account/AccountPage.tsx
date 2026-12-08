@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, navigate, useLocation } from '../../app/router';
-import type { AccountDeletionCheckResponse, SessionResponse } from '../../shared/api/contracts';
+import type { AccountDeletionCheckResponse, QuietHours, SessionResponse } from '../../shared/api/contracts';
 import { Avatar } from '../../shared/components/Avatar';
 import { Field, FormAlert } from '../../shared/components/Field';
 import { NavIcon } from '../../shared/components/NavIcon';
@@ -409,6 +409,12 @@ function NotificationsSection() {
             checked={prefs.notificationPreviews !== false} onChange={(e) => void save({ notificationPreviews: e.target.checked })} />
           <label className="form-check-label" htmlFor="pref-previews">{t('preferences.previews')}</label>
         </div>
+        <div className="form-check form-switch">
+          <input id="pref-support-alerts" className="form-check-input" type="checkbox" role="switch"
+            checked={prefs.supportAssignmentAlerts !== false} onChange={(e) => void save({ supportAssignmentAlerts: e.target.checked })} />
+          <label className="form-check-label" htmlFor="pref-support-alerts">{t('preferences.supportAlerts')}</label>
+          <div className="form-text">{t('preferences.supportAlertsHint')}</div>
+        </div>
       </section>
       <section className="cx-card" aria-labelledby="notify-away-title">
         <h2 id="notify-away-title" className="cx-card-title">{t('preferences.away')}</h2>
@@ -423,7 +429,65 @@ function NotificationsSection() {
         <PushToggle onError={setError} onNotice={setNotice} />
         <InstallApp />
       </section>
+      <QuietHoursCard quiet={prefs.quietHours} onSave={(quietHours) => save({ quietHours })} />
     </div>
+  );
+}
+
+/** The browser's IANA time zone, if it reports one. */
+function browserTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Phase 66: quiet hours. Desktop and push notifications stay silent and emails wait until they
+ * end; badges and the in-app list still update. Saved with this browser's time zone.
+ */
+function QuietHoursCard({ quiet, onSave }: { quiet: QuietHours | undefined; onSave: (quiet: QuietHours) => Promise<void> }) {
+  const { t } = useTranslation();
+  const current: QuietHours = quiet ?? { enabled: false, start: '22:00', end: '07:00', timeZone: null };
+  const [start, setStart] = useState(current.start);
+  const [end, setEnd] = useState(current.end);
+  useEffect(() => {
+    setStart(current.start);
+    setEnd(current.end);
+  }, [current.start, current.end]);
+  const zone = browserTimeZone();
+  const save = (changes: Partial<QuietHours>) => onSave({ ...current, start, end, ...changes, timeZone: zone });
+  const commit = () => {
+    if (start && end && (start !== current.start || end !== current.end)) void save({});
+  };
+
+  return (
+    <section className="cx-card" aria-labelledby="quiet-hours-title">
+      <h2 id="quiet-hours-title" className="cx-card-title">{t('preferences.quiet.title')}</h2>
+      <p className="cx-muted">{t('preferences.quiet.hint')}</p>
+      <div className="form-check form-switch mb-2">
+        <input id="pref-quiet" className="form-check-input" type="checkbox" role="switch" checked={current.enabled}
+          onChange={(e) => void save({ enabled: e.target.checked })} />
+        <label className="form-check-label" htmlFor="pref-quiet">{t('preferences.quiet.enabled')}</label>
+      </div>
+      <div className="d-flex flex-wrap gap-3">
+        <div>
+          <label className="form-label" htmlFor="pref-quiet-start">{t('preferences.quiet.start')}</label>
+          <input id="pref-quiet-start" className="form-control" type="time" required value={start} disabled={!current.enabled}
+            onChange={(e) => setStart(e.target.value)} onBlur={commit} />
+        </div>
+        <div>
+          <label className="form-label" htmlFor="pref-quiet-end">{t('preferences.quiet.end')}</label>
+          <input id="pref-quiet-end" className="form-control" type="time" required value={end} disabled={!current.enabled}
+            onChange={(e) => setEnd(e.target.value)} onBlur={commit} />
+        </div>
+      </div>
+      {zone && <div className="form-text">{t('preferences.quiet.timeZone', { zone })}</div>}
+      {current.enabled && current.timeZone && zone && current.timeZone !== zone && (
+        <div className="form-text">{t('preferences.quiet.otherZone', { zone: current.timeZone })}</div>
+      )}
+    </section>
   );
 }
 

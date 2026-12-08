@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Quiet hours and support assignment alerts (Phase 66).** Under **Profile → Notifications**,
+  quiet hours (22:00–07:00 by default, off until turned on) silence desktop and push notifications
+  in your time zone; unread-message emails wait until they end, and badges still update. Support
+  staff get a separate alert when routing or a colleague assigns them a website chat: in the app,
+  and by push when Knock Twice is closed. Taking a case yourself does not alert you, and the alert
+  can be turned off.
 - **Unread and Needs my reply in Activity (Phase 65).** **Unread** lists conversations with unread
   messages, with **Mark as read** for one or all. **Needs my reply** lists conversations where
   someone wrote to you directly, mentioned you by name or replied to you (in the last 30 days) and

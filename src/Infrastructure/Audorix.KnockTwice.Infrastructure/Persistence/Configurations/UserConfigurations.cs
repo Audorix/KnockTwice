@@ -33,6 +33,10 @@ internal sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserPr
         builder.Property(p => p.GeneratedAvatarSeed).HasMaxLength(64);
         builder.Ignore(p => p.HasPhoto);
 
+        // Phase 66: quiet hours (minutes after midnight in an IANA time zone) and support alerts.
+        // The migration gives existing rows 22:00-07:00, off, and support alerts on.
+        builder.Property(p => p.QuietHoursTimeZone).HasMaxLength(UserProfile.TimeZoneMaxLength);
+
         // A profile cannot outlive its account.
         builder.HasOne<ChatXUser>().WithOne().HasForeignKey<UserProfile>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
     }

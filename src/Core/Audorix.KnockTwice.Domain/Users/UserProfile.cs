@@ -128,6 +128,72 @@ public sealed partial class UserProfile
 
     public void NotificationEmailSent(DateTimeOffset nowUtc) => LastNotificationEmailAtUtc = EnsureUtc(nowUtc);
 
+    // ---- Quiet hours and support alerts (Phase 66) --------------------------------------------------
+
+    public const int MinutesPerDay = 24 * 60;
+    public const int TimeZoneMaxLength = 64;
+
+    /// <summary>
+    /// Quiet hours: no push or desktop notifications, and unread-message emails wait until they end.
+    /// Badges and the app itself are unaffected. Times are minutes after midnight in <see cref="QuietHoursTimeZone"/>;
+    /// a period that ends before it starts runs past midnight (22:00 to 07:00).
+    /// </summary>
+    public bool QuietHoursEnabled { get; private set; }
+
+    public int QuietHoursStart { get; private set; } = 22 * 60;
+
+    public int QuietHoursEnd { get; private set; } = 7 * 60;
+
+    /// <summary>An IANA time zone id (for example Europe/Madrid), from the person's browser.</summary>
+    public string? QuietHoursTimeZone { get; private set; }
+
+    /// <summary>A separate alert when a support case is assigned to the person by routing or by someone else.</summary>
+    public bool SupportAssignmentAlerts { get; private set; } = true;
+
+    public void ChangeQuietHours(bool enabled, int start, int end, string? timeZone, DateTimeOffset nowUtc)
+    {
+        if (start is < 0 or >= MinutesPerDay || end is < 0 or >= MinutesPerDay)
+        {
+            throw new DomainRuleException("quiet_hours_invalid", "Quiet hours must be times of day.");
+        }
+
+        var zone = string.IsNullOrWhiteSpace(timeZone) ? null : timeZone.Trim();
+        if (zone is { Length: > TimeZoneMaxLength } || (enabled && zone is null))
+        {
+            throw new DomainRuleException("time_zone_invalid", "Quiet hours need a time zone.");
+        }
+
+        QuietHoursEnabled = enabled;
+        QuietHoursStart = start;
+        QuietHoursEnd = end;
+        QuietHoursTimeZone = zone;
+        Touch(nowUtc);
+    }
+
+    public void ChangeSupportAssignmentAlerts(bool enabled, DateTimeOffset nowUtc)
+    {
+        SupportAssignmentAlerts = enabled;
+        Touch(nowUtc);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="nowUtc"/> falls in the person's quiet hours. <paramref name="zone"/> is
+    /// <see cref="QuietHoursTimeZone"/> resolved by the caller (null: unknown, treated as UTC).
+    /// </summary>
+    public bool IsQuietAt(DateTimeOffset nowUtc, TimeZoneInfo? zone)
+    {
+        if (!QuietHoursEnabled || QuietHoursStart == QuietHoursEnd)
+        {
+            return false;
+        }
+
+        var local = TimeZoneInfo.ConvertTime(nowUtc, zone ?? TimeZoneInfo.Utc);
+        var minute = (local.Hour * 60) + local.Minute;
+        return QuietHoursStart < QuietHoursEnd
+            ? minute >= QuietHoursStart && minute < QuietHoursEnd
+            : minute >= QuietHoursStart || minute < QuietHoursEnd;
+    }
+
     // ---- Profile photo (redesign 2026-11) ----------------------------------------------------------
 
     /// <summary>Storage key of the photo (cropped and resized by the client, checked by the server); null for initials.</summary>

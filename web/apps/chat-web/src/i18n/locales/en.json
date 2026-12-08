@@ -1178,7 +1178,10 @@
     "mentions_one": "{{count}} unread mention",
     "mentions_other": "{{count}} unread mentions",
     "activity_one": "{{count}} item needs your attention",
-    "activity_other": "{{count}} items need your attention"
+    "activity_other": "{{count}} items need your attention",
+    "supportAssigned": "Support case assigned to you",
+    "supportRouted": "New support case for you",
+    "websiteChat": "Website chat"
   },
   "preferences": {
     "title": "Preferences",
@@ -1209,7 +1212,18 @@
       "ios": "To install on iPhone or iPad, open Knock Twice in Safari, tap Share, then Add to Home Screen.",
       "installed": "Knock Twice is installed on this device."
     },
-    "pushUnavailable": "Notifications while Knock Twice is closed are not available in this browser or on this installation."
+    "pushUnavailable": "Notifications while Knock Twice is closed are not available in this browser or on this installation.",
+    "supportAlerts": "Alert me when a support case is assigned to me",
+    "supportAlertsHint": "For people who answer website chats: a separate notification when routing or a colleague gives you a case.",
+    "quiet": {
+      "title": "Quiet hours",
+      "hint": "No desktop or push notifications during these hours, and emails wait until they end. Unread counts still update.",
+      "enabled": "Use quiet hours",
+      "start": "From",
+      "end": "Until",
+      "timeZone": "Times are in your time zone ({{zone}}).",
+      "otherZone": "Saved from a device in {{zone}}. Changing a time here uses this device's time zone."
+    }
   },
   "widgets": {
     "hours": {

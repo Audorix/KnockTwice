@@ -102,5 +102,11 @@ describe('AppShell (signed in)', () => {
     );
     expect(await within(toasts).findByText('Private message from Ben')).toBeInTheDocument();
     expect(screen.queryByText('top secret')).not.toBeInTheDocument();
+
+    // Phase 66: a support case assigned to you has its own alert, linking to the case.
+    await act(async () => hub.emit('SupportCaseAssigned', { version: 1, conversationId: 'w1', organizationId: 'o1', title: 'Visitor 12', routed: false }));
+    expect(await within(toasts).findByText('Support case assigned to you')).toBeInTheDocument();
+    await act(async () => within(toasts).getByText('Visitor 12').closest('button')!.click());
+    expect(window.location.pathname + window.location.search).toBe('/support?org=o1&id=w1');
   });
 });

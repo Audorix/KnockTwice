@@ -65,6 +65,15 @@ export interface ReminderDueEvent {
   excerpt: string | null;
 }
 
+/** Phase 66: a support case was assigned to you, by routing or by someone else. */
+export interface SupportCaseAssignedEvent {
+  version: number;
+  conversationId: string;
+  organizationId: string;
+  title: string | null;
+  routed: boolean;
+}
+
 export interface ReceiptEvent {
   version: number;
   conversationId: string;
@@ -137,6 +146,7 @@ export class RealtimeClient {
   private readonly reactionListeners = new Set<Listener<ReactionChangedEvent>>();
   private readonly planningListeners = new Set<Listener<PlanningChangedEvent>>();
   private readonly reminderListeners = new Set<Listener<ReminderDueEvent>>();
+  private readonly assignedListeners = new Set<Listener<SupportCaseAssignedEvent>>();
   private readonly seenEvents = new Set<string>();
   status: RealtimeStatus = 'disconnected';
 
@@ -194,6 +204,12 @@ export class RealtimeClient {
     return () => this.planningListeners.delete(listener);
   }
 
+  /** Phase 66: a support case was assigned to you. */
+  onSupportAssigned(listener: Listener<SupportCaseAssignedEvent>): () => void {
+    this.assignedListeners.add(listener);
+    return () => this.assignedListeners.delete(listener);
+  }
+
   /** Phase 20: a reminder came due. */
   onReminderDue(listener: Listener<ReminderDueEvent>): () => void {
     this.reminderListeners.add(listener);
@@ -239,6 +255,7 @@ export class RealtimeClient {
     hub.on('ReactionChanged', (event: ReactionChangedEvent) => this.reactionListeners.forEach((l) => l(event)));
     hub.on('PlanningChanged', (event: PlanningChangedEvent) => this.planningListeners.forEach((l) => l(event)));
     hub.on('ReminderDue', (event: ReminderDueEvent) => this.reminderListeners.forEach((l) => l(event)));
+    hub.on('SupportCaseAssigned', (event: SupportCaseAssignedEvent) => this.assignedListeners.forEach((l) => l(event)));
     hub.on('PrivateChatChanged',(event: PrivateChatChangedEvent) => this.privateChatListeners.forEach((l) => l(event)));
     hub.on('PrivateMessageCreated', (event: PrivateMessageEvent) => this.privateMessageListeners.forEach((l) => l(event)));
     hub.onreconnecting(() => this.setStatus('reconnecting'));

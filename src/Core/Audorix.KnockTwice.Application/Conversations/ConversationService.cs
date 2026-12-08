@@ -317,6 +317,9 @@ public sealed record MessageContextView(IReadOnlyList<HistoryEntryView> Items, b
 /// <param name="Change"><c>created</c>, <c>updated</c>, <c>members</c>, <c>read</c> or <c>removed</c>.</param>
 public sealed record ConversationUpdated(Guid ConversationId, string Change, long LastSequence) : IRealtimeEvent;
 
+/// <summary>Phase 66: a support case was assigned to the recipient, by routing or by someone else.</summary>
+public sealed record SupportCaseAssigned(Guid ConversationId, Guid OrganizationId, string? Title, bool Routed) : IRealtimeEvent;
+
 /// <summary>
 /// Conversation use cases (Phase 5). Every operation resolves the caller's active participation
 /// server-side (plus active organization membership for organization conversations, ADR-021);

@@ -152,6 +152,7 @@ public sealed partial class ConversationService
         if (updated is not null)
         {
             await NotifySupportAsync(updated, cancellationToken).ConfigureAwait(false);
+            await AlertAssigneeAsync(updated.AssignedToUserId!.Value, updated, routed: true, cancellationToken).ConfigureAwait(false);
         }
 
         return outcome;

@@ -188,6 +188,11 @@ public sealed class NotificationService(
                 continue;
             }
 
+            if (IsQuiet(profile, now))
+            {
+                continue; // Phase 66: sent once quiet hours end
+            }
+
             var wait = profile.EmailNotifications == UserProfile.EmailDaily ? TimeSpan.FromDays(1) : options.EmailInterval;
             if (profile.LastNotificationEmailAtUtc is { } last && now - last < wait)
             {
@@ -256,6 +261,7 @@ public sealed class NotificationService(
         {
             var entries = await conversations.FindEntriesAsync(taken.Select(t => t.EntryId).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
             sent = await PushMessagesAsync(entries.Where(e => e is { IsMessage: true, IsDeleted: false }).ToList(), cancellationToken).ConfigureAwait(false);
+            sent += await PushAssignmentsAsync(entries.Where(e => e.Kind == ConversationEventKind.Assigned).ToList(), cancellationToken).ConfigureAwait(false);
         }
 
         await store.CompletePushAsync(taken.Select(t => t.Id).ToList(), cancellationToken).ConfigureAwait(false);
@@ -329,7 +335,7 @@ public sealed class NotificationService(
             foreach (var userId in candidates.Where(byUser.ContainsKey))
             {
                 var profile = await profiles.FindAsync(userId, cancellationToken).ConfigureAwait(false);
-                if (profile is null || profile.IsDeleted)
+                if (profile is null || profile.IsDeleted || IsQuiet(profile, time.GetUtcNow()))
                 {
                     continue;
                 }
@@ -379,6 +385,58 @@ public sealed class NotificationService(
         return sent;
     }
 
+    // ---- Support assignments (Phase 66) ---------------------------------------------------------
+
+    /// <summary>
+    /// Whether an "assigned" history entry should alert the assignee: routing gave them the case, or
+    /// someone else assigned it to them. Taking a case yourself is not news to you.
+    /// </summary>
+    public static bool AlertsAssignee(ConversationEvent entry) =>
+        entry is { Kind: ConversationEventKind.Assigned, SubjectUserId: { } assignee }
+        && (assignee != entry.ActorUserId || entry.Text == ConversationService.RoutedAssignmentText);
+
+    /// <summary>Pushes "a support case was assigned to you" to assignees who are not online and want the alert.</summary>
+    private async Task<int> PushAssignmentsAsync(List<ConversationEvent> entries, CancellationToken cancellationToken)
+    {
+        var sent = 0;
+        foreach (var entry in entries.Where(AlertsAssignee))
+        {
+            var assignee = entry.SubjectUserId!.Value;
+            var conversation = await conversations.FindAsync(entry.ConversationId, cancellationToken).ConfigureAwait(false);
+            if (conversation is not { Type: ConversationType.Website } || conversation.AssignedToUserId != assignee
+                || await presence.IsOnlineAsync(assignee, cancellationToken).ConfigureAwait(false))
+            {
+                continue; // reassigned since, or online: the app shows it
+            }
+
+            var profile = await profiles.FindAsync(assignee, cancellationToken).ConfigureAwait(false);
+            if (profile is null || profile.IsDeleted || !profile.SupportAssignmentAlerts || IsQuiet(profile, time.GetUtcNow()))
+            {
+                continue;
+            }
+
+            var spanish = profile.UiLanguage == "es";
+            var payload = new PushPayload(
+                spanish ? "Caso de soporte asignado" : "Support case assigned to you",
+                conversation.Title ?? (spanish ? "Chat del sitio web" : "Website chat"),
+                $"/support?org={conversation.OrganizationId}&id={conversation.Id}",
+                $"support-{conversation.Id}");
+            sent += await DeliverAsync(await store.ListSubscriptionsAsync([assignee], cancellationToken).ConfigureAwait(false),
+                JsonSerializer.Serialize(payload, PayloadJson), cancellationToken).ConfigureAwait(false);
+        }
+
+        if (sent > 0)
+        {
+            await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return sent;
+    }
+
+    /// <summary>Phase 66: in the person's quiet hours (time zones this server does not know count as UTC).</summary>
+    private static bool IsQuiet(UserProfile profile, DateTimeOffset nowUtc) =>
+        profile.IsQuietAt(nowUtc, UserProfileService.ResolveTimeZone(profile.QuietHoursTimeZone));
+
     // ---- Reminders (Phase 20) ------------------------------------------------------------------
 
     /// <summary>
@@ -406,7 +464,7 @@ public sealed class NotificationService(
         var text = profile.NotificationPreviews ? Excerpt(entry.Body) : null;
         var path = $"conversations?id={conversation.Id}&message={entry.Id}" + (entry.InMainTimeline ? string.Empty : $"&thread={entry.ThreadRootId}");
         var options = settings.Value;
-        if (options.PushEnabled)
+        if (options.PushEnabled && !IsQuiet(profile, time.GetUtcNow()))
         {
             var spanish = profile.UiLanguage == "es";
             var payload = new PushPayload(

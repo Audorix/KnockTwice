@@ -316,8 +316,10 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         }
 
         Conversation? updated = null;
+        Guid? alerted = null;
         await MutateAsync(async () =>
         {
+            alerted = null;
             var tracked = await store.FindAsync(conversationId, cancellationToken).ConfigureAwait(false) ?? throw new ResourceNotFoundException(NotFound);
             // Checked on the current row inside the retried save: if another change won the race,
             // the retry sees it and stops here instead of overwriting it.
@@ -350,6 +352,7 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
             if (tracked.Assign(assigneeId))
             {
                 store.Add(ConversationEvent.Record(Guid.CreateVersion7(now), tracked, ConversationEventKind.Assigned, userId, assigneeId, null, now));
+                alerted = assigneeId is { } assignee && assignee != userId ? assignee : null;
                 if (note is not null)
                 {
                     store.Add(note);
@@ -360,8 +363,19 @@ public sealed partial class ConversationService : ISupportRoutingNotifier
         }, cancellationToken).ConfigureAwait(false);
 
         await NotifySupportAsync(updated!, cancellationToken).ConfigureAwait(false);
+        if (alerted is { } who)
+        {
+            await AlertAssigneeAsync(who, updated!, routed: false, cancellationToken).ConfigureAwait(false);
+        }
+
         return await SupportItemAsync(userId, updated!, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Phase 66: tells the assignee's open apps that a support case is now theirs.</summary>
+    private Task AlertAssigneeAsync(Guid assignee, Conversation conversation, bool routed, CancellationToken cancellationToken) =>
+        conversation.OrganizationId is { } organizationId
+            ? publisher.PublishToUsersAsync([assignee], new SupportCaseAssigned(conversation.Id, organizationId, conversation.Title, routed), cancellationToken)
+            : Task.CompletedTask;
 
     /// <summary>Closes or reopens a website conversation (support staff, or a responder who takes part).</summary>
     public async Task<SupportItemView> SetSupportStatusAsync(Guid userId, Guid conversationId, SupportStatus status, CancellationToken cancellationToken)

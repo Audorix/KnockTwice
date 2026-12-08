@@ -40,6 +40,9 @@ public interface IChatClient
 
     /// <summary>Phase 20: a reminder came due.</summary>
     Task ReminderDue(ReminderDueEvent payload);
+
+    /// <summary>Phase 66: a support case was assigned to you.</summary>
+    Task SupportCaseAssigned(SupportCaseAssignedEvent payload);
 }
 
 /// <summary>
@@ -148,7 +151,8 @@ internal sealed class SignalRRealtimePublisher(IHubContext<ChatHub, IChatClient>
 
     private static bool ReachesVisitors(IRealtimeEvent realtimeEvent) =>
         realtimeEvent is not (UserPresenceChanged or Application.PrivateChats.PrivateChatChanged or Application.PrivateChats.PrivateMessageCreated
-            or Application.Messaging.ReactionChanged or Application.Planning.PlanningChanged or Application.Planning.ReminderDue);
+            or Application.Messaging.ReactionChanged or Application.Planning.PlanningChanged or Application.Planning.ReminderDue
+            or Application.Conversations.SupportCaseAssigned);
 
     public Task PublishToConnectionsAsync(IReadOnlyCollection<string> connectionIds, IRealtimeEvent realtimeEvent, CancellationToken cancellationToken) =>
         connectionIds.Count == 0 ? Task.CompletedTask : Send(hub.Clients.Clients(connectionIds.ToList()), realtimeEvent);
@@ -170,6 +174,8 @@ internal sealed class SignalRRealtimePublisher(IHubContext<ChatHub, IChatClient>
         Application.Planning.PlanningChanged e => clients.PlanningChanged(new PlanningChangedEvent(RealtimeContract.Version, e.Kind)),
         Application.Planning.ReminderDue e => clients.ReminderDue(
             new ReminderDueEvent(RealtimeContract.Version, e.ReminderId, e.ConversationId, e.MessageId, e.ThreadRootId, e.AuthorName, e.Excerpt)),
+        Application.Conversations.SupportCaseAssigned e => clients.SupportCaseAssigned(
+            new SupportCaseAssignedEvent(RealtimeContract.Version, e.ConversationId, e.OrganizationId, e.Title, e.Routed)),
         _ => throw new NotSupportedException($"No wire contract for {realtimeEvent.GetType().Name}."),
     };
 

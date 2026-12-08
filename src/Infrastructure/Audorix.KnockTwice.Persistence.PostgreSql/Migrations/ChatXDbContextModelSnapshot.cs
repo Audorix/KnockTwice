@@ -2369,9 +2369,30 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("photo_version");
 
+                    b.Property<bool>("QuietHoursEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("quiet_hours_enabled");
+
+                    b.Property<int>("QuietHoursEnd")
+                        .HasColumnType("integer")
+                        .HasColumnName("quiet_hours_end");
+
+                    b.Property<int>("QuietHoursStart")
+                        .HasColumnType("integer")
+                        .HasColumnName("quiet_hours_start");
+
+                    b.Property<string>("QuietHoursTimeZone")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("quiet_hours_time_zone");
+
                     b.Property<bool>("ShareEmailWithContacts")
                         .HasColumnType("boolean")
                         .HasColumnName("share_email_with_contacts");
+
+                    b.Property<bool>("SupportAssignmentAlerts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("support_assignment_alerts");
 
                     b.Property<string>("Theme")
                         .IsRequired()

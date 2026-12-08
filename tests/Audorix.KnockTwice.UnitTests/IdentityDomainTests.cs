@@ -112,6 +112,35 @@ public sealed class IdentityDomainTests
         Assert.Equal(UserSession.DescriptionMaxLength, session.Description.Length);
     }
 
+    [Theory]
+    [InlineData(22 * 60, 7 * 60, "23:30", true)]  // past midnight, before it
+    [InlineData(22 * 60, 7 * 60, "06:59", true)]  // past midnight, after it
+    [InlineData(22 * 60, 7 * 60, "07:00", false)] // the end is not quiet
+    [InlineData(22 * 60, 7 * 60, "12:00", false)]
+    [InlineData(13 * 60, 14 * 60, "13:00", true)] // within one day
+    [InlineData(13 * 60, 14 * 60, "14:30", false)]
+    [InlineData(9 * 60, 9 * 60, "09:00", false)]  // same start and end: never quiet
+    public void Quiet_hours_are_read_in_the_persons_time_zone(int start, int end, string localTime, bool quiet)
+    {
+        var profile = UserProfile.Create(Guid.NewGuid(), "Ada Lovelace", "en", Now);
+        profile.ChangeQuietHours(true, start, end, "Asia/Tokyo", Now);
+        var tokyo = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo");
+        var local = TimeOnly.Parse(localTime, System.Globalization.CultureInfo.InvariantCulture);
+        var at = new DateTimeOffset(2026, 12, 8, local.Hour, local.Minute, 0, TimeSpan.FromHours(9)).ToUniversalTime();
+
+        Assert.Equal(quiet, profile.IsQuietAt(at, tokyo));
+        profile.ChangeQuietHours(false, start, end, "Asia/Tokyo", Now);
+        Assert.False(profile.IsQuietAt(at, tokyo));
+    }
+
+    [Fact]
+    public void Quiet_hours_reject_times_outside_the_day()
+    {
+        var profile = UserProfile.Create(Guid.NewGuid(), "Ada Lovelace", "en", Now);
+        Assert.Equal("quiet_hours_invalid", Assert.Throws<DomainRuleException>(() => profile.ChangeQuietHours(true, 24 * 60, 0, null, Now)).Code);
+        Assert.Equal("time_zone_invalid",
+            Assert.Throws<DomainRuleException>(() => profile.ChangeQuietHours(true, 0, 60, new string('x', UserProfile.TimeZoneMaxLength + 1), Now)).Code);
+    }
     [Fact]
     public void Permissions_come_only_from_active_roles()
     {

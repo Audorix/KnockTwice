@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -142,6 +144,116 @@ public sealed class NotificationTests
         Assert.Equal(2, pushService.Requests.Count);
     }
 
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Quiet_hours_hold_push_notifications_and_are_validated(string provider)
+    {
+        var pushService = new FakePushService();
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, Fast, services =>
+            services.AddHttpClient(WebPushSender.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => pushService));
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana;
+        using var _2 = ben;
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var (browser, browserPublic, auth) = await SubscribeAsync(ben, "https://push.test/send/ben-1");
+        using var _3 = browser;
+
+        // Defaults: off, 22:00-07:00, support alerts on.
+        var prefs = (await JsonAsync(await ben.GetAsync("/api/v1/users/me"))).GetProperty("preferences");
+        Assert.Equal((false, "22:00", "07:00"), (prefs.GetProperty("quietHours").GetProperty("enabled").GetBoolean(),
+            prefs.GetProperty("quietHours").GetProperty("start").GetString(), prefs.GetProperty("quietHours").GetProperty("end").GetString()));
+        Assert.True(prefs.GetProperty("supportAssignmentAlerts").GetBoolean());
+
+        // Bad times and unknown time zones are refused, naming the field.
+        const string Preferences = "/api/v1/users/me/preferences";
+        Assert.Contains("quiet_hours_invalid", await (await ben.SendAsync(HttpMethod.Put, Preferences,
+            new { quietHours = new { enabled = true, start = "25:00", end = "07:00", timeZone = "Europe/Madrid" } })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Contains("time_zone_invalid", await (await ben.SendAsync(HttpMethod.Put, Preferences,
+            new { quietHours = new { enabled = true, start = "22:00", end = "07:00", timeZone = "Mars/Olympus" } })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // Quiet now, in Tokyo: the message is not pushed.
+        var tokyo = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo"));
+        var quiet = new { enabled = true, start = tokyo.AddHours(-1).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), end = tokyo.AddHours(1).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), timeZone = "Asia/Tokyo" };
+        var saved = (await JsonAsync(await ben.SendAsync(HttpMethod.Put, Preferences, new { quietHours = quiet }))).GetProperty("preferences").GetProperty("quietHours");
+        Assert.Equal(("Asia/Tokyo", quiet.start), (saved.GetProperty("timeZone").GetString(), saved.GetProperty("start").GetString()));
+        var direct = (await JsonAsync(await ana.PostAsync("/api/v1/conversations/direct", new { userId = benId }))).GetProperty("id").GetGuid();
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{direct}/messages", new { clientMessageId = "q1", body = "Late night?" }));
+        await Task.Delay(1500, Ct);
+        Assert.Empty(pushService.Requests);
+
+        // Turned off, the next message is pushed again.
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, Preferences, new { quietHours = quiet with { enabled = false } }));
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{direct}/messages", new { clientMessageId = "q2", body = "Morning!" }));
+        var request = await pushService.WaitAsync(1);
+        Assert.Contains("Morning!", Decrypt(request.Body, browser, browserPublic, auth), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Support_cases_assigned_by_someone_else_are_pushed_to_the_assignee(string provider)
+    {
+        var pushService = new FakePushService();
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, Fast, services =>
+            services.AddHttpClient(WebPushSender.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => pushService));
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, carlId) = await SignedInAsync(api, "carl@example.org", "Carl");
+        using var _1 = ana;
+        using var _2 = ben;
+        using var _3 = carl;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (carl, "carl@example.org"));
+        foreach (var agent in new[] { benId, carlId })
+        {
+            AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/members/{agent}/support-agent", new { supportAgent = true }));
+        }
+
+        var widget = (await JsonAsync(await ana.PostAsync($"/api/v1/organizations/{org}/widgets", new { name = "Shop" }))).GetProperty("widget").GetProperty("id").GetGuid();
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/widgets/{widget}",
+            new { allowedOrigins = new[] { "https://shop.example.org" }, enabled = true }));
+        using var visitor = api.CreateHttpsClient();
+        var session = await JsonAsync(await visitor.PostAsJsonAsync($"/api/v1/widget/{widget}/sessions", new { parentOrigin = "https://shop.example.org" }, Ct));
+        visitor.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+        AssertStatus(HttpStatusCode.Created, await visitor.PostAsJsonAsync("/api/v1/widget/visitor/messages", new { clientMessageId = "v1", body = "Where is my order?" }, Ct));
+        var conversationId = (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray().Single().GetProperty("conversationId").GetGuid();
+
+        var (benBrowser, benPublic, benAuth) = await SubscribeAsync(ben, "https://push.test/send/ben-1");
+        var (carlBrowser, _, _) = await SubscribeAsync(carl, "https://push.test/send/carl-1");
+        using var _4 = benBrowser;
+        using var _5 = carlBrowser;
+
+        // Taking a case yourself is not news; being given one by someone else is.
+        AssertStatus(HttpStatusCode.OK, await carl.PostAsync($"/api/v1/support/conversations/{conversationId}/claim"));
+        await Task.Delay(1500, Ct);
+        Assert.Empty(pushService.Requests);
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{conversationId}/assignee", new { assigneeId = benId }));
+        var request = await pushService.WaitAsync(1);
+        Assert.Equal("https://push.test/send/ben-1", request.Url);
+        using (var payload = JsonDocument.Parse(Decrypt(request.Body, benBrowser, benPublic, benAuth)))
+        {
+            Assert.Equal("Support case assigned to you", payload.RootElement.GetProperty("title").GetString());
+            Assert.Equal($"/support?org={org}&id={conversationId}", payload.RootElement.GetProperty("url").GetString());
+        }
+
+        // Carl turned the alert off: given the case back, nothing is pushed.
+        AssertStatus(HttpStatusCode.OK, await carl.SendAsync(HttpMethod.Put, "/api/v1/users/me/preferences", new { supportAssignmentAlerts = false }));
+        AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{conversationId}/assignee", new { assigneeId = carlId }));
+        await Task.Delay(1500, Ct);
+        Assert.Single(pushService.Requests);
+    }
+
+    private static async Task<(ECDiffieHellman Browser, byte[] PublicKey, byte[] Auth)> SubscribeAsync(ApiSession session, string endpoint)
+    {
+        var browser = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var q = browser.ExportParameters(false).Q;
+        byte[] browserPublic = [0x04, .. q.X!, .. q.Y!];
+        var auth = RandomNumberGenerator.GetBytes(16);
+        AssertStatus(HttpStatusCode.NoContent, await session.PostAsync("/api/v1/notifications/push/subscriptions",
+            new { endpoint, keys = new { p256dh = WebPushCrypto.Base64Url(browserPublic), auth = WebPushCrypto.Base64Url(auth) } }));
+        return (browser, browserPublic, auth);
+    }
     private static async Task<Application.Abstractions.EmailMessage> WaitForEmailAsync(ChatXApiFactory api, string to)
     {
         for (var i = 0; i < 100; i++)

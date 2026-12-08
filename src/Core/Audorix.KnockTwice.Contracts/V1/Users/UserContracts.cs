@@ -52,9 +52,20 @@ public sealed record ProfileLinkRequest(string? Platform, string? Url, string? V
 /// <param name="NotificationPreviews">Desktop notifications may include message text.</param>
 /// <param name="EmailNotifications"><c>batched</c> (default: soon after messages stay unread, at most hourly), <c>daily</c> or <c>off</c> (Phase 15).</param>
 /// <param name="ShareEmailWithContacts">Contacts see the email address in your profile drawer (off by default).</param>
+/// <param name="QuietHours">Phase 66: when push and desktop notifications stay silent and unread-message emails wait.</param>
+/// <param name="SupportAssignmentAlerts">Phase 66: a separate alert when a support case is assigned to you.</param>
 public sealed record UserPreferencesResponse(
     string UiLanguage, string Theme = "system", bool DesktopNotifications = false, bool NotificationPreviews = true, string EmailNotifications = "batched",
-    bool ShareEmailWithContacts = false);
+    bool ShareEmailWithContacts = false, QuietHoursResponse? QuietHours = null, bool SupportAssignmentAlerts = true);
+
+/// <param name="Start">Local time <c>HH:mm</c>; a period that ends before it starts runs past midnight.</param>
+/// <param name="TimeZone">IANA time zone id, for example <c>Europe/Madrid</c>.</param>
+public sealed record QuietHoursResponse(bool Enabled, string Start, string End, string? TimeZone);
+
+/// <param name="Start">Local time <c>HH:mm</c>.</param>
+/// <param name="End">Local time <c>HH:mm</c>; earlier than <paramref name="Start"/> runs past midnight.</param>
+/// <param name="TimeZone">IANA time zone id (required when enabled), usually the browser's.</param>
+public sealed record QuietHoursRequest(bool Enabled, string? Start, string? End, string? TimeZone);
 
 /// <param name="Handle">New Display ID (unique; 3-30 of a-z, 0-9, dots and underscores; a leading @ is ignored); null keeps it.</param>
 public sealed record UpdateProfileRequest(string? DisplayName, string? Handle = null);
@@ -62,6 +73,6 @@ public sealed record UpdateProfileRequest(string? DisplayName, string? Handle = 
 /// <summary>Null fields are left unchanged.</summary>
 public sealed record UpdatePreferencesRequest(
     string? UiLanguage, string? Theme = null, bool? DesktopNotifications = null, bool? NotificationPreviews = null, string? EmailNotifications = null,
-    bool? ShareEmailWithContacts = null);
+    bool? ShareEmailWithContacts = null, QuietHoursRequest? QuietHours = null, bool? SupportAssignmentAlerts = null);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);

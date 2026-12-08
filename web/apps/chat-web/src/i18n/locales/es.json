@@ -1178,7 +1178,10 @@
     "mentions_one": "{{count}} mención sin leer",
     "mentions_other": "{{count}} menciones sin leer",
     "activity_one": "{{count}} elemento requiere su atención",
-    "activity_other": "{{count}} elementos requieren su atención"
+    "activity_other": "{{count}} elementos requieren su atención",
+    "supportAssigned": "Caso de soporte asignado a usted",
+    "supportRouted": "Nuevo caso de soporte para usted",
+    "websiteChat": "Chat del sitio web"
   },
   "preferences": {
     "title": "Preferencias",
@@ -1209,7 +1212,18 @@
       "ios": "Para instalarlo en iPhone o iPad, abra Knock Twice en Safari, toque Compartir y luego Añadir a pantalla de inicio.",
       "installed": "Knock Twice está instalado en este dispositivo."
     },
-    "pushUnavailable": "Las notificaciones con Knock Twice cerrado no están disponibles en este navegador o en esta instalación."
+    "pushUnavailable": "Las notificaciones con Knock Twice cerrado no están disponibles en este navegador o en esta instalación.",
+    "supportAlerts": "Avisarme cuando se me asigne un caso de soporte",
+    "supportAlertsHint": "Para quienes atienden chats del sitio web: una notificación aparte cuando el reparto o un compañero le asigna un caso.",
+    "quiet": {
+      "title": "Horas de silencio",
+      "hint": "Sin notificaciones de escritorio ni push durante estas horas, y los correos esperan hasta que terminen. Los contadores de no leídos se siguen actualizando.",
+      "enabled": "Usar horas de silencio",
+      "start": "Desde",
+      "end": "Hasta",
+      "timeZone": "Las horas están en su zona horaria ({{zone}}).",
+      "otherZone": "Guardado desde un dispositivo en {{zone}}. Al cambiar una hora aquí se usa la zona horaria de este dispositivo."
+    }
   },
   "widgets": {
     "hours": {
