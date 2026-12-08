@@ -20,6 +20,8 @@ export interface MessageTools {
   onForward: () => void;
   /** Phase 20: remind me about this message at a time. */
   onRemind: (at: Date) => void;
+  /** Phase 63: copy a link that opens the conversation at this message. */
+  onCopyLink?: (() => void) | undefined;
 }
 
 /** The "More" menu of a message: save, pin, forward, remind me. */
@@ -143,6 +145,11 @@ export function MessageMenu({ entry, tools, compact = false }: { entry: Conversa
           {tools.canForward && (
             <button type="button" role="menuitem" className="cx-tools-item" onClick={() => run(tools.onForward)}>
               {t('tools.forward')}
+            </button>
+          )}
+          {tools.onCopyLink && (
+            <button type="button" role="menuitem" className="cx-tools-item" onClick={() => run(tools.onCopyLink!)}>
+              {t('tools.copyLink')}
             </button>
           )}
         </span>, document.body,

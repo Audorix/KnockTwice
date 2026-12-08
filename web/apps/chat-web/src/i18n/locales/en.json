@@ -94,6 +94,9 @@
     "forwardFilter": "Find a conversation",
     "forwardComment": "Add a comment (optional)",
     "forwarded": "Message forwarded.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied.",
+    "linkNotCopied": "The link could not be copied.",
     "forwardedFrom": "Forwarded from {{name}}",
     "thisConversation": "this conversation",
     "messageGone": "That message is no longer available.",
@@ -1198,6 +1201,12 @@
     },
     "push": "Notifications in this browser when Knock Twice is closed",
     "pushHint": "Uses your browser's push service; the content is encrypted for this browser. Signing out here turns it off.",
+    "install": "Install Knock Twice",
+    "installHint": {
+      "available": "Adds Knock Twice to your home screen or app list, so it opens in its own window.",
+      "ios": "To install on iPhone or iPad, open Knock Twice in Safari, tap Share, then Add to Home Screen.",
+      "installed": "Knock Twice is installed on this device."
+    },
     "pushUnavailable": "Notifications while Knock Twice is closed are not available in this browser or on this installation."
   },
   "widgets": {

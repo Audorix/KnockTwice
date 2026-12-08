@@ -10,9 +10,11 @@ import { SetupGate } from './features/setup/SetupGate';
 import { RealtimeProvider } from './features/realtime/RealtimeContext';
 import { NotificationsProvider } from './features/notifications/NotificationsContext';
 import { initTheme } from './shared/theme';
+import { listenForInstallPrompt } from './shared/installPrompt';
 
 // Follow the operating system colour scheme until the signed-in user's saved theme is known.
 initTheme();
+listenForInstallPrompt();
 
 await initI18n();
 

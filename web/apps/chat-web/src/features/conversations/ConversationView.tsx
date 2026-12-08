@@ -44,7 +44,7 @@ import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
 import { useRealtime } from '../realtime/RealtimeContext';
 import * as api from './conversationsApi';
-import { describeEntry, GroupDetails } from './conversationParts';
+import { describeEntry, GroupDetails, messageHref } from './conversationParts';
 import { ReactionBar, ReactionPicker, ThreadPanel, ThreadSummary, upsertEntry, withReactions } from './reactionsAndThreads';
 import * as business from '../business/businessApi';
 import { ChannelMark } from '../business/ChannelMark';
@@ -637,6 +637,13 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
         () => setNotice(t('planning.reminderSet', { time: at.toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }) })),
         setError,
       ),
+    onCopyLink: isWebsite
+      ? undefined
+      : () =>
+          void (navigator.clipboard?.writeText(new URL(messageHref(c.id, entry), window.location.origin).href) ?? Promise.reject()).then(
+            () => setNotice(t('tools.linkCopied')),
+            () => setNotice(t('tools.linkNotCopied')),
+          ),
   });
   const others = detail.participants.filter((p) => p.user.id !== me);
   const typingNames = Object.keys(typing).map((id) => names.get(id)).filter(Boolean) as string[];

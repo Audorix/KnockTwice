@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Install Knock Twice as an app (Phase 63).** The web app has a manifest and icons, so phones and
+  desktop browsers can add it to the home screen or app list; **Profile > Notifications** offers
+  **Install Knock Twice** where the browser allows it and explains Add to Home Screen on iPhone and
+  iPad. Push notifications use the PNG icon.
+- **Copy link to a message (Phase 63).** A message's **More** menu copies a link that opens the
+  conversation at that message.
 - **Branding removal key.** A key from Audorix lifts the license's notice condition for the
   domains it names. Paste it in **Administration > Branding** (or set `Branding:RemovalKey`);
   the copyright notice is then hidden in the footer, under signed-in pages and in the website chat. The key

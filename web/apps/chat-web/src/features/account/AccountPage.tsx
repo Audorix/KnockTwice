@@ -13,6 +13,7 @@ import { LanguageSelector } from '../language/LanguageSelector';
 import { desktopNotificationsSupported } from '../notifications/NotificationsContext';
 import { currentSubscription, disablePush, enablePush, getPushConfiguration, pushSupported, type PushConfiguration } from '../notifications/pushApi';
 import { ProfileLinksTab } from './ProfileLinks';
+import { useInstallPrompt } from '../../shared/installPrompt';
 
 /** The photo editor loads only when opened. */
 const ProfilePhotoDialog = lazy(() => import('./ProfilePhotoDialog').then((m) => ({ default: m.ProfilePhotoDialog })));
@@ -420,6 +421,7 @@ function NotificationsSection() {
           ))}
         </select>
         <PushToggle onError={setError} onNotice={setNotice} />
+        <InstallApp />
       </section>
     </div>
   );
@@ -469,6 +471,23 @@ function PushToggle({ onError, onNotice }: { onError: (error: unknown) => void; 
         onChange={(e) => void toggle(e.target.checked)} />
       <label className="form-check-label" htmlFor="pref-push">{t('preferences.push')}</label>
       <div className="form-text">{t('preferences.pushHint')}</div>
+    </div>
+  );
+}
+
+/** Phase 63: install Knock Twice as an app on this device. */
+function InstallApp() {
+  const { t } = useTranslation();
+  const { state, install } = useInstallPrompt();
+  if (state === 'unavailable') return null;
+  return (
+    <div className="mt-3">
+      {state === 'available' && (
+        <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => void install()}>
+          {t('preferences.install')}
+        </button>
+      )}
+      <div className="form-text">{t(`preferences.installHint.${state}`)}</div>
     </div>
   );
 }

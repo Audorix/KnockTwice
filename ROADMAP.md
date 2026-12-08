@@ -210,6 +210,26 @@ Make everyday chat easier to follow, especially on a phone.
 
 **Release gate:** Verify mobile reconnect and retry behavior, playback across supported storage providers, and removal of revoked or deleted content from search, galleries, and pins.
 
+### Implementation sequence and current status
+
+Release 3 started on 2026-12-08, alongside the 1.2.1 pilot (pilot fixes ship as 1.2.x patches).
+Already available from earlier phases: the phone bottom bar, message links that scroll to and
+highlight a message (Phase 18), the connection indicator, Web Push, per-conversation notification
+levels, the Activity page (mentions, saved, scheduled, reminders), idempotent sends by client
+message id with a Retry button, full-text search with attachment file names, and message pins.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 63 | Installable app: web manifest, icons, install prompt; "Copy link" for a message | **In progress** |
+| 64 | Recoverable drafts and a stored outbox: drafts per conversation survive a reload, unsent messages are kept and sent again on reconnect with the same client message id (chats, support page and website chat) | Planned |
+| 65 | Activity views: **Unread** and **Needs my reply** | Planned |
+| 66 | Quiet hours and separate alerts for support assignments | Planned |
+| 67 | Audio and video: file types, range requests on every storage provider, inline playback with a download fallback | Planned |
+| 68 | Conversation gallery: image previews, a media grid, links back to the source message | Planned |
+| 69 | Voice notes with a preview before sending | Planned |
+| 70 | Saved search filters | Planned |
+| 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | Planned |
+
 ## Release 4: Partner collaboration and data control
 
 Help organizations bring partners into selected conversations and manage the life of their data.

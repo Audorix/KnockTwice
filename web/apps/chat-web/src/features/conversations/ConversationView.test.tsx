@@ -368,6 +368,12 @@ describe('ConversationView', () => {
     const forward = JSON.parse(calls.find((c) => c.startsWith('forward '))!.slice(8)) as Record<string, unknown>;
     expect(forward).toMatchObject({ targetConversationId: 'c9', comment: 'FYI' });
     expect(String(forward.clientMessageId)).toMatch(/.{8,}/);
+
+    // Phase 63: a link that opens the conversation at the message.
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+    expect(await screen.findByText('Link copied.')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/conversations?id=c1&message=m1`);
     window.history.replaceState(null, '', '/');
   });
 

@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
       body: typeof data.body === 'string' ? data.body : '',
       tag: typeof data.tag === 'string' ? data.tag : undefined,
       renotify: true,
-      icon: '/favicon.svg',
+      icon: '/icon-192.png',
       badge: '/favicon.svg',
       data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/conversations' },
     }),
