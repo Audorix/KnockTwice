@@ -58,7 +58,8 @@ internal sealed class BrandingLicense(IConfiguration configuration, BrandingSign
 {
     public const string SettingKey = "Branding:RemovalKey";
 
-    private (string Key, BrandingKeyPayload? Payload)? _last;
+    // One immutable object, so concurrent requests never see one key's text with another key's payload.
+    private CachedKey? _last;
 
     public BrandingState Evaluate() => Evaluate(configuration[SettingKey]);
 
@@ -92,15 +93,18 @@ internal sealed class BrandingLicense(IConfiguration configuration, BrandingSign
 
     private BrandingKeyPayload? Read(string key)
     {
-        if (_last is { } last && last.Key == key)
+        var last = Volatile.Read(ref _last);
+        if (last is not null && last.Key == key)
         {
             return last.Payload;
         }
 
         var payload = BrandingKeyFormat.TryRead(key, signingKeys.Keys, out var read, out _) ? read : null;
-        _last = (key, payload);
+        Volatile.Write(ref _last, new CachedKey(key, payload));
         return payload;
     }
+
+    private sealed record CachedKey(string Key, BrandingKeyPayload? Payload);
 }
 
 /// <summary>Adds and removes the key (Administration, Branding). Stored as a live setting; audited.</summary>
