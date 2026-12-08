@@ -37,9 +37,12 @@ export async function setConversationPinned(conversationId: string, pinned: bool
   return (await sendJson<ConversationSummaryResponse>('PUT', `${base(conversationId)}/pinned`, { pinned }))!;
 }
 
-/** Redesign 2026-11: files shared in a conversation, newest first. */
-export async function listSharedFiles(conversationId: string, before?: string | null): Promise<SharedFilesResponse> {
-  const query = before ? `?before=${encodeURIComponent(before)}` : '';
+/** Redesign 2026-11: files shared in a conversation, newest first; Phase 68: only media or only other files. */
+export async function listSharedFiles(conversationId: string, before?: string | null, kind: 'all' | 'media' | 'files' = 'all'): Promise<SharedFilesResponse> {
+  const params = new URLSearchParams();
+  if (kind !== 'all') params.set('kind', kind);
+  if (before) params.set('before', before);
+  const query = params.size > 0 ? `?${params.toString()}` : '';
   return (await getJson<SharedFilesResponse>(`${base(conversationId)}/files${query}`)).body ?? { items: [], nextCursor: null, hasMore: false };
 }
 

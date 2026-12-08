@@ -77,9 +77,12 @@ see, or `null`). `PUT /api/v1/conversations/{id}/pinned { pinned }` pins or unpi
 returns its summary; ordering is left to the client.
 
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
-first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc }], nextCursor,
-hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before the caller
-joined are left out; all files of one message stay on the same page.
+first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId }],
+nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before
+the caller joined are left out; all files of one message stay on the same page. `kind=media` lists
+only images, audio and video (the gallery); `kind=files` lists everything else; any other value is
+`400` with `file_kind_invalid`. `threadRootId` is set when the file came with a thread reply that is
+not shown in the conversation, so a client can open that thread instead of the timeline.
 
 Contacts in `GET /api/v1/contacts` include `sharedOrganizations` (`[{ id, name }]`), the
 organizations both people are active members of.

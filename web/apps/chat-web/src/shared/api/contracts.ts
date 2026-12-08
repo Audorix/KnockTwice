@@ -270,6 +270,8 @@ export interface SharedFileResponse {
   sequence: number;
   author: UserSummary | null;
   sharedAtUtc: string;
+  /** Phase 68: the thread a reply kept out of the conversation belongs to. */
+  threadRootId?: string | null;
 }
 
 export interface SharedFilesResponse {

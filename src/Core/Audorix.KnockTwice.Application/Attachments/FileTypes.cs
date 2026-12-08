@@ -78,6 +78,17 @@ public static class FileTypes
     public static bool IsInlineImage(string contentType) =>
         contentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp";
 
+    /// <summary>
+    /// Phase 68: the stored content types the conversation gallery counts as media: inline images,
+    /// audio and video. Everything else is listed under files.
+    /// </summary>
+    public static readonly IReadOnlyList<string> MediaContentTypes =
+    [
+        "image/jpeg", "image/png", "image/gif", "image/webp",
+        "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav",
+        "video/mp4", "video/webm", "video/quicktime",
+    ];
+
     /// <summary>Phase 67: audio and video the web app plays inline.</summary>
     public static bool IsMedia(string contentType) => MediaKindOf(contentType) is not null;
 

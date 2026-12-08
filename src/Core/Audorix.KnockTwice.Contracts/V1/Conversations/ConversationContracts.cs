@@ -42,7 +42,9 @@ public sealed record ConversationLastMessageResponse(Guid Id, UserSummaryRespons
 public sealed record SetConversationPinnedRequest(bool Pinned);
 
 /// <summary>A file shared in a conversation (redesign 2026-11) and the message it came with.</summary>
-public sealed record SharedFileResponse(Attachments.MessageAttachmentResponse File, Guid MessageId, long Sequence, UserSummaryResponse? Author, DateTimeOffset SharedAtUtc);
+/// <param name="ThreadRootId">Phase 68: set when the message is a thread reply that is not shown in the conversation, so "Show in chat" opens the thread.</param>
+public sealed record SharedFileResponse(
+    Attachments.MessageAttachmentResponse File, Guid MessageId, long Sequence, UserSummaryResponse? Author, DateTimeOffset SharedAtUtc, Guid? ThreadRootId = null);
 
 /// <summary>Newest first; pass <paramref name="NextCursor"/> as <c>before</c> for older files.</summary>
 public sealed record SharedFilesResponse(IReadOnlyList<SharedFileResponse> Items, string? NextCursor, bool HasMore);

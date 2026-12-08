@@ -134,6 +134,7 @@
   <data name="too_many_mentions" xml:space="preserve"><value>Este mensaje menciona a demasiadas personas.</value></data>
   <data name="mention_everyone_forbidden" xml:space="preserve"><value>En conversaciones de este tamaño, solo propietarios y administradores pueden usar @everyone o @here.</value></data>
   <data name="notification_level_invalid" xml:space="preserve"><value>Elija todo, menciones o nada.</value></data>
+  <data name="file_kind_invalid" xml:space="preserve"><value>Elija todo, multimedia o archivos.</value></data>
   <data name="threads_unavailable" xml:space="preserve"><value>Los hilos no están disponibles en esta conversación.</value></data>
   <data name="reactions_unavailable" xml:space="preserve"><value>Las reacciones no están disponibles en esta conversación.</value></data>
   <data name="reaction_invalid" xml:space="preserve"><value>Una reacción es un solo emoji.</value></data>

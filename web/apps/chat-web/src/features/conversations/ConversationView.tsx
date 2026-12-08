@@ -14,6 +14,7 @@ import type {
 } from '../../shared/api/contracts';
 import { mentionCandidates, useMentionAutocomplete } from './mentions';
 import { ForwardDialog, MessageMenu, PinsPanel, type MessageTools } from './messageTools';
+import { SharedFiles } from './SharedFiles';
 import { useFormatting } from './formatting';
 import * as planning from '../planning/planningApi';
 import { TimeMenu } from '../planning/TimeMenu';
@@ -534,6 +535,17 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
     setEntries((current) => [...current]); // re-run the jump effect
   };
 
+  // Phase 68: "Show in chat" from the gallery; a thread reply kept out of the conversation opens its thread.
+  const showSharedFile = (item: SharedFileResponse) => {
+    setView('messages');
+    if (item.threadRootId) {
+      setThreadRoot(item.threadRootId);
+      return;
+    }
+    jumpTo.current = { message: item.messageId, tries: 0 };
+    setEntries((current) => [...current]);
+  };
+
   const onTimelineScroll = () => {
     const box = timeline.current;
     if (!box) return;
@@ -921,7 +933,7 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
       {showManage && isGroup && <GroupDetails detail={detail} canManage={canModerate} currentUserId={me} act={act} />}
 
       {view === 'files' ? (
-        <SharedFiles conversationId={c.id} language={i18n.language} />
+        <SharedFiles conversationId={c.id} language={i18n.language} onShow={showSharedFile} />
       ) : (
       <>
       <div className="cx-timeline" ref={timeline} onScroll={onTimelineScroll} role="log" aria-label={t('conversations.history')} aria-live="polite">
@@ -1275,67 +1287,6 @@ function ConversationMenu({ pinned, onTogglePin, privateWith, onStartPrivate }: 
     </div>
   );
 }
-
-/** The Shared files tab: newest first, with who shared each file and when. */
-function SharedFiles({ conversationId, language }: { conversationId: string; language: string }) {
-  const { t } = useTranslation();
-  const [items, setItems] = useState<SharedFileResponse[] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-
-  useEffect(() => {
-    api.listSharedFiles(conversationId).then((page) => {
-      setItems(page.items);
-      setCursor(page.hasMore ? page.nextCursor : null);
-    }, setError);
-  }, [conversationId]);
-
-  const more = () =>
-    void api.listSharedFiles(conversationId, cursor).then((page) => {
-      setItems((current) => [...(current ?? []), ...page.items]);
-      setCursor(page.hasMore ? page.nextCursor : null);
-    }, setError);
-
-  return (
-    <div className="cx-shared-files" role="tabpanel">
-      {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
-      {items === null ? (
-        <p className="cx-muted">{t('auth.working')}</p>
-      ) : items.length === 0 ? (
-        <p className="cx-muted">{t('conversations.noFiles')}</p>
-      ) : (
-        <ul className="list-unstyled mb-0">
-          {items.map((f) => (
-            <li key={f.file.id} className="cx-attachment is-file">
-              <svg className="cx-attachment-glyph" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
-                <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M14 2v5h5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-              </svg>
-              <span className="cx-attachment-text">
-                <span className="cx-attachment-name">{f.file.fileName}</span>
-                <span className="cx-meta">
-                  {fileTypeLabel(f.file.fileName)} · {formatLimit(f.file.size, language)} · {f.author?.displayName ?? t('conversations.someone')} · {formatDateTime(f.sharedAtUtc, language)}
-                </span>
-              </span>
-              <a className="cx-tool" href={attachmentLink(f.file, true)} download={f.file.fileName} title={t('attachments.download')}>
-                <NavIcon name="download" size={18} />
-                <span className="visually-hidden">{`${t('attachments.download')} ${f.file.fileName}`}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {cursor && (
-        <button type="button" className="btn btn-sm btn-outline-secondary mt-2" onClick={more}>
-          {t('conversations.olderFiles')}
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** "PDF", "PNG"… from the file name. */
-const fileTypeLabel = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toUpperCase() : '');
 
 function MessageItem({
   conversationId,

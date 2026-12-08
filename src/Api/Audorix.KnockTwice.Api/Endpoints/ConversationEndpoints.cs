@@ -181,15 +181,16 @@ internal static class ConversationEndpoints
             .WithSummary("The caller's own settings for the conversation: notification level all, mentions or nothing (muted: true is mentions).");
 
         conversations.MapGet("/{conversationId:guid}/files", async (
-            Guid conversationId, string? before, int? limit, HttpContext http, ConversationService service, CancellationToken ct) =>
+            Guid conversationId, string? before, int? limit, string? kind, HttpContext http, ConversationService service, CancellationToken ct) =>
         {
-            var page = await service.ListSharedFilesAsync(http.User.RequireUserId(), conversationId, DecodeCursor(before), limit, ct);
+            var page = await service.ListSharedFilesAsync(http.User.RequireUserId(), conversationId, DecodeCursor(before), limit, ParseFileFilter(kind), ct);
             return TypedResults.Ok(new SharedFilesResponse(
                 page.Items.Select(f => new SharedFileResponse(
-                    AttachmentEndpoints.ToMessageAttachment(f.File), f.Entry.Id, f.Entry.Sequence, f.Author is null ? null : ToUser(f.Author), f.Entry.CreatedAtUtc)).ToList(),
+                    AttachmentEndpoints.ToMessageAttachment(f.File), f.Entry.Id, f.Entry.Sequence, f.Author is null ? null : ToUser(f.Author), f.Entry.CreatedAtUtc,
+                    f.Entry.ThreadRootId is { } root && !f.Entry.ShownInConversation ? root : null)).ToList(),
                 page.NextBefore is { } next ? EncodeCursor(next) : null,
                 page.NextBefore is not null));
-        }).WithSummary("Files shared in the conversation that the caller may see (not deleted, from their join), newest first; default 30, at most 100. Pass nextCursor as 'before' for older files.");
+        }).WithSummary("Files shared in the conversation that the caller may see (not deleted, from their join), newest first; default 30, at most 100. Pass nextCursor as 'before' for older files. kind=media lists only images, audio and video; kind=files only the rest.");
 
         conversations.MapPut("/{conversationId:guid}/pinned", async (
             Guid conversationId, SetConversationPinnedRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
@@ -337,6 +338,15 @@ internal static class ConversationEndpoints
         "NOTHING" => NotificationLevel.Nothing,
         null when request.Muted is { } muted => muted ? NotificationLevel.Mentions : NotificationLevel.All,
         _ => throw new RequestValidationException("notificationLevel", "notification_level_invalid"),
+    };
+
+    /// <summary>Phase 68: the gallery filter; absent or "all" lists everything.</summary>
+    private static SharedFileFilter ParseFileFilter(string? kind) => kind?.Trim().ToUpperInvariant() switch
+    {
+        null or "" or "ALL" => SharedFileFilter.All,
+        "MEDIA" => SharedFileFilter.Media,
+        "FILES" => SharedFileFilter.Files,
+        _ => throw new RequestValidationException("kind", "file_kind_invalid"),
     };
 
     internal static string TypeName(ConversationType type) => type switch

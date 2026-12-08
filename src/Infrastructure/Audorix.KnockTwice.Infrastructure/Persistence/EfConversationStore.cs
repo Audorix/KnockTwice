@@ -240,11 +240,19 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
     }
 
     public async Task<IReadOnlyList<(Domain.Attachments.Attachment Attachment, ConversationEvent Entry)>> ListSharedFilesAsync(
-        Guid conversationId, long visibleFromSequence, long? beforeSequence, int limit, CancellationToken cancellationToken)
+        Guid conversationId, long visibleFromSequence, long? beforeSequence, int limit, SharedFileFilter filter, CancellationToken cancellationToken)
     {
+        var media = Application.Attachments.FileTypes.MediaContentTypes.ToList();
+        var attachments = db.Attachments.AsNoTracking()
+            .Where(a => a.ConversationId == conversationId && a.MessageEntryId != null && a.Status == Domain.Attachments.AttachmentStatus.Ready);
+        attachments = filter switch
+        {
+            SharedFileFilter.Media => attachments.Where(a => media.Contains(a.ContentType)),
+            SharedFileFilter.Files => attachments.Where(a => !media.Contains(a.ContentType)),
+            _ => attachments,
+        };
         var rows = await (
-            from a in db.Attachments.AsNoTracking()
-            where a.ConversationId == conversationId && a.MessageEntryId != null && a.Status == Domain.Attachments.AttachmentStatus.Ready
+            from a in attachments
             join e in db.ConversationEvents.AsNoTracking() on a.MessageEntryId equals e.Id
             where e.DeletedAtUtc == null && e.Sequence >= visibleFromSequence && (beforeSequence == null || e.Sequence < beforeSequence)
             orderby e.Sequence descending, a.CreatedAtUtc descending, a.Id

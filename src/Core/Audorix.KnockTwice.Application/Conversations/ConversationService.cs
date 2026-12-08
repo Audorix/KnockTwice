@@ -174,9 +174,10 @@ public interface IConversationStore
     /// Files shared in the conversation (redesign 2026-11): ready attachments of messages that are not
     /// deleted, at or after <paramref name="visibleFromSequence"/> and before
     /// <paramref name="beforeSequence"/>, newest message first; at most <paramref name="limit"/>.
+    /// Phase 68: <paramref name="filter"/> keeps only media (images, audio, video) or only other files.
     /// </summary>
     Task<IReadOnlyList<(Domain.Attachments.Attachment Attachment, ConversationEvent Entry)>> ListSharedFilesAsync(
-        Guid conversationId, long visibleFromSequence, long? beforeSequence, int limit, CancellationToken cancellationToken);
+        Guid conversationId, long visibleFromSequence, long? beforeSequence, int limit, SharedFileFilter filter, CancellationToken cancellationToken);
 
     /// <summary>The newest main-timeline message (thread replies only when shown in the conversation) of each conversation.</summary>
     Task<IReadOnlyDictionary<Guid, ConversationEvent>> FindLastMessagesAsync(IReadOnlyCollection<Guid> conversationIds, CancellationToken cancellationToken);
@@ -270,6 +271,16 @@ public sealed record ConversationSummaryView(
 public sealed record SharedFileView(Attachments.AttachmentView File, ConversationEvent Entry, UserSummary? Author);
 
 /// <param name="NextBefore">Pass as the next page's "before" position; null on the last page.</param>
+/// <summary>Phase 68: which shared files to list in the conversation gallery.</summary>
+public enum SharedFileFilter
+{
+    All = 0,
+    /// <summary>Images, audio and video (<see cref="Attachments.FileTypes.MediaContentTypes"/>).</summary>
+    Media = 1,
+    /// <summary>Everything that is not media.</summary>
+    Files = 2,
+}
+
 public sealed record SharedFilesPage(IReadOnlyList<SharedFileView> Items, long? NextBefore);
 
 /// <summary>The newest visible main-timeline message of a conversation, for the list (redesign 2026-11).</summary>
@@ -803,11 +814,16 @@ public sealed partial class ConversationService(
     /// page at a time by message position. A page boundary inside one message's files never splits it:
     /// the next page starts before that message.
     /// </summary>
-    public async Task<SharedFilesPage> ListSharedFilesAsync(Guid userId, Guid conversationId, long? beforeSequence, int? limit, CancellationToken cancellationToken)
+    public Task<SharedFilesPage> ListSharedFilesAsync(Guid userId, Guid conversationId, long? beforeSequence, int? limit, CancellationToken cancellationToken) =>
+        ListSharedFilesAsync(userId, conversationId, beforeSequence, limit, SharedFileFilter.All, cancellationToken);
+
+    /// <inheritdoc cref="ListSharedFilesAsync(Guid, Guid, long?, int?, CancellationToken)"/>
+    public async Task<SharedFilesPage> ListSharedFilesAsync(
+        Guid userId, Guid conversationId, long? beforeSequence, int? limit, SharedFileFilter filter, CancellationToken cancellationToken)
     {
         var (_, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
         var size = Math.Clamp(limit ?? 30, 1, 100);
-        var rows = await store.ListSharedFilesAsync(conversationId, me.VisibleFromSequence, beforeSequence, size + 1, cancellationToken).ConfigureAwait(false);
+        var rows = await store.ListSharedFilesAsync(conversationId, me.VisibleFromSequence, beforeSequence, size + 1, filter, cancellationToken).ConfigureAwait(false);
         var hasMore = rows.Count > size;
         var page = hasMore ? rows.Take(size).ToList() : rows.ToList();
         if (hasMore)

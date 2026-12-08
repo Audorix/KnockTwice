@@ -2265,5 +2265,21 @@
     "redirectUri": "URI de redirección del proveedor de identidad",
     "signInUrl": "Enlace de inicio de sesión de la organización",
     "openSignIn": "Abrir inicio de sesión"
+  },
+  "gallery": {
+    "filterLabel": "Mostrar",
+    "filters": {
+      "all": "Todo",
+      "media": "Multimedia",
+      "files": "Archivos"
+    },
+    "gridLabel": "Fotos, vídeos y audio",
+    "noMedia": "Aún no se han compartido fotos, vídeos ni audio.",
+    "open": "Abrir {{name}}",
+    "showInChat": "Ver en el chat",
+    "close": "Cerrar",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "position": "{{current}} de {{total}}"
   }
 }

@@ -2265,5 +2265,21 @@
     "redirectUri": "Identity provider redirect URI",
     "signInUrl": "Organization sign-in link",
     "openSignIn": "Open sign-in"
+  },
+  "gallery": {
+    "filterLabel": "Show",
+    "filters": {
+      "all": "All",
+      "media": "Media",
+      "files": "Files"
+    },
+    "gridLabel": "Photos, videos and audio",
+    "noMedia": "No photos, videos or audio shared yet.",
+    "open": "Open {{name}}",
+    "showInChat": "Show in chat",
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next",
+    "position": "{{current}} of {{total}}"
   }
 }

@@ -225,7 +225,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 65 | Activity views: **Unread** and **Needs my reply** | **Done** |
 | 66 | Quiet hours and separate alerts for support assignments | **Done** |
 | 67 | Audio and video: file types, range requests on every storage provider, inline playback with a download fallback | **Done** |
-| 68 | Conversation gallery: image previews, a media grid, links back to the source message | Planned |
+| 68 | Conversation gallery: image previews, a media grid, links back to the source message | **Done** |
 | 69 | Voice notes with a preview before sending | Planned |
 | 70 | Saved search filters | Planned |
 | 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | Planned |

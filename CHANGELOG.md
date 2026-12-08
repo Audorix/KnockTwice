@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Conversation gallery (Phase 68).** The **Shared files** tab has **All**, **Media** and
+  **Files** filters. Media is a grid of image previews, video first frames and audio tiles; opening
+  one shows it full size with Previous and Next (also the arrow keys), Download and **Show in chat**,
+  which scrolls to the message and highlights it, or opens the thread for a thread reply. The list
+  view shows image thumbnails and the same Show in chat button. Files of deleted messages leave the
+  gallery.
 - **Audio and video (Phase 67).** MP3, M4A, Ogg/Opus, WAV, MP4, WebM and QuickTime files can be
   shared (checked by their content, like other files) and play inside chats, support and private
   chats, with Download always beside the player; when the browser cannot play a format, a note
