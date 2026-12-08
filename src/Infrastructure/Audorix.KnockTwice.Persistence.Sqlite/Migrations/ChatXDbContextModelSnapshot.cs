@@ -948,6 +948,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("pinned_at_utc");
 
+                    b.Property<long>("ReplyDoneSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reply_done_sequence");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(16)

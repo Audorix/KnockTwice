@@ -121,6 +121,19 @@ public sealed record MentionPageResponse(IReadOnlyList<MentionItemResponse> Item
 
 public sealed record MentionCountResponse(int Unread);
 
+/// <summary>
+/// Activity, "Needs my reply" (Phase 65): a conversation where someone addressed the caller and the
+/// caller has not written since.
+/// </summary>
+/// <param name="Entry">The newest unanswered message.</param>
+/// <param name="Reason">"direct", "mention" or "reply" (to one of the caller's messages or threads).</param>
+/// <param name="Waiting">How many unanswered messages there are in the conversation.</param>
+public sealed record AwaitingReplyItemResponse(
+    Guid ConversationId, string ConversationType, string? ConversationTitle, ConversationEntryResponse Entry, string Reason, int Waiting);
+
+/// <summary>Marks what the caller was sent, up to <paramref name="Sequence"/>, as answered without a reply.</summary>
+public sealed record MarkReplyDoneRequest(long Sequence);
+
 /// <summary>One emoji on a message (Phase 16); <paramref name="UserIds"/> are who reacted, first first.</summary>
 public sealed record ReactionResponse(string Emoji, int Count, IReadOnlyList<Guid> UserIds);
 

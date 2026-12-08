@@ -53,6 +53,70 @@ describe('MentionsPage', () => {
     expect(screen.queryByRole('button', { name: 'Load older mentions' })).not.toBeInTheDocument();
   });
 
+  it('lists unread conversations and marks one read (Phase 65)', async () => {
+    window.history.replaceState(null, '', '/mentions?tab=unread');
+    const reads: string[] = [];
+    const summary = (id: string, title: string, unreadCount: number, extra: Record<string, unknown> = {}) => ({
+      id, type: 'group', scope: 'personal', organizationId: null, organizationName: null, title, counterpart: null, myRole: 'member', muted: false,
+      lastSequence: 9, lastReadSequence: 9 - unreadCount, unreadCount, lastActivityAtUtc: '2026-11-23T10:00:00Z',
+      lastMessage: { id: `${id}-last`, author: ben, excerpt: `Latest in ${title}`, deleted: false, createdAtUtc: '2026-11-23T10:00:00Z' }, ...extra,
+    });
+    let unread = [summary('c1', 'Team', 3), summary('c2', 'Read already', 0), summary('w1', 'Visitor', 2, { type: 'website' })];
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations': () => json(200, unread),
+      'POST /api/v1/conversations/c1/read': (init) => {
+        reads.push(String(init?.body));
+        unread = unread.map((c) => (c.id === 'c1' ? { ...c, unreadCount: 0 } : c));
+        return json(200, { lastReadSequence: 9, unreadCount: 0 });
+      },
+    });
+    const user = userEvent.setup();
+    render(<MentionsPage />);
+
+    expect(await screen.findByText('Latest in Team')).toBeInTheDocument();
+    expect(screen.getByLabelText('3 unread messages')).toBeInTheDocument();
+    // Already read, and website chats (the support page's), are left out.
+    expect(screen.queryByText('Latest in Read already')).not.toBeInTheDocument();
+    expect(screen.queryByText('Latest in Visitor')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
+    expect(await screen.findByText('No unread conversations.')).toBeInTheDocument();
+    expect(reads).toEqual(['{"sequence":9}']);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('lists what needs your reply and marks one done (Phase 65)', async () => {
+    window.history.replaceState(null, '', '/mentions?tab=replies');
+    const done: string[] = [];
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/activity/needs-reply': () =>
+        json(200, [
+          { conversationId: 'd1', conversationType: 'direct', conversationTitle: null, entry: entry('m1', 'Got a minute?'), reason: 'direct', waiting: 2 },
+          { conversationId: 'g1', conversationType: 'channel', conversationTitle: 'ops', entry: entry('m2', 'I do', { sequence: 7 }), reason: 'reply', waiting: 1 },
+        ]),
+      'PUT /api/v1/conversations/g1/reply-done': (init) => {
+        done.push(String(init?.body));
+        return new Response(null, { status: 204 });
+      },
+    });
+    const user = userEvent.setup();
+    render(<MentionsPage />);
+
+    expect(await screen.findByText('Got a minute?')).toBeInTheDocument();
+    expect(screen.getByText('wrote to you')).toBeInTheDocument();
+    expect(screen.getByText('· 2 messages')).toBeInTheDocument();
+    expect(screen.getByText('replied to you in')).toBeInTheDocument();
+    expect(screen.getByText('# ops', { selector: '.cx-mention-place' })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Done, no reply needed' })[1]!);
+    expect(await screen.findByText('Got a minute?')).toBeInTheDocument();
+    expect(screen.queryByText('I do')).not.toBeInTheDocument();
+    expect(done).toEqual(['{"sequence":7}']);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('lists saved messages in the second tab and removes one (Phase 18)', async () => {
     window.history.replaceState(null, '', '/mentions?tab=saved');
     const calls: string[] = [];

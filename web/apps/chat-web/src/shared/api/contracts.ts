@@ -381,6 +381,18 @@ export interface MentionItemResponse {
   unread: boolean;
 }
 
+/** Activity, "Needs my reply" (Phase 65): a conversation where someone addressed you and you have not written since. */
+export interface AwaitingReplyItemResponse {
+  conversationId: string;
+  conversationType: string;
+  conversationTitle: string | null;
+  /** The newest unanswered message. */
+  entry: ConversationEntryResponse;
+  reason: 'direct' | 'mention' | 'reply';
+  /** How many unanswered messages there are. */
+  waiting: number;
+}
+
 export interface MentionPageResponse {
   items: MentionItemResponse[];
   nextCursor: string | null;

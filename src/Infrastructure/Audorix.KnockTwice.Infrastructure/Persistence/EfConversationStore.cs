@@ -302,6 +302,31 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
     public Task<int> CountUnreadMentionsAsync(Guid userId, CancellationToken cancellationToken) =>
         MentionsOf(userId).CountAsync(x => x.Unread, cancellationToken);
 
+    public async Task<IReadOnlyList<AwaitingReplyRecord>> ListAwaitingReplyAsync(Guid userId, DateTimeOffset sinceUtc, int limit, CancellationToken cancellationToken)
+    {
+        var events = db.ConversationEvents.AsNoTracking();
+        var sinceTicks = sinceUtc.UtcTicks; // created_at_ticks sorts and compares on both providers
+        var rows = await (
+            from e in events
+            where e.Kind == ConversationEventKind.Message && e.DeletedAtUtc == null && e.ActorUserId != userId
+                && EF.Property<long>(e, ChatXDbContext.CreatedAtTicks) >= sinceTicks
+            join p in db.ConversationParticipants.AsNoTracking() on new { e.ConversationId, UserId = userId } equals new { p.ConversationId, p.UserId }
+            where p.Status == ParticipantStatus.Active && !p.IsVisitor && e.Sequence >= p.VisibleFromSequence && e.Sequence > p.ReplyDoneSequence
+            join c in db.Conversations.AsNoTracking() on e.ConversationId equals c.Id
+            where c.Type != ConversationType.Website
+            let direct = c.Type == ConversationType.Direct
+            let mentioned = db.MessageMentions.Any(m => m.EntryId == e.Id && m.UserId == userId && m.Kind == MentionKind.User)
+            let repliedTo = events.Any(t => (t.Id == e.ReplyToEntryId || t.Id == e.ThreadRootId) && t.ActorUserId == userId)
+            where direct || mentioned || repliedTo
+            // Anything the person wrote afterwards in the conversation answers it.
+            where !events.Any(x => x.ConversationId == e.ConversationId && x.Kind == ConversationEventKind.Message && x.ActorUserId == userId && x.Sequence > e.Sequence)
+            orderby EF.Property<long>(e, ChatXDbContext.CreatedAtTicks) descending
+            select new { Entry = e, Direct = direct, Mentioned = mentioned, RepliedTo = repliedTo })
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => new AwaitingReplyRecord(r.Entry, r.Direct, r.Mentioned, r.RepliedTo)).ToList();
+    }
+
     /// <summary>
     /// The user's mentions in messages they can still see. Unread: in the main timeline after their
     /// read position; a thread reply kept in the thread until they read the thread that far.

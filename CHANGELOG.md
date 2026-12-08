@@ -21,6 +21,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Unread and Needs my reply in Activity (Phase 65).** **Unread** lists conversations with unread
+  messages, with **Mark as read** for one or all. **Needs my reply** lists conversations where
+  someone wrote to you directly, mentioned you by name or replied to you (in the last 30 days) and
+  you have not written since; **Done, no reply needed** clears one until the next message. Website
+  chats stay on the support page. New endpoints `GET /api/v1/activity/needs-reply` and
+  `PUT /api/v1/conversations/{id}/reply-done`; a migration adds `reply_done_sequence` to
+  `conversation_participants`.
 - **Nothing typed or sent is lost to a bad connection (Phase 64).** Drafts are also kept in the
   browser, so text typed while the server cannot be reached survives a reload; this covers chats,
   support replies and notes, and the website chat. A message that cannot be sent waits in the

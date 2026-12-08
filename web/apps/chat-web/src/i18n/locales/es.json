@@ -1832,6 +1832,28 @@
     "reminderFrom": "Un mensaje de {{name}}"
   },
   "activity": {
+    "unread": {
+      "title": "Sin leer",
+      "empty": "No hay conversaciones sin leer.",
+      "count_one": "{{count}} mensaje sin leer",
+      "count_other": "{{count}} mensajes sin leer",
+      "muted": "silenciada",
+      "deleted": "Mensaje eliminado"
+    },
+    "needsReply": {
+      "title": "Pendiente de respuesta",
+      "hint": "Mensajes directos, menciones de su nombre y respuestas a usted de los últimos 30 días que aún no ha contestado. Escribir en la conversación los contesta.",
+      "empty": "Nada espera su respuesta.",
+      "reason": {
+        "direct": "le escribió",
+        "mention": "le mencionó en",
+        "reply": "le respondió en"
+      },
+      "waiting_one": "{{count}} mensaje",
+      "waiting_other": "{{count}} mensajes",
+      "reply": "Responder",
+      "done": "Hecho, sin respuesta"
+    },
     "title": "Actividad",
     "subtitle": "Mantente al día con menciones, mensajes guardados y pendientes.",
     "markAllRead": "Marcar todo como leído",

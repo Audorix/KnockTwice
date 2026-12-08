@@ -192,6 +192,13 @@ public interface IConversationStore
 
     Task<int> CountUnreadMentionsAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Phase 65: messages from others since <paramref name="sinceUtc"/> that address the user (direct
+    /// conversations, mentions by name, replies to them) with nothing written by the user after them
+    /// and not marked done. Newest first, at most <paramref name="limit"/>.
+    /// </summary>
+    Task<IReadOnlyList<AwaitingReplyRecord>> ListAwaitingReplyAsync(Guid userId, DateTimeOffset sinceUtc, int limit, CancellationToken cancellationToken);
+
     // ---- Message tools (Phase 18) -------------------------------------------------------------
 
     void Add(MessagePin pin);
@@ -764,6 +771,19 @@ public sealed partial class ConversationService(
         }
 
         return await store.CountUnreadAsync(conversationId, userId, me.LastReadSequence, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Activity, "Needs my reply" (Phase 65): the caller marks what they were sent up to
+    /// <paramref name="sequence"/> as answered without replying. Never moves back.
+    /// </summary>
+    public async Task MarkReplyDoneAsync(Guid userId, Guid conversationId, long sequence, CancellationToken cancellationToken)
+    {
+        var (conversation, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
+        if (me.MarkReplyDone(sequence, conversation.LastSequence))
+        {
+            await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>The caller's notification level for the conversation (Phase 17).</summary>

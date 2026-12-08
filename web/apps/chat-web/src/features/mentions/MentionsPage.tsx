@@ -9,14 +9,15 @@ import { NavIcon, type NavIconName } from '../../shared/components/NavIcon';
 import { formatDateTime } from '../../shared/format';
 import { errorMessage } from '../auth/errors';
 import { useOptionalAuth } from '../auth/AuthContext';
-import { countUnreadMentions, listConversations, listMentions, listSaved, markRead, setSaved } from '../conversations/conversationsApi';
+import { countUnreadMentions, listConversations, listMentions, listNeedsReply, listSaved, markRead, setSaved } from '../conversations/conversationsApi';
+import { NeedsReplyList, UnreadList, unreadConversations } from './ActivityViews';
 import { messageHref } from '../conversations/conversationParts';
 import { RichText, toPlainText } from '../../shared/richText';
 import { ReminderList, ScheduledList } from '../planning/PlanningLists';
 import { listReminders, listScheduled, type ReminderResponse, type ScheduledMessageResponse } from '../planning/planningApi';
 import { useRealtime } from '../realtime/RealtimeContext';
 
-type Tab = 'mentions' | 'saved' | 'scheduled' | 'reminders';
+type Tab = 'mentions' | 'unread' | 'replies' | 'saved' | 'scheduled' | 'reminders';
 
 /**
  * Activity (Phase 17 mentions, Phase 18 saved messages, Phase 20 scheduled messages and reminders;
@@ -27,7 +28,7 @@ export function MentionsPage() {
   const { t } = useTranslation();
   const { query } = useLocation();
   const requested = query.get('tab');
-  const tab: Tab = requested === 'saved' || requested === 'scheduled' || requested === 'reminders' ? requested : 'mentions';
+  const tab: Tab = requested === 'unread' || requested === 'replies' || requested === 'saved' || requested === 'scheduled' || requested === 'reminders' ? requested : 'mentions';
   const [counts, setCounts] = useState<Partial<Record<Tab, string | undefined>>>({});
   const [reminders, setReminders] = useState<ReminderResponse[]>([]);
   const [scheduled, setScheduled] = useState<ScheduledMessageResponse[]>([]);
@@ -38,6 +39,12 @@ export function MentionsPage() {
   // Counts and the "Coming up" column; each part may fail on its own without hiding the page.
   const refresh = useCallback(() => {
     countUnreadMentions().then((n) => setCounts((c) => ({ ...c, mentions: n > 0 ? String(n) : undefined })), () => undefined);
+    // Phase 65: conversations with unread messages, and those waiting for your reply.
+    listConversations().then((all) => {
+      const n = unreadConversations(all).length;
+      setCounts((c) => ({ ...c, unread: n > 0 ? String(n) : undefined }));
+    }, () => undefined);
+    listNeedsReply().then((items) => setCounts((c) => ({ ...c, replies: items.length > 0 ? String(items.length) : undefined })), () => undefined);
     listSaved().then((p) => setCounts((c) => ({ ...c, saved: p.items.length > 0 ? `${p.items.length}${p.hasMore ? '+' : ''}` : undefined })), () => undefined);
     listScheduled().then((s) => {
       setScheduled(s);
@@ -52,6 +59,8 @@ export function MentionsPage() {
 
   const tabs: { key: Tab; label: string; icon: NavIconName; href: string }[] = [
     { key: 'mentions', label: t('mentions.title'), icon: 'at', href: '/mentions' },
+    { key: 'unread', label: t('activity.unread.title'), icon: 'message-dots', href: '/mentions?tab=unread' },
+    { key: 'replies', label: t('activity.needsReply.title'), icon: 'reply', href: '/mentions?tab=replies' },
     { key: 'saved', label: t('tools.savedTitle'), icon: 'bookmark', href: '/mentions?tab=saved' },
     { key: 'scheduled', label: t('planning.scheduledTitle'), icon: 'clock', href: '/mentions?tab=scheduled' },
     { key: 'reminders', label: t('planning.remindersTitle'), icon: 'bell', href: '/mentions?tab=reminders' },
@@ -69,7 +78,7 @@ export function MentionsPage() {
           <h1 className="cx-page-title mb-1">{t('activity.title')}</h1>
           <p className="cx-muted mb-0">{t('activity.subtitle')}</p>
         </div>
-        {tab === 'mentions' && markAll && (
+        {(tab === 'mentions' || tab === 'unread') && markAll && (
           <button type="button" className="btn btn-outline-secondary cx-icon-button" onClick={() => void markAll().then(refresh)}>
             <NavIcon name="check" size={18} />
             {t('activity.markAllRead')}
@@ -90,7 +99,7 @@ export function MentionsPage() {
       <div className="cx-activity-layout">
         <section className="cx-card cx-activity-main" aria-labelledby="activity-panel-title">
           <h2 id="activity-panel-title" className="cx-section-title">{tabs.find((x) => x.key === tab)!.label}</h2>
-          {tab === 'saved' ? <SavedList /> : tab === 'scheduled' ? <ScheduledList /> : tab === 'reminders' ? <ReminderList /> : (
+          {tab === 'unread' ? <UnreadList onMarkAll={onMarkAll} onChanged={refresh} /> : tab === 'replies' ? <NeedsReplyList onChanged={refresh} /> : tab === 'saved' ? <SavedList /> : tab === 'scheduled' ? <ScheduledList /> : tab === 'reminders' ? <ReminderList /> : (
             <MentionList onMarkAll={onMarkAll} onChanged={refresh} />
           )}
         </section>

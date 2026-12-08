@@ -248,6 +248,21 @@ internal static class ConversationEndpoints
             .RequireAuthorization().WithTags("Mentions")
             .WithSummary("How many mentions of the caller are in unread messages.");
 
+        // ---- Activity: Needs my reply (Phase 65) --------------------------------------------------
+        v1.MapGet("/activity/needs-reply", async (HttpContext http, Application.Conversations.AwaitingReplyService awaiting, CancellationToken ct) =>
+            TypedResults.Ok((await awaiting.ListAsync(http.User.RequireUserId(), ct))
+                .Select(i => new AwaitingReplyItemResponse(i.Conversation.Id, TypeName(i.Conversation.Type), i.Conversation.Title, ToEntry(i.Entry),
+                    i.Reason.ToString().ToLowerInvariant(), i.Waiting))
+                .ToList()))
+            .RequireAuthorization().WithTags("Activity")
+            .WithSummary("Conversations where someone addressed the caller in the last 30 days (direct messages, mentions by name, replies to them) and the caller has not written since; newest first, at most 50.");
+        conversations.MapPut("/{conversationId:guid}/reply-done", async (
+            Guid conversationId, MarkReplyDoneRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+        {
+            await service.MarkReplyDoneAsync(http.User.RequireUserId(), conversationId, request.Sequence, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Marks what the caller was sent up to the sequence as answered without a reply, for Activity > Needs my reply. Never moves back.");
+
         conversations.MapPost("/{conversationId:guid}/participants", async (
             Guid conversationId, AddParticipantsRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok(ToDetail(await service.AddParticipantsAsync(http.User.RequireUserId(), conversationId, request.UserIds, ct))))

@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<Conversations.ConversationService>();
         services.AddScoped<Conversations.ISupportRoutingNotifier>(sp => sp.GetRequiredService<Conversations.ConversationService>());
         services.AddScoped<Conversations.MentionService>();
+        services.AddScoped<Conversations.AwaitingReplyService>();
         services.AddScoped<Planning.PlanningService>();
         services.AddScoped<Realtime.ChangeFeedService>();
         services.AddScoped<Demo.DemoDataService>();

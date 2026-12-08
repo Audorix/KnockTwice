@@ -953,6 +953,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pinned_at_utc");
 
+                    b.Property<long>("ReplyDoneSequence")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reply_done_sequence");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(16)

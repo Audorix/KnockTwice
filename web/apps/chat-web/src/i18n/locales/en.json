@@ -1832,6 +1832,28 @@
     "reminderFrom": "A message from {{name}}"
   },
   "activity": {
+    "unread": {
+      "title": "Unread",
+      "empty": "No unread conversations.",
+      "count_one": "{{count}} unread message",
+      "count_other": "{{count}} unread messages",
+      "muted": "muted",
+      "deleted": "Message deleted"
+    },
+    "needsReply": {
+      "title": "Needs my reply",
+      "hint": "Direct messages, mentions of you by name and replies to you from the last 30 days that you have not answered. Writing in the conversation answers them.",
+      "empty": "Nothing is waiting for your reply.",
+      "reason": {
+        "direct": "wrote to you",
+        "mention": "mentioned you in",
+        "reply": "replied to you in"
+      },
+      "waiting_one": "{{count}} message",
+      "waiting_other": "{{count}} messages",
+      "reply": "Reply",
+      "done": "Done, no reply needed"
+    },
     "title": "Activity",
     "subtitle": "Stay on top of mentions, saved messages and follow-ups.",
     "markAllRead": "Mark all as read",

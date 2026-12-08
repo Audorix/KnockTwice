@@ -650,6 +650,25 @@ public sealed class ConversationParticipant
     }
 
     /// <summary>
+    /// Activity, "Needs my reply" (Phase 65): messages up to this position were marked done without
+    /// a reply. Moves forward only, never past <paramref name="lastSequence"/>.
+    /// </summary>
+    public long ReplyDoneSequence { get; private set; }
+
+    public bool MarkReplyDone(long sequence, long lastSequence)
+    {
+        RequireActive();
+        var target = Math.Min(sequence, lastSequence);
+        if (target <= ReplyDoneSequence)
+        {
+            return false;
+        }
+
+        ReplyDoneSequence = target;
+        return true;
+    }
+
+    /// <summary>
     /// A website visitor (Phase 10): takes part in an organization conversation without being a
     /// member of the organization. Visitor participation never grants anything else.
     /// </summary>

@@ -1,4 +1,5 @@
 import type {
+  AwaitingReplyItemResponse,
   ConversationDetailResponse,
   ConversationEntryResponse,
   ConversationHistoryResponse,
@@ -120,6 +121,16 @@ export async function forwardMessage(
 export async function listSaved(before?: string): Promise<SavedPageResponse> {
   const query = before ? `?before=${encodeURIComponent(before)}` : '';
   return (await getJson<SavedPageResponse>(`/api/v1/saved${query}`)).body!;
+}
+
+/** Phase 65: Activity, "Needs my reply". */
+export async function listNeedsReply(): Promise<AwaitingReplyItemResponse[]> {
+  return (await getJson<AwaitingReplyItemResponse[]>('/api/v1/activity/needs-reply')).body ?? [];
+}
+
+/** Phase 65: marks what you were sent, up to the sequence, as answered without a reply. */
+export async function markReplyDone(conversationId: string, sequence: number): Promise<void> {
+  await sendJson('PUT', `${base(conversationId)}/reply-done`, { sequence });
 }
 
 export async function countUnreadMentions(): Promise<number> {
