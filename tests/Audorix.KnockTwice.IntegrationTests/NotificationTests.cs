@@ -220,28 +220,44 @@ public sealed class NotificationTests
         var conversationId = (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/support"))).EnumerateArray().Single().GetProperty("conversationId").GetGuid();
 
         var (benBrowser, benPublic, benAuth) = await SubscribeAsync(ben, "https://push.test/send/ben-1");
-        var (carlBrowser, _, _) = await SubscribeAsync(carl, "https://push.test/send/carl-1");
+        var (carlBrowser, carlPublic, carlAuth) = await SubscribeAsync(carl, "https://push.test/send/carl-1");
         using var _4 = benBrowser;
         using var _5 = carlBrowser;
+
+        // The visitor's message may still be pushed to whoever takes part when it goes out, so the
+        // checks look at what each browser received rather than counting requests.
+        List<JsonElement> Received(string endpoint, ECDiffieHellman browser, byte[] browserPublic, byte[] auth) =>
+            pushService.Requests.Where(r => r.Url == endpoint)
+                .Select(r => JsonDocument.Parse(Decrypt(r.Body, browser, browserPublic, auth)).RootElement).ToList();
+        const string Assigned = "Support case assigned to you";
+        bool CarlWasAlerted() => Received("https://push.test/send/carl-1", carlBrowser, carlPublic, carlAuth)
+            .Any(p => p.GetProperty("title").GetString() == Assigned);
 
         // Taking a case yourself is not news; being given one by someone else is.
         AssertStatus(HttpStatusCode.OK, await carl.PostAsync($"/api/v1/support/conversations/{conversationId}/claim"));
         await Task.Delay(1500, Ct);
-        Assert.Empty(pushService.Requests);
+        Assert.False(CarlWasAlerted());
         AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{conversationId}/assignee", new { assigneeId = benId }));
-        var request = await pushService.WaitAsync(1);
-        Assert.Equal("https://push.test/send/ben-1", request.Url);
-        using (var payload = JsonDocument.Parse(Decrypt(request.Body, benBrowser, benPublic, benAuth)))
+        JsonElement? alert = null;
+        for (var i = 0; i < 100 && alert is null; i++)
         {
-            Assert.Equal("Support case assigned to you", payload.RootElement.GetProperty("title").GetString());
-            Assert.Equal($"/support?org={org}&id={conversationId}", payload.RootElement.GetProperty("url").GetString());
+            alert = Received("https://push.test/send/ben-1", benBrowser, benPublic, benAuth).FirstOrDefault(p => p.GetProperty("title").GetString() == Assigned) is { ValueKind: JsonValueKind.Object } found
+                ? found
+                : null;
+            if (alert is null)
+            {
+                await Task.Delay(100, Ct);
+            }
         }
 
-        // Carl turned the alert off: given the case back, nothing is pushed.
+        Assert.NotNull(alert);
+        Assert.Equal($"/support?org={org}&id={conversationId}", alert.Value.GetProperty("url").GetString());
+
+        // Carl turned the alert off: given the case back, he is not alerted.
         AssertStatus(HttpStatusCode.OK, await carl.SendAsync(HttpMethod.Put, "/api/v1/users/me/preferences", new { supportAssignmentAlerts = false }));
         AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/support/conversations/{conversationId}/assignee", new { assigneeId = carlId }));
         await Task.Delay(1500, Ct);
-        Assert.Single(pushService.Requests);
+        Assert.False(CarlWasAlerted());
     }
 
     private static async Task<(ECDiffieHellman Browser, byte[] PublicKey, byte[] Auth)> SubscribeAsync(ApiSession session, string endpoint)

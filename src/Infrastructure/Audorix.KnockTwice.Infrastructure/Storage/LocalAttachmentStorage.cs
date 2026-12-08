@@ -52,6 +52,18 @@ public sealed partial class LocalAttachmentStorage : IAttachmentStorage
         }
     }
 
+    public async Task<Stream?> OpenRangeAsync(string key, long offset, long length, CancellationToken cancellationToken)
+    {
+        var stream = await OpenReadAsync(key, cancellationToken).ConfigureAwait(false);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        stream.Seek(offset, SeekOrigin.Begin);
+        return new ByteRange.LimitedStream(stream, length);
+    }
+
     public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken)
     {
         var path = PathFor(key);

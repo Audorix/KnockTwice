@@ -56,11 +56,9 @@ internal static class AttachmentEndpoints
                 return Results.StatusCode(StatusCodes.Status304NotModified);
             }
 
-            var content = await service.OpenAsync(userId, attachmentId, ct);
             http.Response.Headers.ETag = etag.ToString();
-            http.Response.ContentLength = content.Attachment.Size;
-            return Results.Stream(content.Content, content.Attachment.ContentType);
-        }).WithSummary("Downloads an attachment. Authorized on every request through its conversation; images are shown inline unless download=true.");
+            return await ServeAsync(http, authorized, etag.Tag.ToString(), range => service.OpenAsync(userId, attachmentId, range, ct));
+        }).WithSummary("Downloads an attachment. Authorized on every request through its conversation; images, audio and video are shown inline unless download=true. Supports a single byte range (Range: bytes=…) for seeking.");
 
         attachments.MapDelete("/{attachmentId:guid}", async (Guid attachmentId, HttpContext http, AttachmentService service, CancellationToken ct) =>
         {
@@ -74,7 +72,47 @@ internal static class AttachmentEndpoints
     internal static MessageAttachmentResponse ToMessageAttachment(AttachmentView view) =>
         new(view.Id, view.FileName, view.ContentType, KindName(view.Kind), view.Size);
 
-    internal static string KindName(FileKind kind) => kind == FileKind.Image ? "image" : "file";
+    internal static string KindName(FileKind kind) => kind switch
+    {
+        FileKind.Image => "image",
+        FileKind.Audio => "audio",
+        FileKind.Video => "video",
+        _ => "file",
+    };
+
+    /// <summary>
+    /// Phase 67: sends the whole file, or one byte range of it (206 with <c>Content-Range</c>) so audio
+    /// and video can seek on every storage provider. A range starting past the end gets 416. With
+    /// <c>If-Range</c>, the range applies only while the file is unchanged (its ETag still matches).
+    /// </summary>
+    internal static async Task<IResult> ServeAsync(HttpContext http, Attachment authorized, string? etag, Func<ByteRange?, Task<AttachmentContent>> open)
+    {
+        var size = authorized.Size;
+        http.Response.Headers.AcceptRanges = "bytes";
+        var ifRange = http.Request.Headers.IfRange.ToString();
+        var range = ifRange.Length == 0 || (etag is not null && ifRange == etag)
+            ? ByteRange.Parse(http.Request.Headers.Range.ToString(), size, out var satisfiable)
+            : ByteRange.Parse(null, size, out satisfiable);
+        if (!satisfiable)
+        {
+            http.Response.Headers.ContentRange = $"bytes */{size}";
+            return Results.StatusCode(StatusCodes.Status416RangeNotSatisfiable);
+        }
+
+        var content = await open(range);
+        if (range is { } part)
+        {
+            http.Response.StatusCode = StatusCodes.Status206PartialContent;
+            http.Response.Headers.ContentRange = part.ContentRange(size);
+            http.Response.ContentLength = part.Length;
+        }
+        else
+        {
+            http.Response.ContentLength = size;
+        }
+
+        return Results.Stream(content.Content, content.Attachment.ContentType);
+    }
 
     private static AttachmentResponse ToResponse(Attachment a) => new(
         a.Id, a.ConversationId, a.FileName, a.ContentType, KindName(FileTypes.KindOf(a.ContentType)), a.Size, StatusName(a.Status), a.MessageEntryId, a.CreatedAtUtc);
@@ -89,12 +127,12 @@ internal static class AttachmentEndpoints
     };
 
     /// <summary>
-    /// Downloads never execute: only raster images may be inline; everything else is an attachment.
+    /// Downloads never execute: only raster images, audio and video may be inline; everything else is an attachment.
     /// The sandboxing CSP and nosniff stop browsers from treating content as a page.
     /// </summary>
     internal static void SetDownloadHeaders(HttpResponse response, string fileName, string contentType, bool forceDownload, bool cacheable)
     {
-        var inline = !forceDownload && FileTypes.IsInlineImage(contentType);
+        var inline = !forceDownload && (FileTypes.IsInlineImage(contentType) || FileTypes.IsMedia(contentType));
         var disposition = new ContentDispositionHeaderValue(inline ? "inline" : "attachment");
         disposition.SetHttpFileName(fileName);
         response.Headers.ContentDisposition = disposition.ToString();

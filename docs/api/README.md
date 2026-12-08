@@ -105,7 +105,10 @@ returns `total`, the number of matching entries. `total` is `null` without `skip
   original message with 200 (201 the first time). The same id with a different body is 409.
 - Attachments are uploaded first (`POST …/attachments`, `multipart/form-data`, field `file`), then
   referenced by id. Download through `GET /api/v1/attachments/{id}/content`, which is authorized on
-  every request; there are no public links.
+  every request; there are no public links. Attachments have a `kind`: `image`, `audio`, `video`
+  (Phase 67) or `file`. Downloads answer a single byte range (`Range: bytes=first-last`, `-suffix`
+  or `first-`) with `206` and `Content-Range`, so players can seek; a range past the end gets
+  `416`, several ranges or an `If-Range` that no longer matches the ETag get the whole file.
 - Messages can be edited by their author within 15 minutes (configurable) and deleted at any time.
   Deletion leaves a tombstone. Every change increments `version`; keep the highest.
 

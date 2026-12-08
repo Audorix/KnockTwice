@@ -148,12 +148,19 @@ public sealed class AttachmentService(
     }
 
     /// <summary>Opens a ready attachment the caller may read. Authorized on every request through its conversation and message.</summary>
-    public async Task<AttachmentContent> OpenAsync(Guid userId, Guid attachmentId, CancellationToken cancellationToken)
+    public Task<AttachmentContent> OpenAsync(Guid userId, Guid attachmentId, CancellationToken cancellationToken) =>
+        OpenAsync(userId, attachmentId, null, cancellationToken);
+
+    /// <summary>Phase 67: as <see cref="OpenAsync(Guid, Guid, CancellationToken)"/>, only <paramref name="range"/> when given.</summary>
+    public async Task<AttachmentContent> OpenAsync(Guid userId, Guid attachmentId, ByteRange? range, CancellationToken cancellationToken)
     {
         var attachment = await attachments.FindAsync(attachmentId, cancellationToken).ConfigureAwait(false)
             ?? throw new ResourceNotFoundException(NotFound);
         await RequireReadableAsync(userId, attachment, cancellationToken).ConfigureAwait(false);
-        var stream = await StorageFor(attachment).OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
+        var storage = StorageFor(attachment);
+        var stream = range is { } part
+            ? await storage.OpenRangeAsync(attachment.StorageKey, part.Offset, part.Length, cancellationToken).ConfigureAwait(false)
+            : await storage.OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
 
         // A missing object must not look like an available file.
         return stream is null ? throw new ResourceNotFoundException(NotFound) : new AttachmentContent(attachment, stream);

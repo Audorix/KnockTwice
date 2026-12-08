@@ -25,7 +25,8 @@ export interface ShownAttachment {
 
 /**
  * Files of a message: images as previews (the server serves raster images inline, sandboxed),
- * everything else as a download card. Links open the authorized API URL; nothing is cached publicly.
+ * audio and video in a player (Phase 67), everything else as a download card. Links open the
+ * authorized API URL; nothing is cached publicly.
  */
 export function AttachmentList({ items, urlFor }: { items: readonly ShownAttachment[]; urlFor: (item: ShownAttachment, download: boolean) => string }) {
   const { t, i18n } = useTranslation();
@@ -39,6 +40,8 @@ export function AttachmentList({ items, urlFor }: { items: readonly ShownAttachm
               <img src={urlFor(item, false)} alt={item.fileName} loading="lazy" decoding="async" />
             </a>
           </li>
+        ) : item.kind === 'audio' || item.kind === 'video' ? (
+          <MediaAttachment key={item.id} item={item} urlFor={urlFor} />
         ) : (
           <li key={item.id} className="cx-attachment is-file">
             <FileGlyph />
@@ -58,6 +61,42 @@ export function AttachmentList({ items, urlFor }: { items: readonly ShownAttachm
         ),
       )}
     </ul>
+  );
+}
+
+/**
+ * Phase 67: a player for audio and video, loading only its metadata until played; the server
+ * answers byte ranges, so seeking works. When the browser cannot play the format (QuickTime in
+ * most browsers, for example), the player gives way to a note, and Download always stays.
+ */
+function MediaAttachment({ item, urlFor }: { item: ShownAttachment; urlFor: (item: ShownAttachment, download: boolean) => string }) {
+  const { t, i18n } = useTranslation();
+  const [unplayable, setUnplayable] = useState(false);
+  const src = urlFor(item, false);
+  const video = item.kind === 'video';
+  return (
+    <li className={`cx-attachment is-media is-${item.kind}`}>
+      {!unplayable &&
+        (video ? (
+          <video className="cx-media" src={src} controls preload="metadata" playsInline aria-label={item.fileName} onError={() => setUnplayable(true)} />
+        ) : (
+          <audio className="cx-media" src={src} controls preload="metadata" aria-label={item.fileName} onError={() => setUnplayable(true)} />
+        ))}
+      <span className="cx-media-row">
+        <span className="cx-attachment-text">
+          <span className="cx-attachment-name">{item.fileName}</span>
+          <span className="cx-meta">{unplayable ? t('attachments.cannotPlay') : formatBytes(item.size, i18n.language)}</span>
+        </span>
+        <a
+          className="btn btn-sm btn-outline-secondary"
+          href={urlFor(item, true)}
+          download={item.fileName}
+          aria-label={`${t('attachments.download')} ${item.fileName}`}
+        >
+          {t('attachments.download')}
+        </a>
+      </span>
+    </li>
   );
 }
 

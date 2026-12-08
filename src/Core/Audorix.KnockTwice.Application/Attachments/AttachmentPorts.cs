@@ -10,7 +10,8 @@ public sealed class AttachmentSettings
 {
     public const string SectionName = "Attachments";
 
-    public static readonly string[] DefaultExtensions = ["jpg", "jpeg", "png", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "txt", "csv", "zip"];
+    public static readonly string[] DefaultExtensions =
+        ["jpg", "jpeg", "png", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "txt", "csv", "zip", "mp3", "m4a", "ogg", "opus", "wav", "mp4", "webm", "mov"];
 
     /// <summary>Feature switch (Phase 9): when off, no new files can be uploaded; existing files stay readable.</summary>
     public bool Enabled { get; set; } = true;
@@ -95,6 +96,31 @@ public interface IAttachmentStorage
 
     /// <summary>The stored bytes, or null when the object does not exist.</summary>
     Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Phase 67: <paramref name="length"/> bytes from <paramref name="offset"/> (within the object),
+    /// or null when the object does not exist. Providers read only that part; this fallback skips
+    /// to it in the whole object.
+    /// </summary>
+    async Task<Stream?> OpenRangeAsync(string key, long offset, long length, CancellationToken cancellationToken)
+    {
+        var stream = await OpenReadAsync(key, cancellationToken).ConfigureAwait(false);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        if (stream.CanSeek)
+        {
+            stream.Seek(offset, SeekOrigin.Begin);
+        }
+        else
+        {
+            await ByteRange.SkipAsync(stream, offset, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new ByteRange.LimitedStream(stream, length);
+    }
 
     /// <summary>Idempotent: deleting a missing object succeeds.</summary>
     Task DeleteAsync(string key, CancellationToken cancellationToken);

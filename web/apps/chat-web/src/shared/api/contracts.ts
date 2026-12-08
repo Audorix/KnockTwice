@@ -455,7 +455,8 @@ export interface QuietHours {
   timeZone: string | null;
 }
 
-export type AttachmentKind = 'image' | 'file';
+/** Phase 67 adds audio and video, played inline. */
+export type AttachmentKind = 'image' | 'audio' | 'video' | 'file';
 
 export interface MessageAttachmentResponse {
   id: string;

@@ -4,11 +4,16 @@ using Audorix.KnockTwice.Application.Common;
 
 namespace Audorix.KnockTwice.Application.Attachments;
 
-/// <summary>How the web app presents a file: images get an inline preview, everything else a download card.</summary>
+/// <summary>
+/// How the web app presents a file: images get an inline preview, audio and video a player
+/// (Phase 67), everything else a download card.
+/// </summary>
 public enum FileKind
 {
     File = 1,
     Image = 2,
+    Audio = 3,
+    Video = 4,
 }
 
 /// <summary>A file type the installation may accept: extension, canonical MIME type and accepted client-declared aliases.</summary>
@@ -35,6 +40,12 @@ public static class FileTypes
     private static readonly byte[] Pdf = "%PDF-"u8.ToArray();
     private static readonly byte[] Zip = [0x50, 0x4B, 0x03, 0x04];
     private static readonly byte[] EmptyZip = [0x50, 0x4B, 0x05, 0x06];
+    private static readonly byte[] Id3 = "ID3"u8.ToArray();
+    private static readonly byte[] Ogg = "OggS"u8.ToArray();
+    private static readonly byte[] Wave = "WAVE"u8.ToArray();
+    private static readonly byte[] Ebml = [0x1A, 0x45, 0xDF, 0xA3];
+    private static readonly byte[] Ftyp = "ftyp"u8.ToArray();
+    private static readonly string[] QuickTimeAtoms = ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"];
 
     /// <summary>Every type ChatX knows how to validate. <see cref="AttachmentSettings.AllowedExtensions"/> selects among them.</summary>
     public static IReadOnlyDictionary<string, FileType> Known { get; } = new Dictionary<string, FileType>(StringComparer.Ordinal)
@@ -51,13 +62,34 @@ public static class FileTypes
         ["txt"] = new("txt", "text/plain", FileKind.File, []),
         ["csv"] = new("csv", "text/csv", FileKind.File, ["text/plain", "application/csv", "application/vnd.ms-excel", "text/comma-separated-values"]),
         ["zip"] = new("zip", "application/zip", FileKind.File, ["application/x-zip-compressed", "application/x-zip", "multipart/x-zip"]),
+
+        // Phase 67: audio and video, played inline. Media players do not run script.
+        ["mp3"] = new("mp3", "audio/mpeg", FileKind.Audio, ["audio/mp3", "audio/mpeg3", "audio/x-mpeg-3"]),
+        ["m4a"] = new("m4a", "audio/mp4", FileKind.Audio, ["audio/x-m4a", "audio/m4a", "audio/aac"]),
+        ["ogg"] = new("ogg", "audio/ogg", FileKind.Audio, ["application/ogg", "audio/vorbis", "audio/opus"]),
+        ["opus"] = new("opus", "audio/ogg", FileKind.Audio, ["audio/opus", "application/ogg"]),
+        ["wav"] = new("wav", "audio/wav", FileKind.Audio, ["audio/x-wav", "audio/wave", "audio/vnd.wave"]),
+        ["mp4"] = new("mp4", "video/mp4", FileKind.Video, ["application/mp4", "audio/mp4"]),
+        ["webm"] = new("webm", "video/webm", FileKind.Video, ["audio/webm"]),
+        ["mov"] = new("mov", "video/quicktime", FileKind.Video, []),
     };
 
     /// <summary>Images that may be shown inline (they cannot carry script).</summary>
     public static bool IsInlineImage(string contentType) =>
         contentType is "image/jpeg" or "image/png" or "image/gif" or "image/webp";
 
-    public static FileKind KindOf(string contentType) => IsInlineImage(contentType) ? FileKind.Image : FileKind.File;
+    /// <summary>Phase 67: audio and video the web app plays inline.</summary>
+    public static bool IsMedia(string contentType) => MediaKindOf(contentType) is not null;
+
+    private static FileKind? MediaKindOf(string contentType) => contentType switch
+    {
+        "audio/mpeg" or "audio/mp4" or "audio/ogg" or "audio/wav" => FileKind.Audio,
+        "video/mp4" or "video/webm" or "video/quicktime" => FileKind.Video,
+        _ => null,
+    };
+
+    public static FileKind KindOf(string contentType) =>
+        IsInlineImage(contentType) ? FileKind.Image : MediaKindOf(contentType) ?? FileKind.File;
 
     /// <summary>The type expected for an allowed extension; <c>attachment_type_not_allowed</c> otherwise.</summary>
     public static FileType RequireAllowed(string fileName, IReadOnlyCollection<string> allowedExtensions)
@@ -106,6 +138,12 @@ public static class FileTypes
             "xlsx" => span.StartsWith(Zip) && IsZip(content, "xl/workbook.xml"),
             "pptx" => span.StartsWith(Zip) && IsZip(content, "ppt/presentation.xml"),
             "txt" or "csv" => IsText(content),
+            "mp3" => span.StartsWith(Id3) || (span.Length >= 2 && span[0] == 0xFF && (span[1] & 0xE0) == 0xE0),
+            "m4a" or "mp4" => span.Length >= 8 && span[4..8].SequenceEqual(Ftyp),
+            "mov" => span.Length >= 8 && QuickTimeAtoms.Contains(Encoding.ASCII.GetString(span[4..8])),
+            "ogg" or "opus" => span.StartsWith(Ogg),
+            "wav" => span.Length >= 12 && span.StartsWith(Riff) && span[8..12].SequenceEqual(Wave),
+            "webm" => span.StartsWith(Ebml),
             _ => false,
         };
 

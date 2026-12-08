@@ -1465,6 +1465,66 @@ h3,
   color: inherit;
 }
 
+/* Phase 67: audio and video in messages, with the name, size and Download under the player. */
+/* Bubbles shrink to their text; one with a player takes the room it may have, so the player is not squeezed. */
+.cx-message-stack:has(.cx-attachment.is-media) {
+  width: 100%;
+}
+
+.cx-attachment.is-media {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 18rem;
+  max-width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm);
+  background: var(--cx-surface);
+  color: var(--cx-text);
+}
+
+.cx-attachment.is-video {
+  width: 22rem;
+}
+
+.cx-media {
+  display: block;
+  width: 100%;
+  border-radius: calc(var(--cx-radius-sm) - 2px);
+}
+
+video.cx-media {
+  max-height: 18rem;
+  background: #000;
+}
+
+.cx-media-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.cx-attachment.is-media .cx-attachment-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.cx-attachment.is-media .cx-attachment-name {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-message.is-mine .cx-attachment.is-media {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
 /* Composer: one box, the text on top, tools and Send below. */
 .cx-composer-box {
   border: 1px solid var(--cx-border);

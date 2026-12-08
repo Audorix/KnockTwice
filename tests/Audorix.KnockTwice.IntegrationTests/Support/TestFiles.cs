@@ -18,6 +18,19 @@ internal static class TestFiles
         return bytes;
     }
 
+    /// <summary>Phase 67: an MP4 whose bytes after the ftyp box count up, so any range can be checked.</summary>
+    public static byte[] Mp4(int size = 5000)
+    {
+        var bytes = new byte[size];
+        new byte[] { 0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m' }.CopyTo(bytes, 0);
+        for (var i = 12; i < size; i++)
+        {
+            bytes[i] = (byte)(i * 13);
+        }
+
+        return bytes;
+    }
+
     public static byte[] Pdf() => Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n");
 
     public static byte[] Text(string text) => Encoding.UTF8.GetBytes(text);

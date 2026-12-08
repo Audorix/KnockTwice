@@ -145,7 +145,71 @@ public sealed class AttachmentRulesTests
         { "a.txt", [0xC3, 0x28], false },
         { "a.docx", Zip(("[Content_Types].xml", "<Types/>"), ("xl/workbook.xml", "<w/>")), false },
         { "a.xlsx", Encoding.ASCII.GetBytes("PK\u0003\u0004 not really a zip"), false },
+
+        // Phase 67: audio and video.
+        { "a.mp3", Encoding.ASCII.GetBytes("ID3\u0004\0\0\0\0"), true },
+        { "a.mp3", [0xFF, 0xFB, 0x90, 0x64], true },
+        { "a.m4a", Encoding.ASCII.GetBytes("\0\0\0\u0020ftypM4A "), true },
+        { "a.mp4", Encoding.ASCII.GetBytes("\0\0\0\u0018ftypisom"), true },
+        { "a.mov", Encoding.ASCII.GetBytes("\0\0\0\u0014ftypqt  "), true },
+        { "a.mov", Encoding.ASCII.GetBytes("\0\0\0\u0008wide\0\0"), true },
+        { "a.ogg", Encoding.ASCII.GetBytes("OggS\0\u0002"), true },
+        { "a.opus", Encoding.ASCII.GetBytes("OggS\0\u0002"), true },
+        { "a.wav", Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt "), true },
+        { "a.webm", [0x1A, 0x45, 0xDF, 0xA3, 0x9F], true },
+        { "a.mp3", Encoding.ASCII.GetBytes("<html>"), false },
+        { "a.mp4", Encoding.ASCII.GetBytes("<!doctype html>"), false },
+        { "a.mov", Encoding.ASCII.GetBytes("\0\0\0\u0008evil\0\0"), false },
+        { "a.wav", Encoding.ASCII.GetBytes("RIFF\0\0\0\0WEBPVP8 "), false },
+        { "a.webm", Encoding.ASCII.GetBytes("OggS"), false },
     };
+
+    [Theory]
+    [InlineData("audio/mpeg", FileKind.Audio)]
+    [InlineData("audio/ogg", FileKind.Audio)]
+    [InlineData("video/mp4", FileKind.Video)]
+    [InlineData("video/quicktime", FileKind.Video)]
+    [InlineData("image/png", FileKind.Image)]
+    [InlineData("application/pdf", FileKind.File)]
+    public void Audio_and_video_are_their_own_kinds(string contentType, FileKind kind) => Assert.Equal(kind, FileTypes.KindOf(contentType));
+
+    [Theory]
+    [InlineData("bytes=0-99", 1000, 0L, 100L)]
+    [InlineData("bytes=900-", 1000, 900L, 100L)]
+    [InlineData("bytes=900-5000", 1000, 900L, 100L)] // clipped to the end
+    [InlineData("bytes=-200", 1000, 800L, 200L)]     // the last 200 bytes
+    [InlineData("bytes=-5000", 1000, 0L, 1000L)]
+    [InlineData("BYTES=5-5", 1000, 5L, 1L)]
+    public void A_single_byte_range_is_read(string header, long size, long offset, long length)
+    {
+        Assert.Equal(new ByteRange(offset, length), ByteRange.Parse(header, size, out var satisfiable));
+        Assert.True(satisfiable);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("items=0-1", true)]
+    [InlineData("bytes=0-1,5-6", true)]  // several ranges: the whole file
+    [InlineData("bytes=9-3", true)]
+    [InlineData("bytes=abc-", true)]
+    [InlineData("bytes=1000-", false)]   // starts past the end: 416
+    [InlineData("bytes=-0", false)]
+    public void Other_ranges_send_the_whole_file_or_are_unsatisfiable(string? header, bool satisfiable)
+    {
+        Assert.Null(ByteRange.Parse(header, 1000, out var ok));
+        Assert.Equal(satisfiable, ok);
+    }
+
+    [Fact]
+    public async Task A_limited_stream_reads_only_its_part()
+    {
+        var inner = new MemoryStream(Enumerable.Range(0, 100).Select(i => (byte)i).ToArray());
+        await ByteRange.SkipAsync(inner, 10, TestContext.Current.CancellationToken);
+        await using var part = new ByteRange.LimitedStream(inner, 5);
+        var copy = new MemoryStream();
+        await part.CopyToAsync(copy, TestContext.Current.CancellationToken);
+        Assert.Equal([10, 11, 12, 13, 14], copy.ToArray());
+    }
 
     [Fact]
     public void Storage_keys_are_random_and_never_derived_from_names()

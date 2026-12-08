@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Audio and video (Phase 67).** MP3, M4A, Ogg/Opus, WAV, MP4, WebM and QuickTime files can be
+  shared (checked by their content, like other files) and play inside chats, support and private
+  chats, with Download always beside the player; when the browser cannot play a format, a note
+  says so. Downloads answer byte ranges on local, S3 and Azure Blob storage, so players can seek
+  and only the requested part is read. Installations that set `Attachments:AllowedExtensions`
+  explicitly must add these types. The website chat shows them as files to download.
 - **Quiet hours and support assignment alerts (Phase 66).** Under **Profile → Notifications**,
   quiet hours (22:00–07:00 by default, off until turned on) silence desktop and push notifications
   in your time zone; unread-message emails wait until they end, and badges still update. Support

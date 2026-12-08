@@ -68,8 +68,8 @@ internal static class PrivateChatEndpoints
         {
             var file = await service.OpenFileAsync(http.User.RequireUserId(), http.User.RequireSessionId(), chatId, fileId, ct);
             AttachmentEndpoints.SetDownloadHeaders(http.Response, file.FileName, file.ContentType, download == true, cacheable: false);
-            return Results.Bytes(file.Data, file.ContentType);
-        }).WithSummary("Downloads a file of the chat. Never cached.");
+            return Results.Bytes(file.Data, file.ContentType, enableRangeProcessing: true); // Phase 67: seeking in audio and video
+        }).WithSummary("Downloads a file of the chat (single byte ranges supported). Never cached.");
 
         return v1;
     }

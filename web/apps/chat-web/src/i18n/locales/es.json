@@ -1040,7 +1040,8 @@
     "tooLarge": "el archivo supera {{size}}.",
     "typeNotAllowed": "este tipo de archivo no está permitido.",
     "tooMany_one": "Solo se puede enviar {{count}} archivo por mensaje.",
-    "tooMany_other": "Solo se pueden enviar {{count}} archivos por mensaje."
+    "tooMany_other": "Solo se pueden enviar {{count}} archivos por mensaje.",
+    "cannotPlay": "Este formato no se puede reproducir en este navegador. Descárguelo para escucharlo o verlo."
   },
   "private": {
     "title": "Chat privado",

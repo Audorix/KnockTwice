@@ -785,6 +785,108 @@ public sealed class AttachmentTests
 
     // ---- helpers -------------------------------------------------------------------------------
 
+    [Fact]
+    public async Task Audio_and_video_play_inline_and_seek_with_byte_ranges()
+    {
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        await using var api = await StartAsync(db);
+        await AssertMediaRangesAsync(api, null);
+    }
+
+    [Fact]
+    public async Task S3_storage_reads_only_the_requested_range()
+    {
+        await using var s3 = await FakeS3.StartAsync();
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        await using var api = await StartAsync(db, new(FakeS3.Settings("chatx")), services =>
+            services.AddHttpClient(S3AttachmentStorage.HttpClientName).ConfigurePrimaryHttpMessageHandler(s3.CreateHandler));
+        await AssertMediaRangesAsync(api, s3);
+    }
+
+    private static async Task AssertMediaRangesAsync(ChatXApiFactory api, FakeS3? s3)
+    {
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana;
+        using var _2 = ben;
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var direct = await DirectAsync(ana, benId);
+
+        var video = TestFiles.Mp4(5000);
+        var id = await UploadReadyAsync(ana, direct, "clip.mp4", video);
+        var sent = await JsonAsync(await ana.PostAsync($"/api/v1/conversations/{direct}/messages", new { clientMessageId = "v", body = "Clip", attachmentIds = new[] { id } }));
+        var file = sent.GetProperty("attachments").EnumerateArray().Single();
+        Assert.Equal(("video", "video/mp4"), (file.GetProperty("kind").GetString(), file.GetProperty("contentType").GetString()));
+
+        // The whole file: inline, and ranges are offered.
+        var url = $"/api/v1/attachments/{id}/content";
+        using var whole = await ben.Client.GetAsync(url, Ct);
+        AssertStatus(HttpStatusCode.OK, whole);
+        Assert.Equal("bytes", whole.Headers.AcceptRanges.Single());
+        Assert.Equal("inline", whole.Content.Headers.ContentDisposition!.DispositionType);
+        Assert.Equal(video, await whole.Content.ReadAsByteArrayAsync(Ct));
+        var etag = whole.Headers.ETag!.Tag;
+
+        async Task<HttpResponseMessage> RangeAsync(string range, string? ifRange = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("Range", range);
+            if (ifRange is not null)
+            {
+                request.Headers.TryAddWithoutValidation("If-Range", ifRange);
+            }
+
+            return await ben.Client.SendAsync(request, Ct);
+        }
+
+        // A middle part, the open end and the last bytes.
+        using (var part = await RangeAsync("bytes=1000-1999"))
+        {
+            AssertStatus(HttpStatusCode.PartialContent, part);
+            Assert.Equal("bytes 1000-1999/5000", part.Content.Headers.ContentRange!.ToString());
+            Assert.Equal(1000, part.Content.Headers.ContentLength);
+            Assert.Equal(video[1000..2000], await part.Content.ReadAsByteArrayAsync(Ct));
+        }
+
+        using (var tail = await RangeAsync("bytes=4990-"))
+        {
+            Assert.Equal(video[4990..], await tail.Content.ReadAsByteArrayAsync(Ct));
+        }
+
+        using (var suffix = await RangeAsync("bytes=-10", etag))
+        {
+            AssertStatus(HttpStatusCode.PartialContent, suffix);
+            Assert.Equal(video[^10..], await suffix.Content.ReadAsByteArrayAsync(Ct));
+        }
+
+        // Past the end: 416 with the size. A changed file (another ETag): the whole file again.
+        using (var past = await RangeAsync("bytes=5000-"))
+        {
+            AssertStatus(HttpStatusCode.RequestedRangeNotSatisfiable, past);
+            Assert.Equal("bytes */5000", past.Content.Headers.ContentRange!.ToString());
+        }
+
+        using (var changed = await RangeAsync("bytes=0-9", "\"other\""))
+        {
+            AssertStatus(HttpStatusCode.OK, changed);
+            Assert.Equal(video, await changed.Content.ReadAsByteArrayAsync(Ct));
+        }
+
+        // Other people still get nothing.
+        var (carl, _) = await SignedInAsync(api, "carl@example.org", "Carl");
+        using var _3 = carl;
+        using (var outsider = await carl.Client.GetAsync(url, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
+        }
+
+        if (s3 is not null)
+        {
+            Assert.Contains("RANGE bytes=1000-1999", s3.Requests);
+            Assert.Contains("RANGE bytes=4990-4999", s3.Requests);
+        }
+    }
+
     private static async Task<Guid> DirectAsync(ApiSession session, Guid otherId) =>
         (await JsonAsync(await session.PostAsync("/api/v1/conversations/direct", new { userId = otherId }))).GetProperty("id").GetGuid();
 

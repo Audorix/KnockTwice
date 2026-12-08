@@ -1040,7 +1040,8 @@
     "tooLarge": "the file is larger than {{size}}.",
     "typeNotAllowed": "this type of file is not allowed.",
     "tooMany_one": "Only {{count}} file can be sent with one message.",
-    "tooMany_other": "Only {{count}} files can be sent with one message."
+    "tooMany_other": "Only {{count}} files can be sent with one message.",
+    "cannotPlay": "This format cannot be played in this browser. Download it to listen or watch."
   },
   "private": {
     "title": "Private chat",

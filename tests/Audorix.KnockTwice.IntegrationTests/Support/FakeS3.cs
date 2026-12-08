@@ -98,6 +98,19 @@ public sealed class FakeS3 : IAsyncDisposable
                 break;
             case "GET" when Objects.TryGetValue(key, out var stored):
                 context.Response.ContentType = stored.ContentType ?? "application/octet-stream";
+                if (request.Headers.Range.ToString() is { Length: > 0 } range)
+                {
+                    // Phase 67: one "bytes=first-last" range, like S3.
+                    Requests.Enqueue($"RANGE {range}");
+                    var parts = range["bytes=".Length..].Split('-');
+                    var first = int.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture);
+                    var last = Math.Min(int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture), stored.Data.Length - 1);
+                    context.Response.StatusCode = StatusCodes.Status206PartialContent;
+                    context.Response.Headers.ContentRange = $"bytes {first}-{last}/{stored.Data.Length}";
+                    await context.Response.Body.WriteAsync(stored.Data.AsMemory(first, last - first + 1));
+                    break;
+                }
+
                 await context.Response.Body.WriteAsync(stored.Data);
                 break;
             case "GET":

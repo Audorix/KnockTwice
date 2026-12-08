@@ -48,6 +48,29 @@ public sealed partial class AzureBlobAttachmentStorage : IAttachmentStorage
         }
     }
 
+    /// <summary>Phase 67: a ranged download, so only the requested part leaves the container.</summary>
+    public async Task<Stream?> OpenRangeAsync(string key, long offset, long length, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var response = await Blob(key).DownloadStreamingAsync(
+                new BlobDownloadOptions { Range = new Azure.HttpRange(offset, length) }, cancellationToken).ConfigureAwait(false);
+            return response.Value.Content;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
+        catch (RequestFailedException ex)
+        {
+            throw new StorageUnavailableException("Azure Blob Storage refused the download.", ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new StorageUnavailableException("Azure Blob Storage is unreachable.", ex);
+        }
+    }
+
     public async Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken)
     {
         var blob = Blob(key);

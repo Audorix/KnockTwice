@@ -42,9 +42,15 @@ public sealed class S3AttachmentStorage(HttpClient http, IOptions<StorageOptions
         }
     }
 
-    public async Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken)
+    public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) => GetAsync(key, null, cancellationToken);
+
+    /// <summary>Phase 67: a ranged GET, so only the requested part leaves the bucket.</summary>
+    public Task<Stream?> OpenRangeAsync(string key, long offset, long length, CancellationToken cancellationToken) =>
+        GetAsync(key, new ByteRange(offset, length), cancellationToken);
+
+    private async Task<Stream?> GetAsync(string key, ByteRange? range, CancellationToken cancellationToken)
     {
-        var response = await SendAsync(HttpMethod.Get, key, null, S3Signer.EmptyPayloadHash, cancellationToken, HttpCompletionOption.ResponseHeadersRead)
+        var response = await SendAsync(HttpMethod.Get, key, null, S3Signer.EmptyPayloadHash, cancellationToken, HttpCompletionOption.ResponseHeadersRead, range)
             .ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -59,7 +65,15 @@ public sealed class S3AttachmentStorage(HttpClient http, IOptions<StorageOptions
             throw new StorageUnavailableException($"S3 refused the download ({status}).");
         }
 
-        return new ResponseStream(response, await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false));
+        var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        if (range is { } part && response.StatusCode != HttpStatusCode.PartialContent)
+        {
+            // A service that ignores Range sends everything: skip to the part ourselves.
+            await ByteRange.SkipAsync(body, part.Offset, cancellationToken).ConfigureAwait(false);
+            return new ByteRange.LimitedStream(new ResponseStream(response, body), part.Length);
+        }
+
+        return new ResponseStream(response, body);
     }
 
     public async Task DeleteAsync(string key, CancellationToken cancellationToken)
@@ -94,11 +108,17 @@ public sealed class S3AttachmentStorage(HttpClient http, IOptions<StorageOptions
 
     private async Task<HttpResponseMessage> SendAsync(
         HttpMethod method, string key, HttpContent? content, string payloadHash, CancellationToken cancellationToken,
-        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
+        HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead, ByteRange? range = null)
     {
         var s3 = options.Value.S3;
         var uri = ObjectUri(key);
         using var request = new HttpRequestMessage(method, uri) { Content = content };
+        if (range is { } part)
+        {
+            // Not signed: SigV4 covers only the headers listed below.
+            request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(part.Offset, part.Last);
+        }
+
         var now = time.GetUtcNow();
         var amzDate = now.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
         request.Headers.TryAddWithoutValidation("x-amz-date", amzDate);

@@ -199,9 +199,7 @@ internal static class WidgetEndpoints
             var me = VisitorAuthenticationHandler.RequireVisitor(http.User);
             var authorized = await attachments.AuthorizeReadAsync(me.UserId, attachmentId, ct);
             AttachmentEndpoints.SetDownloadHeaders(http.Response, authorized.FileName, authorized.ContentType, download == true, cacheable: false);
-            var content = await attachments.OpenAsync(me.UserId, attachmentId, ct);
-            http.Response.ContentLength = content.Attachment.Size;
-            return Results.Stream(content.Content, content.Attachment.ContentType);
+            return await AttachmentEndpoints.ServeAsync(http, authorized, $"\"{authorized.Sha256}\"", range => attachments.OpenAsync(me.UserId, attachmentId, range, ct));
         }).WithSummary("Downloads an attachment of the visitor's conversation.");
 
         return group;

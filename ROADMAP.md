@@ -224,7 +224,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 64 | Recoverable drafts and a stored outbox: drafts per conversation survive a reload, unsent messages are kept and sent again on reconnect with the same client message id (chats, support page and website chat) | **Done** |
 | 65 | Activity views: **Unread** and **Needs my reply** | **Done** |
 | 66 | Quiet hours and separate alerts for support assignments | **Done** |
-| 67 | Audio and video: file types, range requests on every storage provider, inline playback with a download fallback | Planned |
+| 67 | Audio and video: file types, range requests on every storage provider, inline playback with a download fallback | **Done** |
 | 68 | Conversation gallery: image previews, a media grid, links back to the source message | Planned |
 | 69 | Voice notes with a preview before sending | Planned |
 | 70 | Saved search filters | Planned |
