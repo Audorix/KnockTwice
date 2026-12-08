@@ -44,7 +44,8 @@ internal static class BusinessEndpoints
 
         var channels = v1.MapGroup("/channels/{channelId:guid}").RequireAuthorization().WithTags("Channels");
         channels.MapGet(string.Empty, async (Guid channelId, HttpContext http, ConversationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.GetChannelAsync(http.User.RequireUserId(), channelId, ct))));
+            TypedResults.Ok(ToResponse(await service.GetChannelAsync(http.User.RequireUserId(), channelId, ct))))
+            .WithSummary("A channel and its members, for people who can see it.");
         channels.MapPut(string.Empty, async (Guid channelId, UpdateChannelRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.UpdateChannelAsync(http.User.RequireUserId(), channelId, request.Name, request.Description,
                 ParseVisibility(request.Visibility), ct))))
@@ -59,7 +60,7 @@ internal static class BusinessEndpoints
         {
             await service.LeaveChannelAsync(http.User.RequireUserId(), channelId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Leaves the channel.");
         channels.MapPost("/members", async (Guid channelId, AddChannelMembersRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.AddChannelMembersAsync(http.User.RequireUserId(), channelId, request.UserIds, request.TeamIds, ct))))
             .WithSummary("Adds workspace members and teams (managers). People already in the channel are skipped.");
@@ -81,7 +82,8 @@ internal static class BusinessEndpoints
     {
         var teams = v1.MapGroup("/organizations/{organizationId:guid}/workspaces/{workspaceId:guid}/teams").RequireAuthorization().WithTags("Teams");
         teams.MapGet(string.Empty, async (Guid organizationId, Guid workspaceId, HttpContext http, TeamService service, CancellationToken ct) =>
-            TypedResults.Ok((await service.ListAsync(http.User.RequireUserId(), organizationId, workspaceId, ct)).Select(ToResponse).ToList()));
+            TypedResults.Ok((await service.ListAsync(http.User.RequireUserId(), organizationId, workspaceId, ct)).Select(ToResponse).ToList()))
+            .WithSummary("Teams of the workspace, with member counts, the caller's role and whether they can manage each.");
         teams.MapPost(string.Empty, async (Guid organizationId, Guid workspaceId, CreateTeamRequest request, HttpContext http, TeamService service, CancellationToken ct) =>
         {
             var created = ToResponse(await service.CreateAsync(http.User.RequireUserId(), organizationId, workspaceId, request.Name, request.Description, ct));
@@ -89,14 +91,16 @@ internal static class BusinessEndpoints
         }).WithSummary("Creates a team (workspace or organization administrators).");
         teams.MapPut("/{teamId:guid}", async (
             Guid organizationId, Guid workspaceId, Guid teamId, UpdateTeamRequest request, HttpContext http, TeamService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.UpdateAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, request.Name, request.Description, ct))));
+            TypedResults.Ok(ToResponse(await service.UpdateAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, request.Name, request.Description, ct))))
+            .WithSummary("Renames or describes a team (team managers and administrators).");
         teams.MapDelete("/{teamId:guid}", async (Guid organizationId, Guid workspaceId, Guid teamId, HttpContext http, TeamService service, CancellationToken ct) =>
         {
             await service.DeleteAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, ct);
             return TypedResults.NoContent();
         }).WithSummary("Deletes a team (administrators). Channel members it added stay.");
         teams.MapGet("/{teamId:guid}/members", async (Guid organizationId, Guid workspaceId, Guid teamId, HttpContext http, TeamService service, CancellationToken ct) =>
-            TypedResults.Ok((await service.ListMembersAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, ct)).Select(ToResponse).ToList()));
+            TypedResults.Ok((await service.ListMembersAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, ct)).Select(ToResponse).ToList()))
+            .WithSummary("Members of a team and their team roles.");
         teams.MapPost("/{teamId:guid}/members", async (
             Guid organizationId, Guid workspaceId, Guid teamId, AddTeamMemberRequest request, HttpContext http, TeamService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.AddMemberAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, request.UserId,
@@ -105,7 +109,8 @@ internal static class BusinessEndpoints
         teams.MapPut("/{teamId:guid}/members/{userId:guid}", async (
             Guid organizationId, Guid workspaceId, Guid teamId, Guid userId, ChangeTeamRoleRequest request, HttpContext http, TeamService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.ChangeRoleAsync(http.User.RequireUserId(), organizationId, workspaceId, teamId, userId,
-                ParseTeamRole(request.Role) ?? throw new RequestValidationException("role", "role_invalid"), ct))));
+                ParseTeamRole(request.Role) ?? throw new RequestValidationException("role", "role_invalid"), ct))))
+            .WithSummary("Makes a team member a manager or a plain member (team managers and administrators).");
         teams.MapDelete("/{teamId:guid}/members/{userId:guid}", async (
             Guid organizationId, Guid workspaceId, Guid teamId, Guid userId, HttpContext http, TeamService service, CancellationToken ct) =>
         {
@@ -130,7 +135,8 @@ internal static class BusinessEndpoints
         guests.MapGet("/invitations", async (Guid organizationId, HttpContext http, GuestService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListInvitationsAsync(http.User.RequireUserId(), organizationId, ct)).Select(i => new GuestInvitationResponse(
                 i.Invitation.Id, i.Invitation.Email, i.Invitation.ConversationId, i.ChannelName, i.InvitedBy is null ? null : ToUser(i.InvitedBy),
-                i.Invitation.CreatedAtUtc, i.Invitation.ExpiresAtUtc)).ToList()));
+                i.Invitation.CreatedAtUtc, i.Invitation.ExpiresAtUtc)).ToList()))
+            .WithSummary("Open guest invitations of the organization (owners and administrators).");
         guests.MapPost("/invitations", async (Guid organizationId, CreateGuestInvitationRequest request, HttpContext http, GuestService service, CancellationToken ct) =>
         {
             var invitation = await service.InviteAsync(http.User.RequireUserId(), organizationId, request.ChannelId, request.Email, ct);
@@ -141,7 +147,7 @@ internal static class BusinessEndpoints
         {
             await service.RevokeInvitationAsync(http.User.RequireUserId(), organizationId, invitationId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Revokes an open guest invitation (owners and administrators).");
 
         var mine = v1.MapGroup("/guest-invitations").RequireAuthorization().WithTags("Guests");
         mine.MapGet(string.Empty, async (HttpContext http, GuestService service, CancellationToken ct) =>
@@ -150,12 +156,13 @@ internal static class BusinessEndpoints
                 i.InvitedBy is null ? null : ToUser(i.InvitedBy), i.Invitation.ExpiresAtUtc)).ToList()))
             .WithSummary("Open guest invitations addressed to the caller's confirmed email address.");
         mine.MapPost("/{invitationId:guid}/accept", async (Guid invitationId, HttpContext http, GuestService service, CancellationToken ct) =>
-            TypedResults.Ok(new AcceptGuestInvitationResponse(await service.AcceptAsync(http.User.RequireUserId(), invitationId, ct))));
+            TypedResults.Ok(new AcceptGuestInvitationResponse(await service.AcceptAsync(http.User.RequireUserId(), invitationId, ct))))
+            .WithSummary("Accepts a guest invitation addressed to the caller and joins its channel. Returns the channel's conversation id.");
         mine.MapPost("/{invitationId:guid}/decline", async (Guid invitationId, HttpContext http, GuestService service, CancellationToken ct) =>
         {
             await service.DeclineAsync(http.User.RequireUserId(), invitationId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Declines a guest invitation addressed to the caller.");
     }
 
     private static SupportAgentResponse ToResponse(SupportAgentView agent, IReadOnlySet<Guid> online) =>

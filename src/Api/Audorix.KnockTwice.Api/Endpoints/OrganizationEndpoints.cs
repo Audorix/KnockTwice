@@ -32,7 +32,8 @@ internal static class OrganizationEndpoints
             return TypedResults.Created($"/api/v1/organizations/{created.Id}", created);
         }).WithSummary("Creates an organization; the caller becomes its owner. A default workspace is created.");
         orgs.MapGet("/{organizationId:guid}", async (Guid organizationId, HttpContext http, OrganizationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.GetAsync(http.User.RequireUserId(), organizationId, ct))));
+            TypedResults.Ok(ToResponse(await service.GetAsync(http.User.RequireUserId(), organizationId, ct))))
+            .WithSummary("An organization the caller is a member of, with the caller's role, permissions and organization settings.");
         orgs.MapPut("/{organizationId:guid}", async (Guid organizationId, UpdateOrganizationRequest request, HttpContext http, OrganizationService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.RenameAsync(http.User.RequireUserId(), organizationId, request.Name, ct))))
             .WithSummary("Renames the organization (owners and administrators).");
@@ -193,7 +194,7 @@ internal static class OrganizationEndpoints
         {
             await service.RevokeInvitationAsync(http.User.RequireUserId(), organizationId, invitationId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Revokes an open invitation (owners and administrators).");
 
         orgs.MapGet("/invitations", async (HttpContext http, OrganizationService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListMyInvitationsAsync(http.User.RequireUserId(), ct)).Select(i => new MyInvitationResponse(
@@ -201,12 +202,13 @@ internal static class OrganizationEndpoints
                 i.InvitedBy is null ? null : ToUser(i.InvitedBy), i.Invitation.ExpiresAtUtc)).ToList()))
             .WithSummary("Open invitations addressed to the caller's confirmed email address.");
         orgs.MapPost("/invitations/{invitationId:guid}/accept", async (Guid invitationId, HttpContext http, OrganizationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.AcceptInvitationAsync(http.User.RequireUserId(), invitationId, ct))));
+            TypedResults.Ok(ToResponse(await service.AcceptInvitationAsync(http.User.RequireUserId(), invitationId, ct))))
+            .WithSummary("Accepts an invitation addressed to the caller and joins the organization.");
         orgs.MapPost("/invitations/{invitationId:guid}/decline", async (Guid invitationId, HttpContext http, OrganizationService service, CancellationToken ct) =>
         {
             await service.DeclineInvitationAsync(http.User.RequireUserId(), invitationId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Declines an invitation addressed to the caller.");
 
         var workspaces = orgs.MapGroup("/{organizationId:guid}/workspaces").WithTags("Workspaces");
         workspaces.MapGet(string.Empty, async (Guid organizationId, HttpContext http, WorkspaceService service, CancellationToken ct) =>
@@ -220,7 +222,8 @@ internal static class OrganizationEndpoints
         workspaces.MapGet("/{workspaceId:guid}/members", async (
             Guid organizationId, Guid workspaceId, HttpContext http, WorkspaceService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListMembersAsync(http.User.RequireUserId(), organizationId, workspaceId, ct))
-                .Select(m => new WorkspaceMemberResponse(ToUser(m.User), WorkspaceRoleName(m.Member.Role), m.Member.JoinedAtUtc)).ToList()));
+                .Select(m => new WorkspaceMemberResponse(ToUser(m.User), WorkspaceRoleName(m.Member.Role), m.Member.JoinedAtUtc)).ToList()))
+            .WithSummary("Members of a workspace and their workspace roles.");
         workspaces.MapPost("/{workspaceId:guid}/members", async (
             Guid organizationId, Guid workspaceId, AddWorkspaceMemberRequest request, HttpContext http, WorkspaceService service, CancellationToken ct) =>
         {
@@ -254,7 +257,7 @@ internal static class OrganizationEndpoints
         {
             await RequireAccessManagerAsync(http.User.RequireUserId(), organizationId, orgService, ct);
             return TypedResults.Ok((await service.ListOrganizationRolesAsync(organizationId, ct)).Select(ToAccessRoleResponse).ToList());
-        });
+        }).WithSummary("Custom roles of the organization (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/roles", async (Guid organizationId, CreateAccessControlRoleRequest request, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
@@ -262,71 +265,71 @@ internal static class OrganizationEndpoints
             var created = await service.CreateRoleAsync(actorId, request.Name, request.Description, ToPermissionAssignments(request.Permissions), ct,
                 PermissionScopes.Organization, organizationId);
             return TypedResults.Created($"/api/v1/organizations/{organizationId}/access-control/roles/{created.Role.Id}", ToAccessRoleResponse(created));
-        });
+        }).WithSummary("Creates a custom organization role with allow and deny permissions (owners, or whoever holds organization.roles.manage).");
         access.MapPut("/roles/{roleId:guid}", async (Guid organizationId, Guid roleId, UpdateAccessControlRoleRequest request, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             return TypedResults.Ok(ToAccessRoleResponse(await service.UpdateRoleAsync(actorId, roleId, request.Name, request.Description,
                 ToPermissionAssignments(request.Permissions), ct, PermissionScopes.Organization, organizationId)));
-        });
+        }).WithSummary("Updates a custom organization role (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/roles/{roleId:guid}", async (Guid organizationId, Guid roleId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             await service.DeleteRoleAsync(actorId, roleId, ct, PermissionScopes.Organization, organizationId);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Deletes a custom organization role (owners, or whoever holds organization.roles.manage).");
         access.MapGet("/groups", async (Guid organizationId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             await RequireAccessManagerAsync(http.User.RequireUserId(), organizationId, orgService, ct);
             return TypedResults.Ok((await service.ListOrganizationGroupsAsync(organizationId, ct)).Select(ToAccessGroupResponse).ToList());
-        });
+        }).WithSummary("Custom groups of the organization (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/groups", async (Guid organizationId, CreateAccessControlGroupRequest request, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             var created = await service.CreateGroupAsync(actorId, request.Name, request.Description, ct, PermissionScopes.Organization, organizationId);
             return TypedResults.Created($"/api/v1/organizations/{organizationId}/access-control/groups/{created.Group.Id}", ToAccessGroupResponse(created));
-        });
+        }).WithSummary("Creates a custom organization group (owners, or whoever holds organization.roles.manage).");
         access.MapPut("/groups/{groupId:guid}", async (Guid organizationId, Guid groupId, UpdateAccessControlGroupRequest request, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.UpdateGroupAsync(actorId, groupId, request.Name, request.Description, ct,
                 PermissionScopes.Organization, organizationId)));
-        });
+        }).WithSummary("Updates a custom organization group (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/groups/{groupId:guid}", async (Guid organizationId, Guid groupId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             await service.DeleteGroupAsync(actorId, groupId, ct, PermissionScopes.Organization, organizationId);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Deletes a custom organization group (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/roles/{roleId:guid}/groups/{groupId:guid}", async (Guid organizationId, Guid roleId, Guid groupId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.AssignRoleToGroupAsync(actorId, groupId, roleId, ct, PermissionScopes.Organization, organizationId)));
-        });
+        }).WithSummary("Grants a custom organization role to a group (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/roles/{roleId:guid}/groups/{groupId:guid}", async (Guid organizationId, Guid roleId, Guid groupId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.RemoveRoleFromGroupAsync(actorId, groupId, roleId, ct, PermissionScopes.Organization, organizationId)));
-        });
+        }).WithSummary("Revokes a custom organization role from a group (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/groups/{groupId:guid}/members/{userId:guid}", async (Guid organizationId, Guid groupId, Guid userId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.AddMemberAsync(actorId, groupId, userId, ct, PermissionScopes.Organization, organizationId)));
-        });
+        }).WithSummary("Adds a member to a custom organization group (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/groups/{groupId:guid}/members/{userId:guid}", async (Guid organizationId, Guid groupId, Guid userId, HttpContext http, OrganizationService orgService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireAccessManagerAsync(actorId, organizationId, orgService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.RemoveMemberAsync(actorId, groupId, userId, ct, PermissionScopes.Organization, organizationId)));
-        });
+        }).WithSummary("Removes a member from a custom organization group (owners, or whoever holds organization.roles.manage).");
 
         MapWorkspaceAccessControl(orgs);
 
@@ -340,76 +343,76 @@ internal static class OrganizationEndpoints
         {
             await RequireWorkspaceAccessManagerAsync(http.User.RequireUserId(), organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok((await service.ListWorkspaceRolesAsync(organizationId, workspaceId, ct)).Select(ToAccessRoleResponse).ToList());
-        });
+        }).WithSummary("Custom roles of the workspace (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/roles", async (Guid organizationId, Guid workspaceId, CreateAccessControlRoleRequest request, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             var created = await service.CreateRoleAsync(actorId, request.Name, request.Description, ToPermissionAssignments(request.Permissions), ct, PermissionScopes.Workspace, organizationId, workspaceId);
             return TypedResults.Created($"/api/v1/organizations/{organizationId}/workspaces/{workspaceId}/access-control/roles/{created.Role.Id}", ToAccessRoleResponse(created));
-        });
+        }).WithSummary("Creates a custom workspace role with allow and deny permissions (owners, or whoever holds organization.roles.manage).");
         access.MapPut("/roles/{roleId:guid}", async (Guid organizationId, Guid workspaceId, Guid roleId, UpdateAccessControlRoleRequest request, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok(ToAccessRoleResponse(await service.UpdateRoleAsync(actorId, roleId, request.Name, request.Description, ToPermissionAssignments(request.Permissions), ct, PermissionScopes.Workspace, organizationId, workspaceId)));
-        });
+        }).WithSummary("Updates a custom workspace role (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/roles/{roleId:guid}", async (Guid organizationId, Guid workspaceId, Guid roleId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             await service.DeleteRoleAsync(actorId, roleId, ct, PermissionScopes.Workspace, organizationId, workspaceId);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Deletes a custom workspace role (owners, or whoever holds organization.roles.manage).");
         access.MapGet("/groups", async (Guid organizationId, Guid workspaceId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             await RequireWorkspaceAccessManagerAsync(http.User.RequireUserId(), organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok((await service.ListWorkspaceGroupsAsync(organizationId, workspaceId, ct)).Select(ToAccessGroupResponse).ToList());
-        });
+        }).WithSummary("Custom groups of the workspace (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/groups", async (Guid organizationId, Guid workspaceId, CreateAccessControlGroupRequest request, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             var created = await service.CreateGroupAsync(actorId, request.Name, request.Description, ct, PermissionScopes.Workspace, organizationId, workspaceId);
             return TypedResults.Created($"/api/v1/organizations/{organizationId}/workspaces/{workspaceId}/access-control/groups/{created.Group.Id}", ToAccessGroupResponse(created));
-        });
+        }).WithSummary("Creates a custom workspace group (owners, or whoever holds organization.roles.manage).");
         access.MapPut("/groups/{groupId:guid}", async (Guid organizationId, Guid workspaceId, Guid groupId, UpdateAccessControlGroupRequest request, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.UpdateGroupAsync(actorId, groupId, request.Name, request.Description, ct, PermissionScopes.Workspace, organizationId, workspaceId)));
-        });
+        }).WithSummary("Updates a custom workspace group (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/groups/{groupId:guid}", async (Guid organizationId, Guid workspaceId, Guid groupId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             await service.DeleteGroupAsync(actorId, groupId, ct, PermissionScopes.Workspace, organizationId, workspaceId);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Deletes a custom workspace group (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/roles/{roleId:guid}/groups/{groupId:guid}", async (Guid organizationId, Guid workspaceId, Guid roleId, Guid groupId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.AssignRoleToGroupAsync(actorId, groupId, roleId, ct, PermissionScopes.Workspace, organizationId, workspaceId)));
-        });
+        }).WithSummary("Grants a custom workspace role to a group (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/roles/{roleId:guid}/groups/{groupId:guid}", async (Guid organizationId, Guid workspaceId, Guid roleId, Guid groupId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.RemoveRoleFromGroupAsync(actorId, groupId, roleId, ct, PermissionScopes.Workspace, organizationId, workspaceId)));
-        });
+        }).WithSummary("Revokes a custom workspace role from a group (owners, or whoever holds organization.roles.manage).");
         access.MapPost("/groups/{groupId:guid}/members/{userId:guid}", async (Guid organizationId, Guid workspaceId, Guid groupId, Guid userId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.AddMemberAsync(actorId, groupId, userId, ct, PermissionScopes.Workspace, organizationId, workspaceId)));
-        });
+        }).WithSummary("Adds a member to a custom workspace group (owners, or whoever holds organization.roles.manage).");
         access.MapDelete("/groups/{groupId:guid}/members/{userId:guid}", async (Guid organizationId, Guid workspaceId, Guid groupId, Guid userId, HttpContext http, OrganizationService orgService, WorkspaceService workspaceService, ScopedAccessControlService service, CancellationToken ct) =>
         {
             var actorId = http.User.RequireUserId();
             await RequireWorkspaceAccessManagerAsync(actorId, organizationId, workspaceId, orgService, workspaceService, ct);
             return TypedResults.Ok(ToAccessGroupResponse(await service.RemoveMemberAsync(actorId, groupId, userId, ct, PermissionScopes.Workspace, organizationId, workspaceId)));
-        });
+        }).WithSummary("Removes a member from a custom workspace group (owners, or whoever holds organization.roles.manage).");
     }
 
     private static async Task RequireWorkspaceAccessManagerAsync(Guid userId, Guid organizationId, Guid workspaceId,

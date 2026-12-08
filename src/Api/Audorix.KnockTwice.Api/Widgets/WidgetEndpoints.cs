@@ -43,7 +43,8 @@ internal static class WidgetEndpoints
         }).WithSummary("Creates a widget (switched off). The signing secret is returned once; keep it on your server.");
 
         widgets.MapGet("/{widgetId:guid}", async (Guid organizationId, Guid widgetId, HttpContext http, WidgetService service, CancellationToken ct) =>
-            TypedResults.Ok(ToResponse(await service.GetAsync(http.User.RequireUserId(), organizationId, widgetId, ct))));
+            TypedResults.Ok(ToResponse(await service.GetAsync(http.User.RequireUserId(), organizationId, widgetId, ct))))
+            .WithSummary("One website widget with its settings (owners and administrators). The signing secret is not returned.");
 
         widgets.MapPut("/{widgetId:guid}", async (
             Guid organizationId, Guid widgetId, UpdateWidgetRequest request, HttpContext http, WidgetService service, CancellationToken ct) =>

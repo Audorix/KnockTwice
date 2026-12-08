@@ -1192,6 +1192,7 @@
         "tags": [
           "Contacts"
         ],
+        "summary": "The caller's contacts.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1320,6 +1321,7 @@
         "tags": [
           "Contacts"
         ],
+        "summary": "Accepts an incoming contact request; the two become contacts.",
         "parameters": [
           {
             "name": "requestId",
@@ -1343,6 +1345,7 @@
         "tags": [
           "Contacts"
         ],
+        "summary": "Declines an incoming contact request.",
         "parameters": [
           {
             "name": "requestId",
@@ -1390,6 +1393,7 @@
         "tags": [
           "Contacts"
         ],
+        "summary": "Users the caller has blocked.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1434,6 +1438,7 @@
         "tags": [
           "Contacts"
         ],
+        "summary": "Unblocks a user. They are not restored as a contact; either side may send a new request.",
         "parameters": [
           {
             "name": "userId",
@@ -1508,6 +1513,7 @@
         "tags": [
           "Organizations"
         ],
+        "summary": "An organization the caller is a member of, with the caller's role, permissions and organization settings.",
         "parameters": [
           {
             "name": "organizationId",
@@ -2284,6 +2290,7 @@
         "tags": [
           "Organizations"
         ],
+        "summary": "Revokes an open invitation (owners and administrators).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2339,6 +2346,7 @@
         "tags": [
           "Organizations"
         ],
+        "summary": "Accepts an invitation addressed to the caller and joins the organization.",
         "parameters": [
           {
             "name": "invitationId",
@@ -2369,6 +2377,7 @@
         "tags": [
           "Organizations"
         ],
+        "summary": "Declines an invitation addressed to the caller.",
         "parameters": [
           {
             "name": "invitationId",
@@ -2465,6 +2474,7 @@
         "tags": [
           "Workspaces"
         ],
+        "summary": "Members of a workspace and their workspace roles.",
         "parameters": [
           {
             "name": "organizationId",
@@ -2704,6 +2714,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Custom roles of the organization (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2735,6 +2746,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Creates a custom organization role with allow and deny permissions (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2775,6 +2787,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Updates a custom organization role (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2822,6 +2835,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Deletes a custom organization role (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2854,6 +2868,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Custom groups of the organization (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2885,6 +2900,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Creates a custom organization group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2925,6 +2941,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Updates a custom organization group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -2972,6 +2989,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Deletes a custom organization group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3004,6 +3022,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Grants a custom organization role to a group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3050,6 +3069,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Revokes a custom organization role from a group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3098,6 +3118,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Adds a member to a custom organization group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3144,6 +3165,7 @@
         "tags": [
           "Organization access control"
         ],
+        "summary": "Removes a member from a custom organization group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3192,6 +3214,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Custom roles of the workspace (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3232,6 +3255,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Creates a custom workspace role with allow and deny permissions (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3281,6 +3305,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Updates a custom workspace role (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3337,6 +3362,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Deletes a custom workspace role (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3378,6 +3404,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Custom groups of the workspace (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3418,6 +3445,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Creates a custom workspace group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3467,6 +3495,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Updates a custom workspace group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3523,6 +3552,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Deletes a custom workspace group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3564,6 +3594,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Grants a custom workspace role to a group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3619,6 +3650,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Revokes a custom workspace role from a group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3676,6 +3708,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Adds a member to a custom workspace group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3731,6 +3764,7 @@
         "tags": [
           "Workspace access control"
         ],
+        "summary": "Removes a member from a custom workspace group (owners, or whoever holds organization.roles.manage).",
         "parameters": [
           {
             "name": "organizationId",
@@ -3922,6 +3956,7 @@
         "tags": [
           "Conversations"
         ],
+        "summary": "One of the caller's conversations with its description and participants.",
         "parameters": [
           {
             "name": "conversationId",
@@ -7454,6 +7489,7 @@
         "tags": [
           "Channels"
         ],
+        "summary": "A channel and its members, for people who can see it.",
         "parameters": [
           {
             "name": "channelId",
@@ -7595,6 +7631,7 @@
         "tags": [
           "Channels"
         ],
+        "summary": "Leaves the channel.",
         "parameters": [
           {
             "name": "channelId",
@@ -7780,6 +7817,7 @@
         "tags": [
           "Teams"
         ],
+        "summary": "Teams of the workspace, with member counts, the caller's role and whether they can manage each.",
         "parameters": [
           {
             "name": "organizationId",
@@ -7870,6 +7908,7 @@
         "tags": [
           "Teams"
         ],
+        "summary": "Renames or describes a team (team managers and administrators).",
         "parameters": [
           {
             "name": "organizationId",
@@ -7968,6 +8007,7 @@
         "tags": [
           "Teams"
         ],
+        "summary": "Members of a team and their team roles.",
         "parameters": [
           {
             "name": "organizationId",
@@ -8076,6 +8116,7 @@
         "tags": [
           "Teams"
         ],
+        "summary": "Makes a team member a manager or a plain member (team managers and administrators).",
         "parameters": [
           {
             "name": "organizationId",
@@ -8259,6 +8300,7 @@
         "tags": [
           "Guests"
         ],
+        "summary": "Open guest invitations of the organization (owners and administrators).",
         "parameters": [
           {
             "name": "organizationId",
@@ -8331,6 +8373,7 @@
         "tags": [
           "Guests"
         ],
+        "summary": "Revokes an open guest invitation (owners and administrators).",
         "parameters": [
           {
             "name": "organizationId",
@@ -8386,6 +8429,7 @@
         "tags": [
           "Guests"
         ],
+        "summary": "Accepts a guest invitation addressed to the caller and joins its channel. Returns the channel's conversation id.",
         "parameters": [
           {
             "name": "invitationId",
@@ -8416,6 +8460,7 @@
         "tags": [
           "Guests"
         ],
+        "summary": "Declines a guest invitation addressed to the caller.",
         "parameters": [
           {
             "name": "invitationId",
@@ -9477,6 +9522,7 @@
         "tags": [
           "Widgets"
         ],
+        "summary": "One website widget with its settings (owners and administrators). The signing secret is not returned.",
         "parameters": [
           {
             "name": "organizationId",

@@ -55,7 +55,8 @@ internal static class ConversationEndpoints
         }).WithSummary("Creates a group. Personal groups may include the caller's contacts; organization groups its active members.");
 
         conversations.MapGet("/{conversationId:guid}", async (Guid conversationId, HttpContext http, ConversationService service, CancellationToken ct) =>
-            TypedResults.Ok(ToDetail(await service.GetAsync(http.User.RequireUserId(), conversationId, ct))));
+            TypedResults.Ok(ToDetail(await service.GetAsync(http.User.RequireUserId(), conversationId, ct))))
+            .WithSummary("One of the caller's conversations with its description and participants.");
 
         conversations.MapPut("/{conversationId:guid}", async (
             Guid conversationId, UpdateConversationRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>

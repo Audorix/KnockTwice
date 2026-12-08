@@ -22,7 +22,8 @@ internal static class ContactEndpoints
 
         var contacts = v1.MapGroup("/contacts").RequireAuthorization().WithTags("Contacts");
         contacts.MapGet(string.Empty, async (HttpContext http, ContactService service, CancellationToken ct) =>
-            TypedResults.Ok((await service.ListContactsAsync(http.User.RequireUserId(), ct)).Select(ToResponse).ToList()));
+            TypedResults.Ok((await service.ListContactsAsync(http.User.RequireUserId(), ct)).Select(ToResponse).ToList()))
+            .WithSummary("The caller's contacts.");
         contacts.MapDelete("/{userId:guid}", async (Guid userId, HttpContext http, ContactService service, CancellationToken ct) =>
         {
             await service.RemoveContactAsync(http.User.RequireUserId(), userId, ct);
@@ -47,12 +48,12 @@ internal static class ContactEndpoints
         {
             await service.AcceptAsync(http.User.RequireUserId(), requestId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Accepts an incoming contact request; the two become contacts.");
         contacts.MapPost("/requests/{requestId:guid}/reject", async (Guid requestId, HttpContext http, ContactService service, CancellationToken ct) =>
         {
             await service.DeclineAsync(http.User.RequireUserId(), requestId, ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Declines an incoming contact request.");
         contacts.MapDelete("/requests/{requestId:guid}", async (Guid requestId, HttpContext http, ContactService service, CancellationToken ct) =>
         {
             await service.CancelAsync(http.User.RequireUserId(), requestId, ct);
@@ -60,7 +61,8 @@ internal static class ContactEndpoints
         }).WithSummary("Cancels the caller's own outgoing request.");
 
         contacts.MapGet("/blocked", async (HttpContext http, ContactService service, CancellationToken ct) =>
-            TypedResults.Ok((await service.ListBlockedAsync(http.User.RequireUserId(), ct)).Select(ToResponse).ToList()));
+            TypedResults.Ok((await service.ListBlockedAsync(http.User.RequireUserId(), ct)).Select(ToResponse).ToList()))
+            .WithSummary("Users the caller has blocked.");
         contacts.MapPost("/{userId:guid}/block", async (
             Guid userId, HttpContext http, ContactService service, Application.PrivateChats.PrivateChatService privateChats,
             Application.Administration.AuditService audit, CancellationToken ct) =>
@@ -76,7 +78,7 @@ internal static class ContactEndpoints
             await service.UnblockAsync(http.User.RequireUserId(), userId, ct);
             await audit.RecordAsync(Application.Administration.AuditActions.UserUnblocked, http.User.RequireUserId(), "user", userId.ToString(), cancellationToken: ct);
             return TypedResults.NoContent();
-        });
+        }).WithSummary("Unblocks a user. They are not restored as a contact; either side may send a new request.");
 
         return v1;
     }
