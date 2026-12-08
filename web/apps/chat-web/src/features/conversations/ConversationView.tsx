@@ -45,6 +45,7 @@ import { errorMessage } from '../auth/errors';
 import { useRealtime } from '../realtime/RealtimeContext';
 import * as api from './conversationsApi';
 import { describeEntry, GroupDetails, messageHref } from './conversationParts';
+import { isRetryable, readLocalDraft, readOutbox, writeLocalDraft, writeOutbox } from '../../shared/localDrafts';
 import { ReactionBar, ReactionPicker, ThreadPanel, ThreadSummary, upsertEntry, withReactions } from './reactionsAndThreads';
 import * as business from '../business/businessApi';
 import { ChannelMark } from '../business/ChannelMark';
@@ -67,6 +68,8 @@ interface PendingMessage {
   attachmentNames: string[];
   mentionUserIds: string[];
   failed: boolean;
+  /** Phase 64: the server refused it; it is not sent again on its own. */
+  permanent?: boolean;
 }
 
 /** Keeps the newest version of each entry, in sequence order (events arrive at least once, possibly out of order). */
@@ -107,6 +110,8 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
   const { client } = useRealtime();
   const [detail, setDetail] = useState<ConversationDetailResponse | null>(null);
   const [entries, setEntries] = useState<ConversationEntryResponse[]>([]);
+  // Phase 64: this browser's copy of the draft and of messages not yet confirmed by the server.
+  const localScope = user ? `${user.id}.${conversationId}` : null;
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -373,45 +378,106 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
   const formatting = useFormatting(composer, draft, setDraft);
 
   // Phase 20: the draft (text and reply target) is kept on the server, so every device shows it.
-  const draftReady = useRef(false);
+  // Phase 64: and in this browser, so text typed while the server cannot be reached survives a reload.
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftRetry, setDraftRetry] = useState(0);
   const lastSavedDraft = useRef('|');
+  const typedHere = useRef(false);
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const historyLoaded = detail !== null;
   useEffect(() => {
-    if (!historyLoaded || draftReady.current) return;
+    if (!historyLoaded || draftReady || !localScope) return;
     let current = true;
+    const restoreReply = (id: string | null | undefined) => {
+      const target = id ? entriesRef.current.find((e) => e.id === id) : undefined;
+      if (target) setReplyTo((chosen) => chosen ?? target);
+    };
     planning.listDrafts().then(
       (all) => {
         if (!current) return;
         const saved = all.find((d) => d.conversationId === conversationId && !d.threadRootId);
-        if (saved) {
-          lastSavedDraft.current = `${saved.body}|${saved.replyToId ?? ''}`;
-          setDraft((typed) => typed || saved.body);
-          const target = saved.replyToId ? entriesRef.current.find((e) => e.id === saved.replyToId) : undefined;
-          if (target) setReplyTo((chosen) => chosen ?? target);
+        const local = readLocalDraft(localScope);
+        if (saved) lastSavedDraft.current = `${saved.body}|${saved.replyToId ?? ''}`;
+        if (saved && (!local || local.synced || Date.parse(saved.updatedAtUtc) > local.savedAt)) {
+          // The server's draft is newer (typed on another device, or this one was already saved).
+          if (!typedHere.current) setDraft(saved.body);
+          restoreReply(saved.replyToId);
+        } else if (local && !local.synced) {
+          // Typed here but never saved: keep it; the save below sends it to the server.
+          if (!typedHere.current) setDraft(local.body);
+          restoreReply(local.replyToId);
+        } else if (local?.synced && !typedHere.current) {
+          // Saved earlier, since sent or cleared on another device.
+          setDraft('');
         }
-        draftReady.current = true;
+        setDraftReady(true);
       },
       () => {
-        draftReady.current = true;
+        if (current) setDraftReady(true);
       },
     );
     return () => {
       current = false;
     };
-  }, [historyLoaded, conversationId]);
+  }, [historyLoaded, conversationId, draftReady, localScope]);
 
   useEffect(() => {
-    if (!draftReady.current || editing) return;
-    const key = `${draft}|${replyTo?.id ?? ''}`;
-    if (key === lastSavedDraft.current) return;
+    if (!draftReady || editing || !localScope) return;
+    const body = draft;
+    const replyToId = replyTo?.id ?? null;
+    writeLocalDraft(localScope, { body, replyToId });
+    const key = `${body}|${replyToId ?? ''}`;
+    if (key === lastSavedDraft.current) {
+      writeLocalDraft(localScope, { body, replyToId, synced: true });
+      return;
+    }
     const timer = setTimeout(() => {
-      lastSavedDraft.current = key;
-      void planning.saveDraft(conversationId, { body: draft, replyToId: replyTo?.id ?? null }).catch(() => undefined);
+      planning.saveDraft(conversationId, { body, replyToId }).then(
+        () => {
+          lastSavedDraft.current = key;
+          writeLocalDraft(localScope, { body, replyToId, synced: true });
+        },
+        () => undefined, // tried again on the next change or when the connection is back
+      );
     }, 800);
     return () => clearTimeout(timer);
-  }, [draft, replyTo?.id, editing, conversationId]);
+  }, [draft, replyTo?.id, editing, conversationId, draftReady, draftRetry, localScope]);
+
+  // Phase 64: unsent messages are kept in this browser and sent again, with the same client
+  // message id, when the conversation opens and whenever the connection comes back.
+  const sending = useRef(new Set<string>());
+  const deliverRef = useRef<(message: PendingMessage) => Promise<void>>(async () => undefined);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const outboxScope = useRef<string | null>(null);
+  useEffect(() => {
+    if (!localScope || outboxScope.current === localScope) return;
+    // Once the signed-in person is known: what this browser still has to send here.
+    outboxScope.current = localScope;
+    const stored = readOutbox<PendingMessage>(localScope).map((p) => ({ ...p, failed: true }));
+    setPending((current) => [...stored.filter((s) => !current.some((p) => p.clientMessageId === s.clientMessageId)), ...current]);
+    for (const message of stored) if (!message.permanent) void deliverRef.current(message);
+  }, [localScope]);
+  useEffect(() => {
+    if (localScope && outboxScope.current === localScope) writeOutbox(localScope, pending);
+  }, [pending, localScope]);
+  useEffect(() => {
+    if (!historyLoaded || !localScope) return;
+    const resend = () => {
+      setDraftRetry((n) => n + 1);
+      for (const message of pendingRef.current) {
+        if (message.failed && !message.permanent) void deliverRef.current(message);
+      }
+    };
+    resend();
+    const offReconnect = client?.onReconnected(resend);
+    window.addEventListener('online', resend);
+    return () => {
+      offReconnect?.();
+      window.removeEventListener('online', resend);
+    };
+  }, [historyLoaded, client, localScope]);
 
   const loadingOlder = useRef(false);
   const loadOlder = useCallback(async () => {
@@ -488,7 +554,9 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
   };
 
   const deliver = async (message: PendingMessage) => {
-    setPending((current) => current.map((p) => (p.clientMessageId === message.clientMessageId ? { ...p, failed: false } : p)));
+    if (sending.current.has(message.clientMessageId)) return;
+    sending.current.add(message.clientMessageId);
+    setPending((current) => current.map((p) => (p.clientMessageId === message.clientMessageId ? { ...p, failed: false, permanent: false } : p)));
     try {
       // The same clientMessageId on retry: the server never stores the message twice.
       const saved = await api.sendMessage(conversationId, {
@@ -503,10 +571,18 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
       readUpTo.current = Math.max(readUpTo.current, saved.sequence);
       onChanged();
     } catch (err) {
-      setError(err);
-      setPending((current) => current.map((p) => (p.clientMessageId === message.clientMessageId ? { ...p, failed: true } : p)));
+      // Phase 64: a lost connection is not an error to show; the message waits and is sent again.
+      const permanent = !isRetryable(err);
+      if (permanent) setError(err);
+      setPending((current) => current.map((p) => (p.clientMessageId === message.clientMessageId ? { ...p, failed: true, permanent } : p)));
+    } finally {
+      sending.current.delete(message.clientMessageId);
     }
   };
+  deliverRef.current = deliver;
+
+  const discard = (message: PendingMessage) =>
+    setPending((current) => current.filter((p) => p.clientMessageId !== message.clientMessageId));
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -578,6 +654,7 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
   };
 
   const onDraftChange = (value: string) => {
+    typedHere.current = true;
     setDraft(value);
     if (!client || editing) return;
     const now = Date.now();
@@ -927,9 +1004,12 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
                 <div className="cx-message-meta">
                   {p.failed ? (
                     <>
-                      <span className="text-danger">{t('messages.failed')}</span>
+                      <span className="cx-send-state" role="status">{t(p.permanent ? 'messages.failed' : 'messages.waiting')}</span>
                       <button type="button" className="btn btn-sm btn-link p-0" onClick={() => void deliver(p)}>
                         {t('messages.retry')}
+                      </button>
+                      <button type="button" className="btn btn-sm btn-link p-0" onClick={() => discard(p)}>
+                        {t('messages.discard')}
                       </button>
                     </>
                   ) : (

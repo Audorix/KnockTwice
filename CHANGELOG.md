@@ -21,6 +21,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Nothing typed or sent is lost to a bad connection (Phase 64).** Drafts are also kept in the
+  browser, so text typed while the server cannot be reached survives a reload; this covers chats,
+  support replies and notes, and the website chat. A message that cannot be sent waits in the
+  conversation ("Not sent yet") and goes out on its own when the conversation opens again or the
+  connection comes back, with the same client message id, so it is stored once. A message the
+  server refuses shows **Retry** and **Discard**. The support page and the website chat reuse the
+  client message id when the same message is sent again after a failure. Signing out removes the
+  browser's drafts and unsent messages.
 - **Install Knock Twice as an app (Phase 63).** The web app has a manifest and icons, so phones and
   desktop browsers can add it to the home screen or app list; **Profile > Notifications** offers
   **Install Knock Twice** where the browser allows it and explains Add to Home Screen on iPhone and

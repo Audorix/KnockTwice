@@ -4,6 +4,7 @@ import { isSupportedLanguage, selectLanguage } from '../../i18n/i18n';
 import { restoreLocalTheme, setThemePreference } from '../../shared/theme';
 import { getAuthConfiguration, getCurrentUser, logout } from './authApi';
 import { disablePush } from '../notifications/pushApi';
+import { clearLocalDrafts } from '../../shared/localDrafts';
 
 export interface AuthState {
   /** null when the API could not be reached. */
@@ -46,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setUserState(null);
       restoreLocalTheme();
+      // Phase 64: drafts and unsent messages stay with the person, not with this browser.
+      clearLocalDrafts();
     }
   }, []);
 

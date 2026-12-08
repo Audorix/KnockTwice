@@ -230,23 +230,65 @@ describe('ConversationView', () => {
       },
     });
     const user = userEvent.setup();
-    render(
+    const view = () => (
       <AuthProvider>
         <ConversationView conversationId="c1" onChanged={() => undefined} />
-      </AuthProvider>,
+      </AuthProvider>
     );
+    const first = render(view());
 
     await screen.findByText(/Hi Ana!/);
     await user.type(screen.getByLabelText('Message'), 'Hello?');
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText('Not sent.')).toBeInTheDocument();
+    // Phase 64: a server that cannot be reached is not an error; the message waits in this browser.
+    expect(await screen.findByText('Not sent yet. It is sent when the connection is back.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(localStorage.getItem('chatx.outbox.u-ana.c1')).toContain('Hello?');
 
+    // A reload: the message is still there and is sent again on its own, with the same id.
+    first.unmount();
     fail = false;
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    render(view());
     expect(await screen.findByText(/Sent$/)).toBeInTheDocument();
-    expect(screen.queryByText('Not sent.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Hello?')).toHaveLength(1);
     expect(ids).toHaveLength(2);
     expect(ids[0]).toBe(ids[1]);
+    await waitFor(() => expect(localStorage.getItem('chatx.outbox.u-ana.c1')).toBeNull());
+  });
+
+  it('shows a refused message with Retry and Discard and keeps the draft in this browser (Phase 64)', async () => {
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, me),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
+      'GET /api/v1/conversations/c1/history': () => json(200, history),
+      'GET /api/v1/drafts': () => json(200, []),
+      'PUT /api/v1/conversations/c1/draft': () => json(503, { code: 'service_unavailable' }),
+      'POST /api/v1/conversations/c1/messages': () => json(403, { code: 'forbidden' }),
+    });
+    const user = userEvent.setup();
+    const view = () => (
+      <AuthProvider>
+        <ConversationView conversationId="c1" onChanged={() => undefined} />
+      </AuthProvider>
+    );
+    const first = render(view());
+    await screen.findByText(/Hi Ana!/);
+
+    await user.type(screen.getByLabelText('Message'), 'Refused');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Not sent.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByText('Refused')).not.toBeInTheDocument();
+
+    // The server cannot save the draft: the copy in this browser brings it back after a reload.
+    await user.type(screen.getByLabelText('Message'), 'Half a thought');
+    first.unmount();
+    render(view());
+    await screen.findByText(/Hi Ana!/);
+    await waitFor(() => expect(screen.getByLabelText('Message')).toHaveValue('Half a thought'));
   });
 
   it('suggests people after @, sends their ids and changes the notification level (Phase 17)', async () => {

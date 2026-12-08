@@ -8,6 +8,7 @@ import { HostBridge, type HostCommand } from './hostBridge';
 import { loadSession, saveSession, widgetApi, type StoredSession } from './widgetApi';
 import { VisitorRealtime } from './visitorRealtime';
 import { VisitorCases } from './VisitorCases';
+import { readLocalDraft, useRetryId, writeLocalDraft } from '../shared/localDrafts';
 
 export interface EmbedAppProps {
   widgetId: string;
@@ -82,7 +83,13 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState<StoredWithSubject | null>(() => (test ? null : loadSession(widgetId)));
   const [thread, setThread] = useState<Thread | null>(null);
-  const [draft, setDraft] = useState('');
+  // Phase 64: the visitor's unsent text survives a reload of the page that hosts the chat.
+  const draftScope = `widget.${widgetId}`;
+  const [draft, setDraft] = useState(() => (test ? '' : readLocalDraft(draftScope)?.body ?? ''));
+  const retryId = useRetryId();
+  useEffect(() => {
+    if (!test) writeLocalDraft(draftScope, { body: draft });
+  }, [draft, draftScope, test]);
   const [files, setFiles] = useState<MessageAttachmentResponse[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -362,8 +369,10 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
     setBusy(true);
     setProblem(null);
     try {
-      const clientMessageId = crypto.randomUUID();
+      // Phase 64: sending the same text and files again after a failure reuses the client message id.
+      const clientMessageId = retryId.idFor(JSON.stringify([body, files.map((f) => f.id)]));
       const sent = await withSession((token) => widgetApi.send(token, clientMessageId, body, files.map((f) => f.id)));
+      retryId.done();
       setDraft('');
       setFiles([]);
       void realtime.current?.typing(false);

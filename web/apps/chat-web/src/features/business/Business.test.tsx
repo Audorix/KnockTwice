@@ -431,6 +431,8 @@ describe('business communication', () => {
       expect(screen.getByText('2', { selector: '.cx-support-queue-count' })).toBeInTheDocument();
       const reply = screen.getByLabelText('Reply to Diego');
       await user.type(reply, 'Keep this draft while the layout changes');
+      // Phase 64: the reply is also kept in this browser, so a reload does not lose it.
+      expect(Object.keys(localStorage).some((key) => key.startsWith('chatx.draft.support.') && localStorage.getItem(key)!.includes('Keep this draft'))).toBe(true);
 
       workspaceWidth = 1000;
       await user.click(screen.getByRole('button', { name: 'Expand inbox' }));

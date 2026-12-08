@@ -221,7 +221,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 63 | Installable app: web manifest, icons, install prompt; "Copy link" for a message | **In progress** |
-| 64 | Recoverable drafts and a stored outbox: drafts per conversation survive a reload, unsent messages are kept and sent again on reconnect with the same client message id (chats, support page and website chat) | Planned |
+| 64 | Recoverable drafts and a stored outbox: drafts per conversation survive a reload, unsent messages are kept and sent again on reconnect with the same client message id (chats, support page and website chat) | **Done** |
 | 65 | Activity views: **Unread** and **Needs my reply** | Planned |
 | 66 | Quiet hours and separate alerts for support assignments | Planned |
 | 67 | Audio and video: file types, range requests on every storage provider, inline playback with a download fallback | Planned |

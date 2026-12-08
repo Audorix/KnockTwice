@@ -27,6 +27,7 @@ import { acceptFor, AttachButton, AttachmentList, DraftFileList, formatBytes, us
 import * as files from '../attachments/attachmentsApi';
 import { describeEntry } from '../conversations/conversationParts';
 import * as conversations from '../conversations/conversationsApi';
+import { readLocalDraft, useRetryId, writeLocalDraft } from '../../shared/localDrafts';
 import { applyFormat } from '../conversations/formatting';
 import { ReactionPicker } from '../conversations/reactionsAndThreads';
 import { listMembers, listOrganizations } from '../organizations/organizationsApi';
@@ -1152,7 +1153,23 @@ function NoteCard({ note }: { note: SupportNoteResponse }) {
   );
 }
 
-const supportDraftStore = new Map<string, Partial<Record<'reply' | 'note', string>>>();
+/** Phase 64: the reply and note being written, per case, kept in this browser until sent. */
+type SupportDraft = Partial<Record<'reply' | 'note', string>>;
+const supportDraftStore = {
+  get(conversationId: string): SupportDraft | undefined {
+    const stored = readLocalDraft(`support.${conversationId}`);
+    if (!stored) return undefined;
+    try {
+      return JSON.parse(stored.body) as SupportDraft;
+    } catch {
+      return undefined;
+    }
+  },
+  set(conversationId: string, draft: SupportDraft): void {
+    const empty = !draft.reply?.trim() && !draft.note?.trim();
+    writeLocalDraft(`support.${conversationId}`, { body: empty ? '' : JSON.stringify(draft) });
+  },
+};
 
 function Composer({
   conversationId,
@@ -1178,6 +1195,7 @@ function Composer({
   const { user } = useAuth();
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
   const [text, setText] = useState(() => supportDraftStore.get(conversationId)?.reply ?? '');
+  const retryId = useRetryId();
   const [busy, setBusy] = useState(false);
   const [limits, setLimits] = useState<AttachmentLimitsResponse | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1236,7 +1254,10 @@ function Composer({
         await api.addSupportNote(conversationId, text);
       } else {
         await ensureJoined();
-        await conversations.sendMessage(conversationId, { clientMessageId: crypto.randomUUID(), body: text, attachmentIds: drafts.readyIds });
+        // Phase 64: sending the same reply again after a failure reuses its client message id.
+        const clientMessageId = retryId.idFor(JSON.stringify([text, drafts.readyIds]));
+        await conversations.sendMessage(conversationId, { clientMessageId, body: text, attachmentIds: drafts.readyIds });
+        retryId.done();
         drafts.clear();
       }
       updateText('');

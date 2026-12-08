@@ -9947,3 +9947,9 @@ button.cx-person:hover .cx-person-name {
     line-height: 1.3;
   }
 }
+
+/* Phase 64: a message waiting to be sent, or refused, reads in the bubble's own colour (red is unreadable on it). */
+.cx-send-state {
+  font-weight: 600;
+}
+

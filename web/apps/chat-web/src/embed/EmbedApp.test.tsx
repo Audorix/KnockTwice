@@ -92,6 +92,44 @@ describe('EmbedApp', () => {
     expect(await screen.findByRole('button', { name: 'Open chat' })).toBeInTheDocument();
   });
 
+  it('keeps the visitor\'s draft and sends it again with the same id after a failure (Phase 64)', async () => {
+    const ids: string[] = [];
+    let fail = true;
+    const thread = { conversationId: 'c-1', visitorUserId: 'v-user', items: [] as unknown[], nextCursor: null, hasMore: false, responders: [ben], lastReadSequence: 0 };
+    mockFetch({
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, config),
+      [`POST /api/v1/widget/${widgetId}/sessions`]: () =>
+        json(200, { token: 'tok-1', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-1', displayName: 'Visitor 1A2B', identified: false }),
+      'GET /api/v1/widget/visitor/conversation': () => json(200, thread),
+      'POST /api/v1/widget/visitor/messages': (init) => {
+        const body = JSON.parse(String(init?.body)) as { body: string; clientMessageId: string };
+        ids.push(body.clientMessageId);
+        return fail ? json(503, { code: 'service_unavailable' }) : json(201, entry(1, 'v-user', body.body));
+      },
+    });
+    const { bridge } = fakeBridge();
+    const user = userEvent.setup();
+    const first = render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={bridge} realtimeFactory={fakeRealtime} />);
+    await user.click(await screen.findByRole('button', { name: 'Open chat' }));
+    await user.type(await screen.findByLabelText('Write a message'), 'Do you ship abroad?');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(ids).toHaveLength(1));
+    expect(screen.getByLabelText('Write a message')).toHaveValue('Do you ship abroad?');
+
+    fail = false;
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Do you ship abroad?')).toBeInTheDocument();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+
+    // Unsent text survives a reload of the host page.
+    await user.type(screen.getByLabelText('Write a message'), 'And to Norway?');
+    first.unmount();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={bridge} realtimeFactory={fakeRealtime} />);
+    await user.click(await screen.findByRole('button', { name: 'Open chat' }));
+    expect(await screen.findByLabelText('Write a message')).toHaveValue('And to Norway?');
+  });
+
   it('identifies visitors the host vouches for and reports unread replies to the host', async () => {
     const sessionBodies: Record<string, unknown>[] = [];
     mockFetch({

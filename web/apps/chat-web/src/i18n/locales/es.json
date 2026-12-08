@@ -962,6 +962,8 @@
     "save": "Guardar",
     "sending": "Enviando…",
     "failed": "No enviado.",
+    "waiting": "Aún no enviado. Se envía cuando vuelva la conexión.",
+    "discard": "Descartar",
     "retry": "Reintentar",
     "reply": "Responder",
     "translate": "Traducir mensaje",

@@ -962,6 +962,8 @@
     "save": "Save",
     "sending": "Sending…",
     "failed": "Not sent.",
+    "waiting": "Not sent yet. It is sent when the connection is back.",
+    "discard": "Discard",
     "retry": "Retry",
     "reply": "Reply",
     "translate": "Translate message",
