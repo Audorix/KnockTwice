@@ -803,6 +803,42 @@ public sealed class AttachmentTests
         await AssertMediaRangesAsync(api, s3);
     }
 
+    [Fact]
+    public async Task A_recorded_voice_note_is_sent_as_audio_and_listed_as_media()
+    {
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        await using var api = await StartAsync(db);
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana;
+        using var _2 = ben;
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var direct = await DirectAsync(ana, benId);
+
+        // What Chromium's recorder writes: WebM (EBML) with Opus audio, declared as audio/webm.
+        byte[] recording = [0x1A, 0x45, 0xDF, 0xA3, .. Enumerable.Repeat((byte)0x42, 2000)];
+        var upload = await ana.UploadAsync($"/api/v1/conversations/{direct}/attachments", "voice-note-20261209-103012.weba", recording, "audio/webm");
+        AssertStatus(HttpStatusCode.Created, upload, await upload.Content.ReadAsStringAsync(Ct));
+        var id = (await JsonAsync(upload)).GetProperty("id").GetGuid();
+        var sent = await JsonAsync(await ana.PostAsync($"/api/v1/conversations/{direct}/messages", new { clientMessageId = "voice", body = "", attachmentIds = new[] { id } }));
+        var file = sent.GetProperty("attachments").EnumerateArray().Single();
+        Assert.Equal(("audio", "audio/webm"), (file.GetProperty("kind").GetString(), file.GetProperty("contentType").GetString()));
+
+        // It plays inline with seeking, and the gallery lists it under media.
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/attachments/{id}/content");
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(1990, null);
+        using var tail = await ben.Client.SendAsync(request, Ct);
+        AssertStatus(HttpStatusCode.PartialContent, tail);
+        Assert.Equal(("inline", 14L), (tail.Content.Headers.ContentDisposition!.DispositionType, tail.Content.Headers.ContentLength!.Value));
+        var media = await JsonAsync(await ben.GetAsync($"/api/v1/conversations/{direct}/files?kind=media"));
+        Assert.Equal(id, media.GetProperty("items").EnumerateArray().Single().GetProperty("file").GetProperty("id").GetGuid());
+
+        // A file named as a voice note must still be WebM.
+        var fake = await ana.UploadAsync($"/api/v1/conversations/{direct}/attachments", "voice-note.weba", TestFiles.Pdf(), "audio/webm");
+        Assert.Equal(HttpStatusCode.BadRequest, fake.StatusCode);
+        Assert.Contains("attachment_signature_mismatch", await fake.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
     private static async Task AssertMediaRangesAsync(ChatXApiFactory api, FakeS3? s3)
     {
         var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");

@@ -11,7 +11,7 @@ public sealed class AttachmentSettings
     public const string SectionName = "Attachments";
 
     public static readonly string[] DefaultExtensions =
-        ["jpg", "jpeg", "png", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "txt", "csv", "zip", "mp3", "m4a", "ogg", "opus", "wav", "mp4", "webm", "mov"];
+        ["jpg", "jpeg", "png", "gif", "webp", "pdf", "docx", "xlsx", "pptx", "txt", "csv", "zip", "mp3", "m4a", "ogg", "opus", "wav", "mp4", "webm", "mov", "weba"];
 
     /// <summary>Feature switch (Phase 9): when off, no new files can be uploaded; existing files stay readable.</summary>
     public bool Enabled { get; set; } = true;

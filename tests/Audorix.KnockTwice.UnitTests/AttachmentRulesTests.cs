@@ -162,16 +162,36 @@ public sealed class AttachmentRulesTests
         { "a.mov", Encoding.ASCII.GetBytes("\0\0\0\u0008evil\0\0"), false },
         { "a.wav", Encoding.ASCII.GetBytes("RIFF\0\0\0\0WEBPVP8 "), false },
         { "a.webm", Encoding.ASCII.GetBytes("OggS"), false },
+
+        // Phase 69: voice notes recorded as WebM audio.
+        { "a.weba", [0x1A, 0x45, 0xDF, 0xA3, 0x9F], true },
+        { "a.weba", Encoding.ASCII.GetBytes("ID3"), false },
     };
 
     [Theory]
     [InlineData("audio/mpeg", FileKind.Audio)]
     [InlineData("audio/ogg", FileKind.Audio)]
+    [InlineData("audio/webm", FileKind.Audio)]
     [InlineData("video/mp4", FileKind.Video)]
     [InlineData("video/quicktime", FileKind.Video)]
     [InlineData("image/png", FileKind.Image)]
     [InlineData("application/pdf", FileKind.File)]
     public void Audio_and_video_are_their_own_kinds(string contentType, FileKind kind) => Assert.Equal(kind, FileTypes.KindOf(contentType));
+
+    [Theory]
+    [InlineData("audio/webm")]
+    [InlineData("audio/webm;codecs=opus")]
+    [InlineData("video/webm")]
+    [InlineData(null)]
+    public void A_recorded_voice_note_may_declare_webm_audio_or_video(string? declared) =>
+        FileTypes.RequireDeclaredMatches(FileTypes.Known["weba"], declared);
+
+    [Fact]
+    public void Voice_notes_are_allowed_by_default_and_count_as_media()
+    {
+        Assert.Contains("weba", AttachmentSettings.DefaultExtensions);
+        Assert.Contains("audio/webm", FileTypes.MediaContentTypes);
+    }
 
     [Theory]
     [InlineData("bytes=0-99", 1000, 0L, 100L)]

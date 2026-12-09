@@ -72,6 +72,9 @@ public static class FileTypes
         ["mp4"] = new("mp4", "video/mp4", FileKind.Video, ["application/mp4", "audio/mp4"]),
         ["webm"] = new("webm", "video/webm", FileKind.Video, ["audio/webm"]),
         ["mov"] = new("mov", "video/quicktime", FileKind.Video, []),
+
+        // Phase 69: WebM audio, as voice notes recorded in Chromium browsers.
+        ["weba"] = new("weba", "audio/webm", FileKind.Audio, ["video/webm"]),
     };
 
     /// <summary>Images that may be shown inline (they cannot carry script).</summary>
@@ -85,7 +88,7 @@ public static class FileTypes
     public static readonly IReadOnlyList<string> MediaContentTypes =
     [
         "image/jpeg", "image/png", "image/gif", "image/webp",
-        "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav",
+        "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/webm",
         "video/mp4", "video/webm", "video/quicktime",
     ];
 
@@ -94,7 +97,7 @@ public static class FileTypes
 
     private static FileKind? MediaKindOf(string contentType) => contentType switch
     {
-        "audio/mpeg" or "audio/mp4" or "audio/ogg" or "audio/wav" => FileKind.Audio,
+        "audio/mpeg" or "audio/mp4" or "audio/ogg" or "audio/wav" or "audio/webm" => FileKind.Audio,
         "video/mp4" or "video/webm" or "video/quicktime" => FileKind.Video,
         _ => null,
     };
@@ -154,7 +157,7 @@ public static class FileTypes
             "mov" => span.Length >= 8 && QuickTimeAtoms.Contains(Encoding.ASCII.GetString(span[4..8])),
             "ogg" or "opus" => span.StartsWith(Ogg),
             "wav" => span.Length >= 12 && span.StartsWith(Riff) && span[8..12].SequenceEqual(Wave),
-            "webm" => span.StartsWith(Ebml),
+            "webm" or "weba" => span.StartsWith(Ebml),
             _ => false,
         };
 

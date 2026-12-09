@@ -40,6 +40,7 @@ import { NavIcon } from '../../shared/components/NavIcon';
 import { ToolButton } from '../../shared/components/ToolButton';
 import { formatDateTime } from '../../shared/format';
 import { acceptFor, AttachButton, AttachmentList, DraftFileList, formatBytes, useDraftFiles } from '../attachments/Attachments';
+import { useVoiceNote, VoiceNoteNotReady } from '../attachments/VoiceNote';
 import * as files from '../attachments/attachmentsApi';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
@@ -633,6 +634,36 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
     await deliver(message);
   };
 
+  /**
+   * Phase 69: a voice note goes out on its own, as soon as the person sends it from the preview.
+   * A file held for a malware scan is sent once it is ready (checked every two seconds, up to a minute).
+   */
+  const sendVoiceNote = async (file: File) => {
+    const saved = await files.uploadAttachment(conversationId, file);
+    let status = saved.status;
+    for (let i = 0; status === 'quarantined' && i < 30; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      status = (await files.getAttachment(saved.id)).status;
+    }
+    if (status !== 'ready') {
+      void files.deleteAttachment(saved.id).catch(() => undefined);
+      throw new VoiceNoteNotReady(status);
+    }
+    const message: PendingMessage = {
+      clientMessageId: newClientId(),
+      body: '',
+      replyTo,
+      attachmentIds: [saved.id],
+      attachmentNames: [file.name],
+      mentionUserIds: [],
+      failed: false,
+    };
+    setPending((current) => [...current, message]);
+    setReplyTo(null);
+    await deliver(message);
+  };
+  const voice = useVoiceNote({ allowedExtensions: limits?.allowedExtensions, maxFileSize: limits?.maxFileSize, onSend: sendVoiceNote });
+
   /** Phase 20: sends the composed message at a later time instead of now. */
   const sendLater = async (at: Date) => {
     const body = draft.trim();
@@ -1088,6 +1119,7 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
           </div>
         )}
         <DraftFileList files={drafts.files} onRemove={drafts.remove} />
+        {!editing && voice.panel}
         <label htmlFor="composer" className="visually-hidden">
           {t('messages.compose')}
         </label>
@@ -1125,6 +1157,7 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
                 }}
               />
             )}
+            {!editing && voice.button}
             <ReactionPicker compact label={t('messages.insertEmoji')} onPick={insertAtCursor} />
             {formatting.richTextButton}
             {formatting.toolbar}

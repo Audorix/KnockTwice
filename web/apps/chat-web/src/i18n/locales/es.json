@@ -2281,5 +2281,22 @@
     "previous": "Anterior",
     "next": "Siguiente",
     "position": "{{current}} de {{total}}"
+  },
+  "voice": {
+    "record": "Grabar una nota de voz",
+    "label": "Nota de voz",
+    "recording": "Grabando",
+    "limit": "Hasta {{time}}",
+    "stop": "Detener",
+    "cancel": "Cancelar",
+    "preview": "Vista previa de la nota de voz",
+    "discard": "Descartar",
+    "again": "Grabar de nuevo",
+    "send": "Enviar nota de voz",
+    "sending": "Enviando…",
+    "stoppedAtLimit": "detenida al llegar al límite",
+    "unavailable": "El micrófono no está disponible. Permítalo para este sitio en el navegador e inténtelo de nuevo.",
+    "empty": "No se grabó nada. Revise el micrófono e inténtelo de nuevo.",
+    "notReady": "No se pudo enviar la nota de voz: no superó la comprobación de archivos."
   }
 }

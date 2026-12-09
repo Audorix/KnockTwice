@@ -21,6 +21,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Voice notes (Phase 69).** The microphone button in the chat composer records a voice note (up
+  to 5 minutes; the browser asks for microphone permission the first time). Stop shows a player to
+  listen back, with **Send voice note**, **Record again** and **Discard**; nothing is uploaded
+  before Send. Voice notes are ordinary audio files (WebM, Ogg or M4A, whichever the browser
+  records), checked like any other upload and listed under Media in the gallery. The new `weba`
+  type (WebM audio) is allowed by default; installations that set `Attachments:AllowedExtensions`
+  must add it for Chrome and Edge. Players now show the length of recorded WebM audio.
 - **Conversation gallery (Phase 68).** The **Shared files** tab has **All**, **Media** and
   **Files** filters. Media is a grid of image previews, video first frames and audio tiles; opening
   one shows it full size with Previous and Next (also the arrow keys), Download and **Show in chat**,

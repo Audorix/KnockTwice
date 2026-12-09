@@ -1434,6 +1434,63 @@ h3,
   margin-bottom: 0.5rem;
 }
 
+/* Phase 69: recording and previewing a voice note above the composer. */
+.cx-voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm);
+  background: var(--cx-surface);
+}
+
+.cx-voice-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: #d64545;
+  animation: cx-voice-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes cx-voice-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-voice-dot {
+    animation: none;
+  }
+}
+
+.cx-voice-status {
+  font-weight: 600;
+}
+
+.cx-voice-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-voice-player {
+  flex: 1 1 14rem;
+  min-width: 0;
+  height: 2.5rem;
+}
+
+.cx-voice-error {
+  margin: 0 0 0.5rem;
+  color: var(--bs-danger);
+  font-size: 0.875rem;
+}
+
+.cx-voice .cx-voice-error {
+  margin: 0;
+}
+
 /* Phase 68: the conversation gallery. */
 .cx-gallery-filters {
   display: flex;

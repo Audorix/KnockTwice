@@ -2281,5 +2281,22 @@
     "previous": "Previous",
     "next": "Next",
     "position": "{{current}} of {{total}}"
+  },
+  "voice": {
+    "record": "Record a voice note",
+    "label": "Voice note",
+    "recording": "Recording",
+    "limit": "Up to {{time}}",
+    "stop": "Stop",
+    "cancel": "Cancel",
+    "preview": "Voice note preview",
+    "discard": "Discard",
+    "again": "Record again",
+    "send": "Send voice note",
+    "sending": "Sending…",
+    "stoppedAtLimit": "stopped at the time limit",
+    "unavailable": "The microphone is not available. Allow it for this site in the browser and try again.",
+    "empty": "Nothing was recorded. Check the microphone and try again.",
+    "notReady": "The voice note could not be sent: it was not cleared by the file check."
   }
 }

@@ -112,6 +112,8 @@ returns `total`, the number of matching entries. `total` is `null` without `skip
   (Phase 67) or `file`. Downloads answer a single byte range (`Range: bytes=first-last`, `-suffix`
   or `first-`) with `206` and `Content-Range`, so players can seek; a range past the end gets
   `416`, several ranges or an `If-Range` that no longer matches the ETag get the whole file.
+  Voice notes (Phase 69) are ordinary audio uploads; Chromium records WebM audio, accepted under the
+  `weba` extension as `audio/webm` (declared `audio/webm` or `video/webm`).
 - Messages can be edited by their author within 15 minutes (configurable) and deleted at any time.
   Deletion leaves a tombstone. Every change increments `version`; keep the highest.
 

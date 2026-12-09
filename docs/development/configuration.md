@@ -264,7 +264,7 @@ instance**; several instances need a SignalR backplane and shared presence first
 | `Attachments:MaxFileSize` | `26214400` (25 MB) | Per file, in bytes (1 KB – 5 GB). Enforced while the upload streams in (413 `attachment_too_large`). Keep a reverse proxy's body limit in line (the Docker nginx allows 26 MB). |
 | `Attachments:MaxPerMessage` | `10` | Attachments per message (1–50). |
 | `Attachments:UserQuota` | `1073741824` (1 GB) | Total stored bytes per person (413 `attachment_quota_exceeded`); `0` = unlimited. Deleting a message with files frees its space. |
-| `Attachments:AllowedExtensions` | `[]` = `jpg jpeg png gif webp pdf docx xlsx pptx txt csv zip mp3 m4a ogg opus wav mp4 webm mov` | A subset of the supported types. Anything else, and every active type (HTML, SVG, scripts, executables), is refused. The content signature must match the extension; the declared type must match or be generic. |
+| `Attachments:AllowedExtensions` | `[]` = `jpg jpeg png gif webp pdf docx xlsx pptx txt csv zip mp3 m4a ogg opus wav mp4 webm mov weba` | A subset of the supported types. Anything else, and every active type (HTML, SVG, scripts, executables), is refused. The content signature must match the extension; the declared type must match or be generic. |
 | `Attachments:AbandonedAfter` | `1.00:00:00` | Uploads never sent with a message are deleted after this long. |
 | `Attachments:PendingTimeout` | `01:00:00` | Uploads whose bytes never finished arriving are cleaned up after this long. |
 | `Attachments:CleanupInterval` | `00:01:00` | How often the cleanup job runs (abandoned uploads, retried content removal, rescans of quarantined files). |
@@ -276,7 +276,9 @@ and, since Phase 67, audio and video inline), `nosniff`, a sandboxing CSP and
 `Cache-Control: private, no-cache`. There are no public or signed URLs. Single byte ranges are
 served on every storage provider (local files seek; S3 and Azure Blob read only the requested part),
 so audio and video can seek. An installation that lists `AllowedExtensions` explicitly must add the
-audio and video types to accept them.
+audio and video types to accept them, and `weba` (WebM audio, Phase 69) for voice notes recorded in
+Chrome and Edge; Firefox records `ogg` and Safari `m4a`. Without any of them the microphone button
+is hidden.
 
 ## `Storage` (Phase 7, ADR-007)
 

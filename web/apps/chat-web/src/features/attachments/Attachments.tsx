@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentKind } from '../../shared/api/contracts';
 import { errorMessage } from '../auth/errors';
+import { revealDuration } from './mediaDuration';
 
 /** Binary units, one decimal: 1.5 KB, 25 MB. */
 export function formatBytes(bytes: number, language: string): string {
@@ -80,7 +81,7 @@ function MediaAttachment({ item, urlFor }: { item: ShownAttachment; urlFor: (ite
         (video ? (
           <video className="cx-media" src={src} controls preload="metadata" playsInline aria-label={item.fileName} onError={() => setUnplayable(true)} />
         ) : (
-          <audio className="cx-media" src={src} controls preload="metadata" aria-label={item.fileName} onError={() => setUnplayable(true)} />
+          <audio className="cx-media" src={src} controls preload="metadata" aria-label={item.fileName} onLoadedMetadata={revealDuration} onError={() => setUnplayable(true)} />
         ))}
       <span className="cx-media-row">
         <span className="cx-attachment-text">
