@@ -20,8 +20,24 @@ What the first version does (Release 3, Phase 63):
 - The copyright notice the license requires, on every screen (hidden when the server has a
   branding removal key).
 
-Files, threads, reactions, search and native push notifications follow in the next phases (see the
-[roadmap](../ROADMAP.md)).
+Files, threads, reactions and pins (Phase 72):
+
+- Photos show in the conversation. Tapping a photo or file downloads it with your session into the
+  app's cache and opens the system's **Open with** sheet, to view it in another app or save it.
+- The **+** button next to the composer sends photos and videos (the system photo picker, so no
+  photo permission prompt on Android 13 and later) or any file. The installation's size and count
+  limits are checked first. When the server scans uploads, the file shows "Checking the file…"
+  until it is ready; tap a file to remove it before sending.
+- Touch and hold a message for its actions: the six quick reactions, **Reply in thread**, and, for
+  those allowed to pin (either person in a direct chat, owners and administrators elsewhere),
+  **Pin for everyone** for the message and each of its files. Reaction chips under a message add or
+  remove your reaction; changes from others arrive live.
+- A thread opens on its own screen with the first message, its replies, **Follow**/**Unfollow**,
+  and a composer with **Also send to the conversation**.
+- **Pins** in a conversation's header lists pinned messages and files, with unpin for those allowed.
+
+The app asks for no camera or microphone permission. Search, Activity and native push
+notifications follow in the next phases (see the [roadmap](../ROADMAP.md)).
 
 ## How it connects
 

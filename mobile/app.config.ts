@@ -30,6 +30,8 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // Photos come from the system picker; the app never uses the camera or microphone.
+    ['expo-image-picker', { photosPermission: 'Knock Twice opens your photos so you can send them in a chat.', cameraPermission: false, microphonePermission: false }],
     ['expo-build-properties', { android: { usesCleartextTraffic: allowHttp } }],
   ],
 };

@@ -46,7 +46,10 @@ export class ApiClient {
     return this.request<T>('GET', path);
   }
 
-  /** POST/PUT/DELETE with the antiforgery header; a stale token is fetched again once. */
+  /**
+   * POST/PUT/DELETE with the antiforgery header; a stale token is fetched again once. A `FormData`
+   * body is sent as a multipart upload (with a longer time limit).
+   */
   async send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T | undefined> {
     for (let attempt = 0; ; attempt++) {
       if (!this.csrf) {
@@ -66,34 +69,50 @@ export class ApiClient {
     }
   }
 
+  /** A file's bytes (downloads use the same cookie session as every other call). */
+  async bytes(path: string): Promise<ArrayBuffer> {
+    const response = await this.fetchRaw('GET', path, undefined, { Accept: '*/*' }, 120000);
+    if (!response.ok) throw await this.failure(response);
+    return response.arrayBuffer();
+  }
+
   private async request<T>(method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<T | undefined> {
+    const upload = isFormData(body);
+    const response = await this.fetchRaw(method, path, body, { Accept: 'application/json', ...extraHeaders }, upload ? 120000 : this.timeoutMs);
+    if (!response.ok) throw await this.failure(response);
+    return readJson<T>(response);
+  }
+
+  private async fetchRaw(method: string, path: string, body: unknown, headers: Record<string, string>, timeoutMs: number): Promise<Response> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
-    const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const language = this.language();
     if (language) headers['Accept-Language'] = language;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    let response: Response;
+    const upload = isFormData(body);
+    if (body !== undefined && !upload) headers['Content-Type'] = 'application/json';
     try {
-      response = await this.fetcher(this.url(path), {
+      return await this.fetcher(this.url(path), {
         method,
         headers,
         credentials: 'include',
         signal: controller.signal,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: upload ? (body as FormData) : JSON.stringify(body) } : {}),
       });
     } catch (error) {
       throw new ApiError(controller.signal.aborted ? 'timeout' : 'network', { cause: error });
     } finally {
       clearTimeout(timer);
     }
+  }
 
-    const parsed = await readJson<T | ProblemDocument>(response);
-    if (response.ok) return parsed as T | undefined;
+  private async failure(response: Response): Promise<ApiError> {
+    const parsed = await readJson<ProblemDocument>(response);
     const problem = parsed && typeof parsed === 'object' && 'code' in parsed ? (parsed as ProblemDocument) : undefined;
-    throw new ApiError('http', { status: response.status, ...(problem?.code ? { code: problem.code } : {}) });
+    return new ApiError('http', { status: response.status, ...(problem?.code ? { code: problem.code } : {}) });
   }
 }
+
+const isFormData = (body: unknown): boolean => typeof FormData !== 'undefined' && body instanceof FormData;
 
 async function readJson<T>(response: Response): Promise<T | undefined> {
   const type = response.headers.get('content-type') ?? '';

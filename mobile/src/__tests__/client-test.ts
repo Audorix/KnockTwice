@@ -46,7 +46,44 @@ describe('ApiClient', () => {
       body = JSON.parse(String(init!.body));
       return json(201, { id: 'm1', sequence: 3 });
     }) as unknown as typeof fetch);
-    await knockTwice.send(api, 'c 1', 'client-1', 'Hello');
-    expect(body).toMatchObject({ clientMessageId: 'client-1', body: 'Hello', attachmentIds: [] });
+    await knockTwice.send(api, 'c 1', { clientMessageId: 'client-1', body: 'Hello' });
+    expect(body).toMatchObject({ clientMessageId: 'client-1', body: 'Hello', attachmentIds: [], threadRootId: null, alsoInConversation: false });
+  });
+
+  it('sends a thread reply with its files', async () => {
+    let body: unknown;
+    const api = new ApiClient('https://x', (async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).endsWith('/csrf')) return json(200, { token: 't', headerName: 'X-CSRF-TOKEN' });
+      body = JSON.parse(String(init!.body));
+      return json(201, { id: 'm2', sequence: 4 });
+    }) as unknown as typeof fetch);
+    await knockTwice.send(api, 'c1', { clientMessageId: 'client-2', body: '', attachmentIds: ['a1'], threadRootId: 'm1', alsoInConversation: true });
+    expect(body).toMatchObject({ attachmentIds: ['a1'], threadRootId: 'm1', alsoInConversation: true });
+  });
+
+  it('uploads a file as multipart, with the antiforgery header and no JSON content type', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const api = new ApiClient('https://x', (async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init! });
+      if (String(url).endsWith('/csrf')) return json(200, { token: 't', headerName: 'X-CSRF-TOKEN' });
+      return json(201, { id: 'a1', status: 'ready' });
+    }) as unknown as typeof fetch);
+    const saved = await knockTwice.upload(api, 'c1', { uri: 'file:///photo.jpg', name: 'photo.jpg', type: 'image/jpeg', blob: new Blob(['jpg'], { type: 'image/jpeg' }) });
+    expect(saved).toMatchObject({ id: 'a1', status: 'ready' });
+    const upload = calls.at(-1)!;
+    expect(upload.url).toBe('https://x/api/v1/conversations/c1/attachments');
+    expect(upload.init.body).toBeInstanceOf(FormData);
+    const headers = upload.init.headers as Record<string, string>;
+    expect(headers['X-CSRF-TOKEN']).toBe('t');
+    expect(headers['Content-Type']).toBeUndefined();
+  });
+
+  it('reads a file\'s bytes with the cookie session and reports a failed download', async () => {
+    const api = new ApiClient('https://x', (async (url: RequestInfo | URL, init?: RequestInit) => {
+      expect(init!.credentials).toBe('include');
+      return String(url).includes('missing') ? json(404, { code: 'attachment_not_found' }) : new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    }) as unknown as typeof fetch);
+    expect(new Uint8Array(await api.bytes('/api/v1/attachments/a1/content'))).toEqual(new Uint8Array([1, 2, 3]));
+    await expect(api.bytes('/api/v1/attachments/missing/content')).rejects.toMatchObject({ status: 404, code: 'attachment_not_found' });
   });
 });

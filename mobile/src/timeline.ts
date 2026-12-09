@@ -23,3 +23,26 @@ export function newClientMessageId(random: () => number = Math.random): string {
   const hex = (n: number) => Array.from({ length: n }, () => Math.floor(random() * 16).toString(16)).join('');
   return `${hex(8)}-${hex(4)}-4${hex(3)}-${((Math.floor(random() * 4) + 8).toString(16))}${hex(3)}-${hex(12)}`;
 }
+
+/**
+ * Adds a live entry. A thread reply that was not known yet also counts on its first message, so
+ * "1 reply" appears without reloading.
+ */
+export function receiveEntry(entries: readonly ConversationEntryResponse[], entry: ConversationEntryResponse): ConversationEntryResponse[] {
+  const isNewReply = !!entry.threadRootId && !entries.some((e) => e.id === entry.id);
+  const next = upsertEntry(entries, entry);
+  if (!isNewReply) return next;
+  return next.map((e) =>
+    e.id === entry.threadRootId
+      ? {
+          ...e,
+          thread: {
+            replyCount: (e.thread?.replyCount ?? 0) + 1,
+            lastReplyAtUtc: entry.createdAtUtc,
+            following: e.thread?.following ?? null,
+            unread: e.thread?.unread ?? null,
+          },
+        }
+      : e,
+  );
+}

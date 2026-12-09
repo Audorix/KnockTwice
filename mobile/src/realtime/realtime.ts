@@ -1,5 +1,5 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
-import type { ConversationEntryResponse } from '@contracts';
+import type { ConversationEntryResponse, ReactionChangedEvent } from '@contracts';
 
 export type RealtimeStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 export type MessageEventType = 'MessageCreated' | 'MessageUpdated' | 'MessageDeleted';
@@ -29,6 +29,7 @@ export class Realtime {
   private readonly joined = new Set<string>();
   private readonly seen = new Set<string>();
   private readonly messageListeners = new Set<(type: MessageEventType, event: MessageEvent) => void>();
+  private readonly reactionListeners = new Set<(event: ReactionChangedEvent) => void>();
   private readonly conversationListeners = new Set<(event: ConversationUpdatedEvent) => void>();
   private readonly statusListeners = new Set<(status: RealtimeStatus) => void>();
   private readonly reconnectListeners = new Set<() => void>();
@@ -47,6 +48,12 @@ export class Realtime {
   onMessage(listener: (type: MessageEventType, event: MessageEvent) => void): () => void {
     this.messageListeners.add(listener);
     return () => this.messageListeners.delete(listener);
+  }
+
+  /** Reactions arrive with a version: the screens keep the highest one. */
+  onReaction(listener: (event: ReactionChangedEvent) => void): () => void {
+    this.reactionListeners.add(listener);
+    return () => this.reactionListeners.delete(listener);
   }
 
   onConversationUpdated(listener: (event: ConversationUpdatedEvent) => void): () => void {
@@ -76,6 +83,7 @@ export class Realtime {
         this.messageListeners.forEach((l) => l(type, event));
       });
     }
+    hub.on('ReactionChanged', (event: ReactionChangedEvent) => this.reactionListeners.forEach((l) => l(event)));
     hub.on('ConversationUpdated', (event: ConversationUpdatedEvent) => this.conversationListeners.forEach((l) => l(event)));
     hub.onreconnecting(() => this.setStatus('reconnecting'));
     hub.onreconnected(async () => {

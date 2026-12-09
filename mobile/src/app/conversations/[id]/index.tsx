@@ -1,0 +1,133 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ConversationEntryResponse } from '@contracts';
+import { knockTwice } from '@/api/knockTwice';
+import { Composer } from '@/chat/Composer';
+import { MessageActions } from '@/chat/MessageActions';
+import { MessageBubble } from '@/chat/MessageBubble';
+import { useMessageTools } from '@/chat/useMessageTools';
+import { CopyrightNotice, ErrorText, LinkButton } from '@/components';
+import { errorText, t } from '@/i18n';
+import { ConnectionBanner } from '@/realtime/ConnectionBanner';
+import { useSession } from '@/session';
+import { usePalette } from '@/theme';
+import { inMainTimeline, receiveEntry, upsertEntry } from '@/timeline';
+
+/** One conversation: its history, live updates, files, reactions, threads and pins. */
+export default function ConversationScreen() {
+  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { api, realtime, brandingRemoved } = useSession();
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const [entries, setEntries] = useState<ConversationEntryResponse[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const lastRead = useRef(0);
+  const tools = useMessageTools(id, setEntries, setError);
+
+  const markRead = useCallback(
+    (list: readonly ConversationEntryResponse[]) => {
+      const last = list.at(-1)?.sequence ?? 0;
+      if (!api || last <= lastRead.current) return;
+      lastRead.current = last;
+      void knockTwice.markRead(api, id, last).catch(() => undefined);
+    },
+    [api, id],
+  );
+
+  const load = useCallback(async () => {
+    if (!api) return;
+    try {
+      const page = await knockTwice.history(api, id);
+      setEntries((current) => {
+        const merged = page.items.reduce(upsertEntry, current.filter((e) => e.sequence < (page.items[0]?.sequence ?? Infinity)));
+        markRead(merged);
+        return merged;
+      });
+      setCursor((current) => (loaded ? current : page.hasMore ? page.nextCursor : null));
+      setLoaded(true);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }, [api, id, loaded, markRead]);
+
+  useEffect(() => {
+    void load();
+    // Only on open; later changes arrive through realtime.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, id]);
+
+  useEffect(() => {
+    if (!realtime) return;
+    void realtime.join(id);
+    const offMessage = realtime.onMessage((_type, event) => {
+      if (event.conversationId !== id) return;
+      setEntries((current) => {
+        const next = receiveEntry(current, event.entry);
+        markRead(next);
+        return next;
+      });
+    });
+    const offReconnect = realtime.onReconnected(() => void load());
+    return () => {
+      offMessage();
+      offReconnect();
+      void realtime.leave(id);
+    };
+  }, [realtime, id, load, markRead]);
+
+  const older = async () => {
+    if (!api || !cursor) return;
+    try {
+      const page = await knockTwice.history(api, id, cursor);
+      setEntries((current) => page.items.reduce(upsertEntry, current));
+      setCursor(page.hasMore ? page.nextCursor : null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  // Newest first for the inverted list.
+  const rows = useMemo(() => entries.filter(inMainTimeline).reverse(), [entries]);
+  const knownClientIds = useMemo(() => new Set(entries.map((e) => e.clientMessageId).filter((c): c is string => !!c)), [entries]);
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={insets.top + 56} style={{ flex: 1 }}>
+      <Stack.Screen
+        options={{
+          title: title ?? tools.conversation?.title ?? t.chats,
+          headerRight: () => <LinkButton title={t.pins} onPress={() => router.push({ pathname: '/conversations/[id]/pins', params: { id } })} />,
+        }}
+      />
+      <ConnectionBanner />
+      {error && (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+          <ErrorText>{error}</ErrorText>
+        </View>
+      )}
+      <FlatList
+        inverted
+        data={rows}
+        keyExtractor={(e) => e.id}
+        contentContainerStyle={{ padding: 12, gap: 8 }}
+        ListFooterComponent={cursor ? <LinkButton title={t.olderMessages} onPress={() => void older()} /> : undefined}
+        ListEmptyComponent={!loaded ? <Text style={{ color: palette.muted }}>{t.loading}</Text> : undefined}
+        renderItem={({ item }) => <MessageBubble entry={item} mine={item.actor?.id === tools.userId} userId={tools.userId} actions={tools.bubble} />}
+      />
+      <Composer
+        conversationId={id}
+        knownClientIds={knownClientIds}
+        onSaved={(entry) => setEntries((current) => receiveEntry(current, entry))}
+        onError={setError}
+      />
+      <View style={{ paddingBottom: insets.bottom }}>
+        <CopyrightNotice hidden={brandingRemoved} />
+      </View>
+      <MessageActions entry={tools.selected} userId={tools.userId} pinnedFileIds={tools.pinnedFileIds} handlers={tools.handlers} onClose={tools.closeActions} />
+    </KeyboardAvoidingView>
+  );
+}

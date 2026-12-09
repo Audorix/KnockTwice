@@ -1,5 +1,5 @@
 import { ApiError } from '../api/client';
-import { deviceLanguage, errorText } from '../i18n';
+import { describeEntry, deviceLanguage, errorText } from '../i18n';
 
 describe('i18n', () => {
   it('picks Spanish for Spanish devices and English otherwise', () => {
@@ -12,5 +12,14 @@ describe('i18n', () => {
     expect(errorText(new ApiError('http', { status: 400, code: 'invalid_credentials' }), 'en')).toBe('The email address or password is incorrect.');
     expect(errorText(new ApiError('network'), 'en')).toMatch(/could not be reached/);
     expect(errorText(new Error('boom'), 'es')).toBe('Algo salió mal. Vuelva a intentarlo.');
+  });
+});
+
+describe('describeEntry', () => {
+  it('describes events with the web app texts', () => {
+    const ana = { id: 'u1', displayName: 'Ana' } as never;
+    expect(describeEntry({ kind: 'pinned', actor: ana, subject: null, text: null, replyTo: { excerpt: 'Hi there' } as never }, 'direct', 'en')).toBe('Ana pinned a message: Hi there');
+    expect(describeEntry({ kind: 'created', actor: ana, subject: null, text: null, replyTo: null }, 'direct', 'en')).toBe('Ana started the conversation');
+    expect(describeEntry({ kind: 'member_left', actor: null, subject: null, text: null, replyTo: null }, 'group', 'es')).toMatch(/^Alguien /);
   });
 });

@@ -21,6 +21,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Files, threads, reactions and pins in the mobile app (Phase 72).** Photos show in the
+  conversation and any file opens in another app on the phone or can be saved. The **+** button
+  sends photos, videos and files (a scanned upload waits until the scan finishes). Touch and hold a
+  message to react, reply in its thread or pin it (or its files) for everyone; reaction chips
+  change your reaction, and a thread has its own screen with following and "Also send to the
+  conversation". A **Pins** screen lists pinned messages and files. The app asks for no camera or
+  microphone permission.
 - **Mobile app for Android and iOS (Phase 63).** A React Native app in `mobile/` (Expo SDK 58)
   connects to any Knock Twice server: enter its address, sign in with email and password, see your
   conversations with unread counts and chat live. Messages are sent once even when retried, a

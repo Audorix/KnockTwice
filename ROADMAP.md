@@ -230,7 +230,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 69 | Voice notes with a preview before sending | **Done** |
 | 70 | Saved search filters | **Done** |
 | 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | **Done** |
-| 72 | Native app: files (view, download, send photos and files), threads, reactions, pins | Planned |
+| 72 | Native app: files (view, download, send photos and files), threads, reactions, pins | **Done** |
 | 73 | Native app: search, Activity (unread, mentions, needs my reply), stored drafts and outbox | Planned |
 | 74 | Native push notifications: Firebase Cloud Messaging and APNs, device registration on the server, quiet hours | Planned |
 | 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist | Planned |

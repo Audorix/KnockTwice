@@ -47,4 +47,16 @@ describe('Realtime', () => {
     expect(fake.invoke).toHaveBeenCalledWith('JoinConversation', 'c1');
     expect(reconnects).toBe(1);
   });
+
+  it('passes reaction changes on', async () => {
+    const fake = fakeHub();
+    const realtime = new Realtime('https://x', () => fake.hub);
+    const seen: string[] = [];
+    const off = realtime.onReaction((e) => seen.push(`${e.messageId} ${e.reactions.length}`));
+    await realtime.start();
+    fake.handlers.get('ReactionChanged')!({ version: 1, conversationId: 'c1', messageId: 'm1', reactions: [{ emoji: '👍', count: 1, userIds: ['u1'] }] });
+    off();
+    fake.handlers.get('ReactionChanged')!({ version: 1, conversationId: 'c1', messageId: 'm1', reactions: [] });
+    expect(seen).toEqual(['m1 1']);
+  });
 });
