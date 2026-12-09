@@ -149,6 +149,7 @@ A complete example with server-signed identities is in
 | Backup and restore (with a restore drill) | [backup-restore.md](docs/backup-restore.md) |
 | Database migrations | [database-migrations.md](docs/database-migrations.md) |
 | Configuration reference | [development/configuration.md](docs/development/configuration.md) |
+| Mobile app (Android and iOS) | [mobile.md](docs/mobile.md) |
 | API (guide + OpenAPI reference) | [api/README.md](docs/api/README.md) · [openapi-v1.json](docs/api/openapi-v1.json) |
 | Architecture | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [solution boundaries](docs/development/architecture-boundaries.md) |
 | Architecture decisions | [ADR.md](docs/ADR.md) |
@@ -169,6 +170,7 @@ src/Infrastructure/Audorix.KnockTwice.Persistence.*  SQLite and PostgreSQL adapt
 tests/                                          unit, architecture and integration tests
 web/apps/chat-web                               React web app, embedded chat page, widget loader
 web/packages/chat-embed                         React integration for the website chat
+mobile/                                         React Native app for Android and iOS (Expo)
 examples/website-chat                           example website with server-signed identities
 docker/                                         Dockerfiles, nginx config, Compose profiles
 scripts/                                        validation, migrations, license report, restore drill

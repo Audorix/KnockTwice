@@ -84,3 +84,77 @@ jobs:
       - run: npm run build
       - name: Bundle budget
         run: npm run check:bundle
+
+  # Release 3: the React Native app (mobile/). Type-check and unit tests, then an Android APK and
+  # an unsigned iOS simulator build, so both native projects keep compiling.
+  mobile:
+    name: Mobile type-check and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+  mobile-android:
+    name: Android build
+    needs: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build the APK (signed with the debug key; not for store release)
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v5
+        with:
+          name: knocktwice-android-apk
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+
+  mobile-ios:
+    name: iOS simulator build (unsigned)
+    needs: mobile
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform ios
+      - name: Build for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace KnockTwice.xcworkspace -scheme KnockTwice -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 40

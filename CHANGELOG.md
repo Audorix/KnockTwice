@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Mobile app for Android and iOS (Phase 63).** A React Native app in `mobile/` (Expo SDK 58)
+  connects to any Knock Twice server: enter its address, sign in with email and password, see your
+  conversations with unread counts and chat live. Messages are sent once even when retried, a
+  banner shows while live updates reconnect, and texts follow the device language (English or
+  Spanish). CI checks it and builds an Android APK and an unsigned iOS simulator build. See
+  [the mobile guide](docs/mobile.md). No server changes are needed.
 - **Pinned files (Phase 71).** A file can be pinned for everyone in the conversation from the
   Shared files tab or the media viewer, under the same rules as pinned messages: either person in a
   direct chat, owners and administrators in groups and channels. Pinned files appear in the Pins

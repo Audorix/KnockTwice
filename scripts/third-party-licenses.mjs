@@ -1,8 +1,9 @@
 // Generates docs/third-party-licenses.md from the restored packages (no network access):
 // NuGet packages in the API's dependency closure (obj/project.assets.json + .nuspec files in the
-// local package cache) and npm packages shipped with the web app (package-lock.json, dev excluded).
+// local package cache) and npm packages shipped with the web app and the mobile app
+// (package-lock.json files, dev excluded).
 //
-//   dotnet restore && (cd web && npm ci) && node scripts/third-party-licenses.mjs
+//   dotnet restore && (cd web && npm ci) && (cd mobile && npm ci) && node scripts/third-party-licenses.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -32,32 +33,38 @@ const nuget = Object.entries(assets.libraries)
   })
   .sort((a, b) => a.id.localeCompare(b.id));
 
-// The runtime closure of the web app: walk from its "dependencies" through the lockfile, resolving
-// each name the way Node does (nearest node_modules first). Build tools are never reached.
-const lock = JSON.parse(readFileSync(join(root, 'web/package-lock.json'), 'utf8'));
-const app = 'apps/chat-web';
-const parentOf = (dir) =>
-  dir.includes('/node_modules/') ? dir.slice(0, dir.lastIndexOf('/node_modules/')) : dir === '' ? null : '';
-const resolve = (from, name) => {
-  for (let dir = from; dir !== null; dir = parentOf(dir)) {
-    const path = `${dir ? `${dir}/` : ''}node_modules/${name}`;
-    if (lock.packages[path]) return path;
-  }
-  return null;
-};
-const seen = new Map();
-const visit = (from, name) => {
-  const path = resolve(from, name);
-  if (!path || seen.has(path)) return;
-  const pkg = lock.packages[path];
-  seen.set(path, pkg);
-  for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) visit(path, dep);
-};
-for (const dep of Object.keys(lock.packages[app].dependencies ?? {})) visit(app, dep);
-const npm = [...seen.entries()]
-  .map(([path, pkg]) => ({ id: path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length), version: pkg.version, license: pkg.license ?? 'unknown' }))
-  .filter((p, i, all) => all.findIndex((q) => q.id === p.id && q.version === p.version) === i)
-  .sort((a, b) => a.id.localeCompare(b.id));
+// The runtime closure of an app: walk from its "dependencies" through the lockfile, resolving each
+// name the way Node does (nearest node_modules first). Build tools are never reached.
+function runtimeClosure(lockFile, app) {
+  const lock = JSON.parse(readFileSync(join(root, lockFile), 'utf8'));
+  const parentOf = (dir) =>
+    dir.includes('/node_modules/') ? dir.slice(0, dir.lastIndexOf('/node_modules/')) : dir === '' ? null : '';
+  const resolve = (from, name) => {
+    for (let dir = from; dir !== null; dir = parentOf(dir)) {
+      const path = `${dir ? `${dir}/` : ''}node_modules/${name}`;
+      if (lock.packages[path]) return path;
+    }
+    return null;
+  };
+  const seen = new Map();
+  const visit = (from, name) => {
+    const path = resolve(from, name);
+    if (!path || seen.has(path)) return;
+    const pkg = lock.packages[path];
+    seen.set(path, pkg);
+    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) visit(path, dep);
+  };
+  for (const dep of Object.keys(lock.packages[app].dependencies ?? {})) visit(app, dep);
+  return [...seen.entries()]
+    .map(([path, pkg]) => ({ id: path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length), version: pkg.version, license: pkg.license ?? 'unknown' }))
+    .filter((p, i, all) => all.findIndex((q) => q.id === p.id && q.version === p.version) === i)
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+const npm = runtimeClosure('web/package-lock.json', 'apps/chat-web');
+// The mobile app (mobile/, Release 3): everything its dependencies reach, including Expo's own
+// tooling packages, so the list errs on the side of too many.
+const mobile = runtimeClosure('mobile/package-lock.json', '');
 
 const summary = (list) => Object.entries(list.reduce((acc, p) => ((acc[p.license] = (acc[p.license] ?? 0) + 1), acc), {}))
   .sort((a, b) => b[1] - a[1]).map(([license, count]) => `${license} (${count})`).join(', ');
@@ -89,8 +96,21 @@ ${table(nuget)}
 Licenses: ${summary(npm)}.
 
 ${table(npm)}
+
+## npm packages in the mobile app (${mobile.length})
+
+Licenses: ${summary(mobile)}.
+
+This list is everything the app's dependencies reach, so it includes Expo's command-line and
+bundler tooling, which builds the app but is not part of it. The entries that are not permissive
+licenses are such tools: \`lightningcss\` (MPL-2.0, CSS compiler), \`node-forge\` (BSD-3-Clause
+or GPL-2.0, chosen here under BSD-3-Clause; development certificates), \`argparse\` (Python-2.0)
+and \`caniuse-lite\` (CC-BY-4.0, browser data). None of them is in the app's JavaScript bundle.
+
+${table(mobile)}
 `;
 
 writeFileSync(join(root, 'docs/third-party-licenses.md'), markdown);
 console.log(`NuGet: ${nuget.length} (${summary(nuget)})`);
 console.log(`npm: ${npm.length} (${summary(npm)})`);
+console.log(`mobile: ${mobile.length} (${summary(mobile)})`);

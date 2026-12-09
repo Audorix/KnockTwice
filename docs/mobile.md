@@ -1,0 +1,99 @@
+# Knock Twice mobile app
+
+The Android and iOS app lives in [`mobile/`](../mobile). It is a React Native app built with
+[Expo](https://docs.expo.dev/) (SDK 58), separate from the web app, and talks to the same API.
+Knock Twice is self-hosted, so the app asks for the server address on first start
+(`chat.example.com` becomes `https://chat.example.com`) and checks that a Knock Twice server
+answers there before showing sign-in.
+
+What the first version does (Release 3, Phase 63):
+
+- Server address, then sign-in with email and password. Google and Microsoft sign-in, sign-up and
+  password reset stay on the web for now.
+- The conversation list with unread counts, kept current by realtime updates; pull to refresh.
+- A conversation: history with older pages, live messages, edits and deletions, marking as read,
+  and a composer that sends each message once (a client message id per message; a failed send
+  shows "Not sent. Tap to try again." and retries with the same id).
+- A banner while live updates are reconnecting or offline; after a reconnect, the screen reloads
+  what it shows.
+- English and Spanish (from the device language); error messages are the web app's translations.
+- The copyright notice the license requires, on every screen (hidden when the server has a
+  branding removal key).
+
+Files, threads, reactions, search and native push notifications follow in the next phases (see the
+[roadmap](../ROADMAP.md)).
+
+## How it connects
+
+The app uses the same cookie session and antiforgery token as the web app. The platform keeps the
+session cookie, so a person stays signed in until they sign out or the session expires. Realtime
+uses the `/hubs/chat` SignalR hub; native apps send no `Origin` header, which the hub accepts. The
+server needs no changes or extra configuration for the app.
+
+Android refuses plain `http://` servers. Use an HTTPS address, or build with
+`KNOCKTWICE_ALLOW_HTTP=1` for local development (see below).
+
+## Develop
+
+Requirements: Node.js 22.13 or later, JDK 17 or 21, and the Android SDK (Android Studio, or the
+command-line tools with `ANDROID_HOME` set). iOS builds need a Mac with Xcode.
+
+```powershell
+cd mobile
+npm install
+npm run typecheck
+npm test
+```
+
+On Windows, React Native's C++ build needs paths longer than 260 characters. Turn on long paths
+once (as administrator) and use CMake 3.31 or later, whose ninja supports them:
+
+```powershell
+reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+```
+
+Install `cmake/3.31.6` with the SDK manager and add
+`cmake.dir=C:/Users/<you>/AppData/Local/Android/Sdk/cmake/3.31.6` to
+`mobile/android/local.properties` after each `prebuild --clean`. Without it the build stops with
+"Filename longer than 260 characters". macOS and Linux need neither.
+
+Run it against a server on your computer, in the Android emulator or on a phone on the same network:
+
+```powershell
+$env:KNOCKTWICE_ALLOW_HTTP = '1'
+npx expo prebuild --platform android --clean
+npx expo run:android
+```
+
+In the emulator, your computer is `10.0.2.2`: with the API on port 5088, enter
+`http://10.0.2.2:5088` as the server address. On a phone, use your computer's LAN address.
+
+`android/` and `ios/` are generated from [`mobile/app.config.ts`](../mobile/app.config.ts) by
+`npx expo prebuild` and are not committed. Change native settings there, never in the generated
+folders.
+
+## Build an APK
+
+```powershell
+cd mobile
+npx expo prebuild --platform android --clean
+cd android
+.\gradlew assembleRelease
+```
+
+The APK is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Without your own
+signing configuration it is signed with the debug key: fine for testing (install it with
+`adb install` or by opening it on the phone), not for the Play Store. CI builds the same APK and
+keeps it as the `knocktwice-android-apk` artifact for 14 days.
+
+## iOS
+
+CI builds the iOS app for the simulator, unsigned, on macOS. To run it on a device or publish it,
+build on a Mac with an Apple developer account (`npx expo run:ios --device`), or use EAS Build.
+Signing and store release are a later phase.
+
+## Identifiers
+
+- Android package and iOS bundle identifier: `com.audorix.knocktwice`.
+- Deep link scheme: `knocktwice://`.
+- App version: `1.3.0` (`version` and Android `versionCode` in `app.config.ts`).

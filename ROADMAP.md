@@ -204,6 +204,7 @@ available; it does not hold up the pilot.
 Make everyday chat easier to follow, especially on a phone.
 
 - **Installable mobile web app.** Add compact navigation, message deep links, reconnect indicators, and recoverable drafts for persistent conversations. Retried sends should produce one message.
+- **Native mobile app.** A React Native app for Android and iOS, in `mobile/`, that connects to any Knock Twice server: sign in, conversations and live messages first, then files, threads, reactions, search and native push notifications. Android is built and tested in this release; iOS is built in CI and signed for release once an Apple developer account is set up.
 - **Catch-up and notifications.** Build on Activity with **Unread**, **Mentions**, and **Needs my reply** views. Add quiet hours, per-channel controls, and separate alerts for support assignments.
 - **Media gallery and playback.** Add a conversation gallery with previews and links back to source messages. Play supported audio and video files inline, with a download option for unsupported formats. Add voice notes with a preview before sending.
 - **Search and shared resources.** Add saved filters, attachment filename search where supported, and shared pins for important messages and files.
@@ -220,7 +221,7 @@ message id with a Retry button, full-text search with attachment file names, and
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 63 | Installable app: web manifest, icons, install prompt; "Copy link" for a message | **In progress** |
+| 63 | Installable app: web manifest, icons, install prompt; "Copy link" for a message; native mobile app foundation (React Native in `mobile/`: server address, sign-in, conversation list, live chat, Android APK, iOS simulator build in CI) | **Done** |
 | 64 | Recoverable drafts and a stored outbox: drafts per conversation survive a reload, unsent messages are kept and sent again on reconnect with the same client message id (chats, support page and website chat) | **Done** |
 | 65 | Activity views: **Unread** and **Needs my reply** | **Done** |
 | 66 | Quiet hours and separate alerts for support assignments | **Done** |
@@ -229,6 +230,10 @@ message id with a Retry button, full-text search with attachment file names, and
 | 69 | Voice notes with a preview before sending | **Done** |
 | 70 | Saved search filters | **Done** |
 | 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | **Done** |
+| 72 | Native app: files (view, download, send photos and files), threads, reactions, pins | Planned |
+| 73 | Native app: search, Activity (unread, mentions, needs my reply), stored drafts and outbox | Planned |
+| 74 | Native push notifications: Firebase Cloud Messaging and APNs, device registration on the server, quiet hours | Planned |
+| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist | Planned |
 
 **Release gate checks (Phase 71, 2026-12-09).**
 
@@ -245,8 +250,9 @@ message id with a Retry button, full-text search with attachment file names, and
   and file pins away; and that someone removed from a conversation no longer finds its messages or
   sees its files and pins. Rejected files (for example after a malware rescan) are never listed,
   because the gallery and pins show ready files only.
-- Phase 63 (installable app) is still in progress; Release 3 closes when it is done and the Azure
-  Blob playback check has been run.
+- Release 3 closes when the native app phases (72-75) are done and the Azure Blob playback check
+  has been run. The native app gets the same gate: reconnect and retry, and no deleted or revoked
+  content shown.
 
 ## Release 4: Partner collaboration and data control
 
