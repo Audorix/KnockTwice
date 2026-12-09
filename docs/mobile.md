@@ -36,8 +36,33 @@ Files, threads, reactions and pins (Phase 72):
   and a composer with **Also send to the conversation**.
 - **Pins** in a conversation's header lists pinned messages and files, with unpin for those allowed.
 
-The app asks for no camera or microphone permission. Search, Activity and native push
-notifications follow in the next phases (see the [roadmap](../ROADMAP.md)).
+The app asks for no camera or microphone permission.
+
+Search, Activity, drafts and outbox (Phase 73):
+
+- **Search** (the field above the chat list) finds messages and file names in every conversation
+  you are in, as on the web: type two characters or more; every word counts and may be the start of
+  a word. **All**, **Messages** and **Files** narrow the results, which load more as you scroll.
+  Tapping a result opens the conversation at that message, highlighted, or the thread when the
+  reply was not also sent to the conversation.
+- **Activity** has three tabs: **Mentions** (messages that mention you, with unread ones marked),
+  **Unread** (conversations with unread messages, with **Mark as read** and **Mark all as read**)
+  and **Needs my reply** (direct messages, mentions and replies you have not answered, with
+  **Done, no reply needed**). The lists update live.
+- **Drafts.** What you type in a conversation or thread is saved on the phone at once and on the
+  server shortly after (when offline, once the connection is back or the app starts again), like
+  the web app's drafts, so it is still there after closing the app and shows on your other
+  devices. A draft cleared or sent while offline does not come back from the server's older copy. The newer of the two wins when they differ. The chat list shows
+  "Draft:" with the text.
+- **Outbox.** A message sent without a connection stays on the phone ("Waiting for the
+  connection") and goes out by itself when the connection is back, when the app returns to the
+  foreground or starts again. It keeps its client message id, so the server stores it once. A
+  message the server refused (for example, a closed conversation) shows "Not sent"; tap it to try
+  again or delete it. The chat list shows how many messages are waiting.
+- Drafts and unsent messages are kept in one file per server and account in the app's documents
+  folder, and deleted when you sign out.
+
+Native push notifications follow in the next phase (see the [roadmap](../ROADMAP.md)).
 
 ## How it connects
 

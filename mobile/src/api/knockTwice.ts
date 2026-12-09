@@ -2,14 +2,17 @@ import type {
   AttachmentLimitsResponse,
   AttachmentResponse,
   AuthConfigurationResponse,
+  AwaitingReplyItemResponse,
   ConversationDetailResponse,
   ConversationEntryResponse,
   ConversationHistoryResponse,
   ConversationSummaryResponse,
   CurrentUserResponse,
+  MentionPageResponse,
   PinnedFileResponse,
   PinnedMessageResponse,
   ReactionResponse,
+  SearchResponse,
   ThreadResponse,
 } from '@contracts';
 import { ApiError, type ApiClient } from './client';
@@ -106,7 +109,43 @@ export const knockTwice = {
 
   setFilePinned: (api: ApiClient, conversationId: string, attachmentId: string, pinned: boolean) =>
     api.send('PUT', `${conversation(conversationId)}/files/${encodeURIComponent(attachmentId)}/pin`, { pinned }),
+
+  // Drafts (Phase 20): one per conversation and thread, shared by every device.
+  drafts: async (api: ApiClient) => (await api.get<DraftResponse[]>('/api/v1/drafts')) ?? [],
+
+  /** Empty text without a reply target removes the draft. */
+  saveDraft: (api: ApiClient, conversationId: string, draft: { body: string; replyToId?: string | null; threadRootId?: string | null }) =>
+    api.send('PUT', `${conversation(conversationId)}/draft`, { body: draft.body, replyToId: draft.replyToId ?? null, threadRootId: draft.threadRootId ?? null }),
+
+  // Search (Phase 14): every word may be the start of a word; newest first.
+  async search(api: ApiClient, query: string, options: { hasFiles?: boolean; cursor?: string | null } = {}): Promise<SearchResponse> {
+    const params = [`q=${encodeURIComponent(query)}`];
+    if (options.hasFiles !== undefined) params.push(`hasFiles=${options.hasFiles}`);
+    if (options.cursor) params.push(`cursor=${encodeURIComponent(options.cursor)}`);
+    return (await api.get<SearchResponse>(`/api/v1/search?${params.join('&')}`)) ?? { items: [], nextCursor: null };
+  },
+
+  // Activity (Phases 17 and 65).
+  mentions: async (api: ApiClient, before?: string | null) =>
+    (await api.get<MentionPageResponse>(`/api/v1/mentions${before ? `?before=${encodeURIComponent(before)}` : ''}`)) ?? { items: [], nextCursor: null, hasMore: false },
+
+  unreadMentions: async (api: ApiClient) => (await api.get<{ unread: number }>('/api/v1/mentions/unread'))?.unread ?? 0,
+
+  needsReply: async (api: ApiClient) => (await api.get<AwaitingReplyItemResponse[]>('/api/v1/activity/needs-reply')) ?? [],
+
+  /** Marks what you were sent, up to the sequence, as answered without a reply. */
+  markReplyDone: (api: ApiClient, conversationId: string, sequence: number) =>
+    api.send('PUT', `${conversation(conversationId)}/reply-done`, { sequence }),
 };
+
+/** A saved draft (the web app's planning API; not in the shared contracts file). */
+export interface DraftResponse {
+  conversationId: string;
+  threadRootId: string | null;
+  body: string;
+  replyToId: string | null;
+  updatedAtUtc: string;
+}
 
 export interface OutgoingMessage {
   clientMessageId: string;

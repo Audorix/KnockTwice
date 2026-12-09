@@ -15,9 +15,13 @@ import { useSession } from '@/session';
 import { usePalette } from '@/theme';
 import { inMainTimeline, receiveEntry, upsertEntry } from '@/timeline';
 
-/** One conversation: its history, live updates, files, reactions, threads and pins. */
+/**
+ * One conversation: its history, live updates, files, reactions, threads and pins. Opened from
+ * search or Activity with `messageId`, it loads older pages until that message is there, then
+ * shows it highlighted.
+ */
 export default function ConversationScreen() {
-  const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
+  const { id, title, messageId } = useLocalSearchParams<{ id: string; title?: string; messageId?: string }>();
   const { api, realtime, brandingRemoved } = useSession();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
@@ -27,6 +31,9 @@ export default function ConversationScreen() {
   const [error, setError] = useState<string | null>(null);
   const lastRead = useRef(0);
   const tools = useMessageTools(id, setEntries, setError);
+  const list = useRef<FlatList<ConversationEntryResponse>>(null);
+  const jump = useRef<{ message: string; tries: number } | null>(messageId ? { message: messageId, tries: 0 } : null);
+  const [highlight, setHighlight] = useState<string | null>(null);
 
   const markRead = useCallback(
     (list: readonly ConversationEntryResponse[]) => {
@@ -93,6 +100,30 @@ export default function ConversationScreen() {
 
   // Newest first for the inverted list.
   const rows = useMemo(() => entries.filter(inMainTimeline).reverse(), [entries]);
+
+  // Loads older pages until the target message is there (at most 30 pages), then scrolls to it.
+  useEffect(() => {
+    const target = jump.current;
+    if (!target || !loaded) return;
+    const index = rows.findIndex((e) => e.id === target.message);
+    if (index >= 0) {
+      jump.current = null;
+      setHighlight(target.message);
+      requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }));
+      const timer = setTimeout(() => setHighlight(null), 4000);
+      return () => clearTimeout(timer);
+    }
+    if (cursor && target.tries < 30) {
+      target.tries++;
+      void older();
+    } else if (!cursor) {
+      jump.current = null;
+      setError(t.messageGone);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, loaded, cursor]);
+  const onSaved = useCallback((entry: ConversationEntryResponse) => setEntries((current) => receiveEntry(current, entry)), []);
   const knownClientIds = useMemo(() => new Set(entries.map((e) => e.clientMessageId).filter((c): c is string => !!c)), [entries]);
 
   return (
@@ -110,18 +141,26 @@ export default function ConversationScreen() {
         </View>
       )}
       <FlatList
+        ref={list}
         inverted
+        onScrollToIndexFailed={(info) => {
+          // Rows have different heights: get close first, then try again once they are measured.
+          list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+          setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }), 100);
+        }}
         data={rows}
         keyExtractor={(e) => e.id}
         contentContainerStyle={{ padding: 12, gap: 8 }}
         ListFooterComponent={cursor ? <LinkButton title={t.olderMessages} onPress={() => void older()} /> : undefined}
         ListEmptyComponent={!loaded ? <Text style={{ color: palette.muted }}>{t.loading}</Text> : undefined}
-        renderItem={({ item }) => <MessageBubble entry={item} mine={item.actor?.id === tools.userId} userId={tools.userId} actions={tools.bubble} />}
+        renderItem={({ item }) => (
+          <MessageBubble entry={item} mine={item.actor?.id === tools.userId} userId={tools.userId} actions={tools.bubble} highlighted={item.id === highlight} />
+        )}
       />
       <Composer
         conversationId={id}
         knownClientIds={knownClientIds}
-        onSaved={(entry) => setEntries((current) => receiveEntry(current, entry))}
+        onSaved={onSaved}
         onError={setError}
       />
       <View style={{ paddingBottom: insets.bottom }}>

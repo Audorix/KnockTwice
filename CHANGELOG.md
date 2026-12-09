@@ -21,6 +21,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Search, Activity, drafts and outbox in the mobile app (Phase 73).** **Search** finds messages
+  and file names across your conversations, with All, Messages and Files, the matching words
+  marked, and a tap that opens the message in its conversation (or its thread). **Activity** has
+  three tabs: Mentions, Unread (with mark as read) and Needs my reply (with "Done, no reply
+  needed"), updated live. What you type is kept on the phone and on the server, so it survives
+  closing the app and shows on your other devices; the chat list shows it as a draft. A message
+  sent without a connection waits on the phone and goes out, once, when the connection is back,
+  the app returns to the foreground or restarts; a message the server refused can be tried again
+  or deleted. Signing out removes the drafts and unsent messages from the phone.
 - **Files, threads, reactions and pins in the mobile app (Phase 72).** Photos show in the
   conversation and any file opens in another app on the phone or can be saved. The **+** button
   sends photos, videos and files (a scanned upload waits until the scan finishes). Touch and hold a

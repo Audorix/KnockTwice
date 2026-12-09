@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AttachmentLimitsResponse, ConversationEntryResponse } from '@contracts';
+import { ApiError } from '@/api/client';
 import { knockTwice, type LocalFile } from '@/api/knockTwice';
 import { formatSize, pickDocuments, pickPhotos, uploadState, waitUntilReady } from '@/files';
 import { errorText, t } from '@/i18n';
+import { draftScope, type OutboxMessage } from '@/localStore';
 import { useSession } from '@/session';
 import { usePalette } from '@/theme';
 import { newClientMessageId } from '@/timeline';
@@ -16,17 +18,15 @@ interface Upload {
   status: 'uploading' | 'waiting' | 'ready' | 'failed';
 }
 
-interface Pending {
-  clientMessageId: string;
-  body: string;
-  attachmentIds: string[];
-  alsoInConversation: boolean;
-  failed: boolean;
-}
+const draftKey = (body: string, replyToId: string | null) => `${body}|${replyToId ?? ''}`;
 
 /**
  * Writes and sends messages, with photos and files uploaded first. Each message keeps its client
  * message id on every retry, so the server stores it once.
+ *
+ * Phase 73: the draft is kept on the device on every change and on the server shortly after, so it
+ * survives closing the app and shows on other devices; messages wait in the device's outbox until
+ * the server has them.
  */
 export function Composer({
   conversationId,
@@ -43,19 +43,104 @@ export function Composer({
   onSaved: (entry: ConversationEntryResponse) => void;
   onError: (message: string | null) => void;
 }) {
-  const { api } = useSession();
+  const { api, realtime, store, outbox } = useSession();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const [draft, setDraft] = useState('');
+  const scope = draftScope(conversationId, threadRootId);
+  const [draft, setDraft] = useState(() => store?.draft(scope)?.body ?? '');
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [pending, setPending] = useState<Pending[]>([]);
   const [alsoInConversation, setAlsoInConversation] = useState(false);
   const [menu, setMenu] = useState(false);
   const limits = useRef<AttachmentLimitsResponse | null>(null);
+  const [, setStoreVersion] = useState(0);
+
+  useEffect(() => store?.subscribe(() => setStoreVersion((n) => n + 1)), [store]);
+
+  // ---- Draft ----------------------------------------------------------------------------------
+  // A reply target set on the web is kept with the draft; the app does not show or change it.
+  const replyToId = useRef<string | null>(store?.draft(scope)?.replyToId ?? null);
+  const typedHere = useRef(false);
+  /** The draft the server has; null while not known. */
+  const serverDraft = useRef<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftRetry, setDraftRetry] = useState(0);
 
   useEffect(() => {
-    setPending((list) => (list.some((m) => knownClientIds.has(m.clientMessageId)) ? list.filter((m) => !knownClientIds.has(m.clientMessageId)) : list));
-  }, [knownClientIds]);
+    if (!api || !store) return;
+    let current = true;
+    knockTwice.drafts(api).then(
+      (all) => {
+        if (!current) return;
+        const saved = all.find((d) => d.conversationId === conversationId && (d.threadRootId ?? null) === (threadRootId ?? null));
+        const local = store.draft(scope);
+        serverDraft.current = saved ? draftKey(saved.body, saved.replyToId) : draftKey('', null);
+        if (saved && (!local || local.synced || Date.parse(saved.updatedAtUtc) > local.savedAt)) {
+          // The server's draft is newer (typed on another device, or this one was already saved).
+          if (!typedHere.current) {
+            setDraft(saved.body);
+            replyToId.current = saved.replyToId;
+          }
+        } else if (!saved && local?.synced && !typedHere.current) {
+          // Saved earlier, since sent or cleared on another device.
+          setDraft('');
+          replyToId.current = null;
+        }
+        setDraftReady(true);
+      },
+      () => {
+        if (current) setDraftReady(true);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, store, conversationId, threadRootId, scope]);
+
+  useEffect(() => {
+    if (!draftReady || !api || !store) return;
+    const body = draft;
+    const reply = replyToId.current;
+    const key = draftKey(body, reply);
+    if (key === serverDraft.current) {
+      store.setDraft(scope, { body, replyToId: reply, synced: true });
+      return;
+    }
+    store.setDraft(scope, { body, replyToId: reply });
+    const timer = setTimeout(() => {
+      knockTwice.saveDraft(api, conversationId, { body, replyToId: reply, threadRootId: threadRootId ?? null }).then(
+        () => {
+          serverDraft.current = key;
+          store.setDraft(scope, { body, replyToId: reply, synced: true });
+        },
+        () => undefined, // tried again on the next change or when the connection is back
+      );
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [draft, draftReady, draftRetry, api, store, scope, conversationId, threadRootId]);
+
+  useEffect(() => realtime?.onReconnected(() => setDraftRetry((n) => n + 1)), [realtime]);
+
+  const changeDraft = (text: string) => {
+    typedHere.current = true;
+    setDraft(text);
+  };
+
+  // ---- Outbox ---------------------------------------------------------------------------------
+  const pending = (store?.outbox(conversationId) ?? []).filter((m) => (m.threadRootId ?? null) === (threadRootId ?? null));
+
+  // A message already in the timeline (its realtime event can come before the send call returns) is done.
+  useEffect(() => {
+    const known = (store?.outbox(conversationId) ?? []).filter((m) => knownClientIds.has(m.clientMessageId)).map((m) => m.clientMessageId);
+    if (known.length > 0) store?.remove(conversationId, known);
+  }, [knownClientIds, store, conversationId]);
+
+  useEffect(
+    () =>
+      outbox?.onDelivered((cid, entry) => {
+        if (cid === conversationId && (entry.threadRootId ?? null) === (threadRootId ?? null)) onSaved(entry);
+      }),
+    [outbox, conversationId, threadRootId, onSaved],
+  );
 
   const update = (key: string, change: Partial<Upload>) => setUploads((list) => list.map((u) => (u.key === key ? { ...u, ...change } : u)));
 
@@ -103,18 +188,14 @@ export function Composer({
     if (api && item.id && item.status !== 'failed') void knockTwice.discardUpload(api, item.id).catch(() => undefined);
   };
 
-  const deliver = async (message: Pending) => {
-    if (!api) return;
-    setPending((p) => p.map((m) => (m.clientMessageId === message.clientMessageId ? { ...m, failed: false } : m)));
-    try {
-      const saved = await knockTwice.send(api, conversationId, { ...message, threadRootId: threadRootId ?? null });
-      onSaved(saved);
-      setPending((p) => p.filter((m) => m.clientMessageId !== message.clientMessageId));
-      onError(null);
-    } catch (err) {
-      setPending((p) => p.map((m) => (m.clientMessageId === message.clientMessageId ? { ...m, failed: true } : m)));
-      onError(errorText(err));
-    }
+  /** A message that did not go out: try again or remove it. */
+  const unsent = (message: OutboxMessage) => {
+    const reason = message.permanent ? errorText(new ApiError('http', message.errorCode ? { code: message.errorCode } : {})) : t.waitingToSend;
+    Alert.alert(t.notSentTitle, reason, [
+      { text: t.cancel, style: 'cancel' },
+      { text: t.deleteMessage, style: 'destructive', onPress: () => store?.remove(conversationId, [message.clientMessageId]) },
+      { text: t.tryAgain, onPress: () => void outbox?.deliver(conversationId, message.clientMessageId) },
+    ]);
   };
 
   const busy = uploads.some((u) => u.status === 'uploading' || u.status === 'waiting');
@@ -122,12 +203,20 @@ export function Composer({
   const canSend = !busy && (draft.trim().length > 0 || ready.length > 0);
 
   const send = () => {
-    if (!canSend) return;
-    const message: Pending = { clientMessageId: newClientMessageId(), body: draft.trim(), attachmentIds: ready, alsoInConversation: !!threadRootId && alsoInConversation, failed: false };
+    if (!canSend || !outbox) return;
+    const body = draft.trim();
+    typedHere.current = true;
+    replyToId.current = null;
     setDraft('');
     setUploads((list) => list.filter((u) => u.status !== 'ready'));
-    setPending((p) => [...p, message]);
-    void deliver(message);
+    onError(null);
+    void outbox.send(conversationId, {
+      clientMessageId: newClientMessageId(),
+      body,
+      attachmentIds: ready,
+      threadRootId: threadRootId ?? null,
+      alsoInConversation: !!threadRootId && alsoInConversation,
+    });
   };
 
   return (
@@ -137,12 +226,12 @@ export function Composer({
           key={m.clientMessageId}
           accessibilityRole={m.failed ? 'button' : undefined}
           disabled={!m.failed}
-          onPress={() => void deliver(m)}
+          onPress={() => unsent(m)}
           style={{ alignSelf: 'flex-end', maxWidth: '85%', margin: 8, marginBottom: 0, padding: 10, borderRadius: 12, backgroundColor: palette.mine, opacity: 0.7 }}
         >
           {!!m.body && <Text style={{ color: palette.text }}>{m.body}</Text>}
           {m.attachmentIds.length > 0 && <Text style={{ color: palette.muted }}>📎 {m.attachmentIds.length}</Text>}
-          <Text style={{ color: m.failed ? palette.danger : palette.muted, fontSize: 12, marginTop: 4 }}>{m.failed ? t.notSent : t.sending}</Text>
+          <Text style={{ color: m.failed ? palette.danger : palette.muted, fontSize: 12, marginTop: 4 }}>{!m.failed ? t.sending : m.permanent ? t.notSent : t.waitingToSend}</Text>
         </Pressable>
       ))}
       {uploads.length > 0 && (
@@ -187,7 +276,7 @@ export function Composer({
           placeholder={t.messagePlaceholder}
           placeholderTextColor={palette.muted}
           value={draft}
-          onChangeText={setDraft}
+          onChangeText={changeDraft}
           multiline
           style={{ flex: 1, maxHeight: 120, borderWidth: 1, borderColor: palette.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, color: palette.text, backgroundColor: palette.surface }}
         />

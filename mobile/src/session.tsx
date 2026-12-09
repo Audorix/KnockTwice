@@ -1,9 +1,12 @@
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import type { CurrentUserResponse } from '@contracts';
 import { ApiClient } from './api/client';
 import { knockTwice } from './api/knockTwice';
 import { language } from './i18n';
+import { fileBacking, LocalStore, storeFileName } from './localStore';
+import { Outbox } from './outbox';
 import { Realtime } from './realtime/realtime';
 
 const serverKey = 'knocktwice.server';
@@ -14,6 +17,9 @@ interface Session {
   api: ApiClient | null;
   realtime: Realtime | null;
   user: CurrentUserResponse | null;
+  /** Drafts and unsent messages of the signed-in account, kept on the device. */
+  store: LocalStore | null;
+  outbox: Outbox | null;
   /** The server has a branding removal key: the copyright notice is hidden. */
   brandingRemoved: boolean;
   chooseServer: (address: string) => Promise<void>;
@@ -35,6 +41,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [brandingRemoved, setBrandingRemoved] = useState(false);
   const api = useMemo(() => (server ? new ApiClient(server, undefined, () => language) : null), [server]);
   const realtime = useMemo(() => (server && user ? new Realtime(server) : null), [server, user]);
+  const userId = user?.id ?? null;
+  const store = useMemo(() => (server && userId ? new LocalStore(fileBacking(storeFileName(server, userId))) : null), [server, userId]);
+  const outbox = useMemo(() => (store && api ? new Outbox(store, api) : null), [store, api]);
 
   useEffect(() => {
     void (async () => {
@@ -62,6 +71,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => void realtime.stop();
   }, [realtime]);
 
+  // Unsent messages go out again when the app starts, returns to the foreground or reconnects.
+  useEffect(() => {
+    if (!outbox) return;
+    void outbox.flush();
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void outbox.flush();
+    });
+    const offReconnect = realtime?.onReconnected(() => void outbox.flush());
+    return () => {
+      foreground.remove();
+      offReconnect?.();
+    };
+  }, [outbox, realtime]);
+
   const chooseServer = useCallback(async (address: string) => {
     await SecureStore.setItemAsync(serverKey, address);
     setUser(null);
@@ -81,12 +104,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (api) await knockTwice.signOut(api).catch(() => undefined);
+    store?.clear();
     setUser(null);
-  }, [api]);
+  }, [api, store]);
 
   const value = useMemo(
-    () => ({ ready, server, api, realtime, user, brandingRemoved, chooseServer, forgetServer, signIn, signOut }),
-    [ready, server, api, realtime, user, brandingRemoved, chooseServer, forgetServer, signIn, signOut],
+    () => ({ ready, server, api, realtime, user, store, outbox, brandingRemoved, chooseServer, forgetServer, signIn, signOut }),
+    [ready, server, api, realtime, user, store, outbox, brandingRemoved, chooseServer, forgetServer, signIn, signOut],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

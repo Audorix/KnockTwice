@@ -18,7 +18,20 @@ export interface BubbleActions {
 }
 
 /** One timeline entry: a message with its files, reactions and thread summary, or an event line. */
-export function MessageBubble({ entry, mine, userId, actions }: { entry: ConversationEntryResponse; mine: boolean; userId?: string; actions: BubbleActions }) {
+export function MessageBubble({
+  entry,
+  mine,
+  userId,
+  actions,
+  highlighted,
+}: {
+  entry: ConversationEntryResponse;
+  mine: boolean;
+  userId?: string;
+  actions: BubbleActions;
+  /** Opened from search or Activity: shown with a border for a few seconds. */
+  highlighted?: boolean;
+}) {
   const palette = usePalette();
   if (entry.kind !== 'message') {
     return <Text style={{ color: palette.muted, fontSize: 12, textAlign: 'center' }}>{describeEntry(entry, actions.conversationType)}</Text>;
@@ -34,7 +47,14 @@ export function MessageBubble({ entry, mine, userId, actions }: { entry: Convers
         disabled={deleted}
         onLongPress={() => actions.showActions(entry)}
         delayLongPress={350}
-        style={{ padding: 10, borderRadius: 12, backgroundColor: mine ? palette.mine : palette.surface, gap: 6 }}
+        style={{
+          padding: 10,
+          borderRadius: 12,
+          backgroundColor: mine ? palette.mine : palette.surface,
+          gap: 6,
+          borderWidth: 2,
+          borderColor: highlighted ? palette.primary : 'transparent',
+        }}
       >
         {!mine && <Text style={{ color: palette.primary, fontWeight: '700' }}>{entry.actor?.displayName ?? t.someone}</Text>}
         {entry.pinned && !deleted && <Text style={{ color: palette.muted, fontSize: 12 }}>📌 {t.pinned}</Text>}

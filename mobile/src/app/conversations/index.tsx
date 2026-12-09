@@ -1,22 +1,33 @@
-import { Redirect, Stack, router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Redirect, Stack, router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ConversationSummaryResponse } from '@contracts';
-import { knockTwice } from '@/api/knockTwice';
+import { conversationDrafts } from '@/activity';
+import { knockTwice, type DraftResponse } from '@/api/knockTwice';
 import { CopyrightNotice, ErrorText, LinkButton } from '@/components';
 import { errorText, formatTime, t } from '@/i18n';
 import { useSession } from '@/session';
 import { usePalette } from '@/theme';
 import { ConnectionBanner } from '@/realtime/ConnectionBanner';
 
-/** The conversation list, most recent first, kept current by realtime updates. */
+/**
+ * The conversation list, most recent first, kept current by realtime updates. Shows each
+ * conversation's draft and messages still waiting to be sent (Phase 73).
+ */
 export default function ConversationsScreen() {
-  const { api, realtime, user, signOut, brandingRemoved } = useSession();
+  const { api, realtime, user, store, outbox, signOut, brandingRemoved } = useSession();
   const palette = usePalette();
   const [items, setItems] = useState<ConversationSummaryResponse[] | null>(null);
+  const [serverDrafts, setServerDrafts] = useState<DraftResponse[]>([]);
+  const [mentions, setMentions] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [storeVersion, setStoreVersion] = useState(0);
+
+  useEffect(() => store?.subscribe(() => setStoreVersion((n) => n + 1)), [store]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const drafts = useMemo(() => conversationDrafts(serverDrafts, store), [serverDrafts, store, storeVersion]);
 
   const load = useCallback(async () => {
     if (!api) return;
@@ -27,11 +38,20 @@ export default function ConversationsScreen() {
     } catch (err) {
       setError(errorText(err));
     }
+    // Optional extras: a failure leaves the list as it is.
+    knockTwice.drafts(api).then(setServerDrafts, () => undefined);
+    knockTwice.unreadMentions(api).then(setMentions, () => undefined);
   }, [api]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // A message from the outbox went out (for example, when the app started again).
+  useEffect(() => outbox?.onDelivered(() => void load()), [outbox, load]);
+
+  // On opening and on coming back from a conversation (its draft and unread count changed).
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   useEffect(() => {
     if (!realtime) return;
@@ -46,6 +66,7 @@ export default function ConversationsScreen() {
   }, [realtime, load]);
 
   if (!user) return <Redirect href="/" />;
+  const unsent = (conversationId: string) => store?.outbox(conversationId).length ?? 0;
 
   return (
     <View style={{ flex: 1 }}>
@@ -56,6 +77,29 @@ export default function ConversationsScreen() {
         }}
       />
       <ConnectionBanner />
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.border }}>
+        <Pressable
+          accessibilityRole="search"
+          accessibilityLabel={t.search}
+          onPress={() => router.push('/search')}
+          style={{ flex: 1, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: palette.surface }}
+        >
+          <Text style={{ color: palette.muted }}>{t.searchPlaceholder}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={mentions > 0 ? `${t.activity}, ${mentions}` : t.activity}
+          onPress={() => router.push('/activity')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: palette.border }}
+        >
+          <Text style={{ color: palette.primary, fontWeight: '600' }}>{t.activity}</Text>
+          {mentions > 0 && (
+            <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: palette.primary, alignItems: 'center' }}>
+              <Text style={{ color: palette.onPrimary, fontSize: 12, fontWeight: '700' }}>{mentions}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
       {error && (
         <View style={{ padding: 12 }}>
           <ErrorText>{error}</ErrorText>
@@ -98,7 +142,18 @@ export default function ConversationsScreen() {
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 2 }}>
                 <Text numberOfLines={1} style={{ flex: 1, color: palette.muted }}>
-                  {item.lastMessage?.deleted ? t.deleted : item.lastMessage?.excerpt || (item.lastMessage ? t.fileOnly : '')}
+                  {unsent(item.id) > 0 ? (
+                    <Text style={{ color: palette.danger }}>{t.unsentCount(unsent(item.id))}</Text>
+                  ) : drafts.has(item.id) ? (
+                    <>
+                      <Text style={{ color: palette.danger, fontWeight: '600' }}>{t.draft}: </Text>
+                      {drafts.get(item.id)!.replace(/\s+/g, ' ')}
+                    </>
+                  ) : item.lastMessage?.deleted ? (
+                    t.deleted
+                  ) : (
+                    item.lastMessage?.excerpt || (item.lastMessage ? t.fileOnly : '')
+                  )}
                 </Text>
                 {item.unreadCount > 0 && (
                   <View style={{ minWidth: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: palette.primary, alignItems: 'center' }}>
