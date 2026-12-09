@@ -16,7 +16,7 @@ import { ConnectionBanner } from '@/realtime/ConnectionBanner';
  * conversation's draft and messages still waiting to be sent (Phase 73).
  */
 export default function ConversationsScreen() {
-  const { api, realtime, user, store, outbox, signOut, brandingRemoved } = useSession();
+  const { api, realtime, user, store, outbox, brandingRemoved } = useSession();
   const palette = usePalette();
   const [items, setItems] = useState<ConversationSummaryResponse[] | null>(null);
   const [serverDrafts, setServerDrafts] = useState<DraftResponse[]>([]);
@@ -73,7 +73,7 @@ export default function ConversationsScreen() {
       <Stack.Screen
         options={{
           title: t.chats,
-          headerRight: () => <LinkButton title={t.signOut} onPress={() => void signOut().then(() => router.replace('/sign-in'))} />,
+          headerRight: () => <LinkButton title={t.settings} onPress={() => router.push('/settings')} />,
         }}
       />
       <ConnectionBanner />

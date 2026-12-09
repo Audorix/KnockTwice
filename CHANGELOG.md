@@ -21,6 +21,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Push notifications in the mobile app (Phase 74).** After signing in, the phone registers with
+  the server, which sends new messages, mentions, assigned support cases and reminders through
+  Firebase Cloud Messaging (Android) or APNs (iOS) while the app is closed, with the same rules as
+  browser push: only while you are not connected, message text only when previews are on, nothing
+  during quiet hours. Tapping a notification opens the conversation, message or thread. A new
+  **Settings** screen has notifications on this phone, message previews, quiet hours and sign out.
+  The app closes its live connection in the background so notifications are sent. Each server
+  uses its own Firebase and Apple credentials (`Notifications:Fcm`, `Notifications:Apns`); without
+  them nothing is sent to phones. New endpoints: `GET` and `POST /api/v1/notifications/devices`,
+  `POST /api/v1/notifications/devices/remove`. Database migration `AddNativePushDevices`.
 - **Search, Activity, drafts and outbox in the mobile app (Phase 73).** **Search** finds messages
   and file names across your conversations, with All, Messages and Files, the matching words
   marked, and a tap that opens the message in its conversation (or its thread). **Activity** has

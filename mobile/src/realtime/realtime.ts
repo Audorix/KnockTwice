@@ -34,6 +34,7 @@ export class Realtime {
   private readonly statusListeners = new Set<(status: RealtimeStatus) => void>();
   private readonly reconnectListeners = new Set<() => void>();
   status: RealtimeStatus = 'disconnected';
+  private paused = false;
 
   constructor(
     private readonly baseUrl: string,
@@ -105,9 +106,31 @@ export class Realtime {
   async stop(): Promise<void> {
     const hub = this.hub;
     this.hub = null;
+    this.paused = false;
     this.joined.clear();
     if (hub) await hub.stop().catch(() => undefined);
     this.setStatus('disconnected');
+  }
+
+  /**
+   * The app went to the background: the connection closes, so the server counts the person as
+   * away and sends push notifications (Phase 74). Joined conversations are kept for {@link resume}.
+   */
+  async pause(): Promise<void> {
+    if (!this.hub) return;
+    const hub = this.hub;
+    this.hub = null;
+    this.paused = true;
+    await hub.stop().catch(() => undefined);
+    this.setStatus('disconnected');
+  }
+
+  /** Back in the foreground: connects again, and the screens reload what they show. */
+  async resume(): Promise<void> {
+    if (!this.paused) return;
+    this.paused = false;
+    await this.start();
+    if (this.status === 'connected') this.reconnectListeners.forEach((l) => l());
   }
 
   async join(conversationId: string): Promise<void> {

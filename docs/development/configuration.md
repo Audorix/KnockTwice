@@ -432,6 +432,26 @@ reminds you).
 Push needs HTTPS (or `localhost`) and the service worker at `/sw.js`, which the web build and the
 nginx configuration serve from the site root.
 
+Push to the mobile app (Phase 74) uses the same switch, previews and quiet hours. Each kind of
+phone needs its service's credentials; without them nothing is sent to those phones. Setup steps:
+[mobile app](../mobile.md#set-up-push-notifications).
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `Notifications:Fcm:ServiceAccountFile` | — | Android. Path to the Firebase project's service account key (JSON). Secret. |
+| `Notifications:Fcm:ServiceAccountJson` | — | Android. The same key's contents, for environment variables (`Notifications__Fcm__ServiceAccountJson`). Used when no file is set. Secret. |
+| `Notifications:Fcm:Endpoint` | `https://fcm.googleapis.com` | FCM HTTP v1 address. Change only for testing. |
+| `Notifications:Apns:KeyFile` | — | iOS. Path to the APNs authentication key (`AuthKey_<KeyId>.p8`). Secret. |
+| `Notifications:Apns:Key` | — | iOS. The key's text (PEM), used when no file is set. Secret. |
+| `Notifications:Apns:KeyId` / `TeamId` | — | iOS. The key's ID and the Apple developer team ID. Set together with the key. |
+| `Notifications:Apns:BundleId` | `com.audorix.knocktwice` | The app's bundle identifier (APNs topic). |
+| `Notifications:Apns:Sandbox` | `false` | `true` for apps installed from Xcode (development APNs). |
+| `Notifications:Apns:Endpoint` | — | Overrides the APNs address. Change only for testing. |
+
+A phone is registered for the sign-in it was registered with: signing out, or the session ending,
+stops it. Tokens the services report as no longer valid are removed, and so is a phone after 5
+failed sends in a row.
+
 ## Message search (Phase 14)
 
 | Key | Default | Notes |

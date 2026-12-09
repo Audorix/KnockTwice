@@ -1593,6 +1593,60 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Notifications.NativePushDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("failures");
+
+                    b.Property<DateTimeOffset?>("LastSuccessAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_success_at_utc");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("platform");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("token");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_native_push_devices");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_native_push_devices_token");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_native_push_devices_user_id");
+
+                    b.ToTable("native_push_devices", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_native_push_devices_platform", "platform IN ('android', 'ios')");
+                        });
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Notifications.PushSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3968,6 +4022,16 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_thread_follows_conversation_events_conversation_id_root_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Notifications.NativePushDevice", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_native_push_devices_users_user_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Notifications.PushSubscription", b =>

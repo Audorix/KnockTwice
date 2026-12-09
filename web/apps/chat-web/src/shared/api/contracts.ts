@@ -474,6 +474,11 @@ export interface UserPreferences {
   supportAssignmentAlerts?: boolean;
 }
 
+/** Phase 74: the phone platforms a server can push to (those it has FCM or APNs credentials for). */
+export interface NativePushConfigurationResponse {
+  platforms: ('android' | 'ios')[];
+}
+
 /** Phase 66: times are HH:mm in the IANA time zone (the browser's when saved). */
 export interface QuietHours {
   enabled: boolean;

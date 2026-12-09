@@ -9,6 +9,8 @@ import type {
   ConversationSummaryResponse,
   CurrentUserResponse,
   MentionPageResponse,
+  NativePushConfigurationResponse,
+  QuietHours,
   PinnedFileResponse,
   PinnedMessageResponse,
   ReactionResponse,
@@ -132,6 +134,17 @@ export const knockTwice = {
   unreadMentions: async (api: ApiClient) => (await api.get<{ unread: number }>('/api/v1/mentions/unread'))?.unread ?? 0,
 
   needsReply: async (api: ApiClient) => (await api.get<AwaitingReplyItemResponse[]>('/api/v1/activity/needs-reply')) ?? [],
+
+  // Push to this phone (Phase 74).
+  pushPlatforms: async (api: ApiClient) => (await api.get<NativePushConfigurationResponse>('/api/v1/notifications/devices'))?.platforms ?? [],
+
+  registerDevice: (api: ApiClient, platform: 'android' | 'ios', token: string) => api.send('POST', '/api/v1/notifications/devices', { platform, token }),
+
+  unregisterDevice: (api: ApiClient, platform: 'android' | 'ios', token: string) => api.send('POST', '/api/v1/notifications/devices/remove', { platform, token }),
+
+  /** Quiet hours and previews (Phases 15 and 66); returns the updated user. */
+  savePreferences: async (api: ApiClient, change: { quietHours?: QuietHours; notificationPreviews?: boolean }) =>
+    (await api.send<CurrentUserResponse>('PUT', '/api/v1/users/me/preferences', change))!,
 
   /** Marks what you were sent, up to the sequence, as answered without a reply. */
   markReplyDone: (api: ApiClient, conversationId: string, sequence: number) =>

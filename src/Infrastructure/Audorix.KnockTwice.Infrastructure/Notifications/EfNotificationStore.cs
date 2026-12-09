@@ -72,5 +72,15 @@ internal sealed class EfNotificationStore(ChatXDbContext db) : INotificationStor
 
     public void Remove(PushSubscription subscription) => db.PushSubscriptions.Remove(subscription);
 
+    public async Task<IReadOnlyList<NativePushDevice>> ListDevicesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        await db.NativePushDevices.Where(d => userIds.Contains(d.UserId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<NativePushDevice?> FindDeviceAsync(string token, CancellationToken cancellationToken) =>
+        db.NativePushDevices.SingleOrDefaultAsync(d => d.Token == token, cancellationToken);
+
+    public void Add(NativePushDevice device) => db.NativePushDevices.Add(device);
+
+    public void Remove(NativePushDevice device) => db.NativePushDevices.Remove(device);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

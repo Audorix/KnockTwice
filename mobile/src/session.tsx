@@ -7,6 +7,7 @@ import { knockTwice } from './api/knockTwice';
 import { language } from './i18n';
 import { fileBacking, LocalStore, storeFileName } from './localStore';
 import { Outbox } from './outbox';
+import { forgetDevice, onTokenChange, syncPush, type PushState } from './push';
 import { Realtime } from './realtime/realtime';
 
 const serverKey = 'knocktwice.server';
@@ -20,6 +21,11 @@ interface Session {
   /** Drafts and unsent messages of the signed-in account, kept on the device. */
   store: LocalStore | null;
   outbox: Outbox | null;
+  /** Push notifications on this phone (Phase 74); null until checked after signing in. */
+  push: PushState | null;
+  setPush: (state: PushState) => void;
+  /** Replaces the signed-in user after changing preferences. */
+  setUser: (user: CurrentUserResponse) => void;
   /** The server has a branding removal key: the copyright notice is hidden. */
   brandingRemoved: boolean;
   chooseServer: (address: string) => Promise<void>;
@@ -39,6 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [server, setServer] = useState<string | null>(null);
   const [user, setUser] = useState<CurrentUserResponse | null>(null);
   const [brandingRemoved, setBrandingRemoved] = useState(false);
+  const [push, setPush] = useState<PushState | null>(null);
   const api = useMemo(() => (server ? new ApiClient(server, undefined, () => language) : null), [server]);
   const realtime = useMemo(() => (server && user ? new Realtime(server) : null), [server, user]);
   const userId = user?.id ?? null;
@@ -72,11 +79,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [realtime]);
 
   // Unsent messages go out again when the app starts, returns to the foreground or reconnects.
+  // In the background the live connection closes, so the server sends push notifications instead.
   useEffect(() => {
     if (!outbox) return;
     void outbox.flush();
     const foreground = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void outbox.flush();
+      if (state === 'active') {
+        void realtime?.resume();
+        void outbox.flush();
+      } else if (state === 'background') {
+        void realtime?.pause();
+      }
     });
     const offReconnect = realtime?.onReconnected(() => void outbox.flush());
     return () => {
@@ -84,6 +97,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       offReconnect?.();
     };
   }, [outbox, realtime]);
+
+  // Push: registered after signing in (asking for permission the first time), and again when the token changes.
+  useEffect(() => {
+    if (!api || !server || !userId) {
+      setPush(null);
+      return;
+    }
+    let current = true;
+    syncPush(api, server, userId).then(
+      (state) => current && setPush(state),
+      () => current && setPush(null), // offline: checked again on the next start
+    );
+    const offToken = onTokenChange(api, server, userId);
+    return () => {
+      current = false;
+      offToken();
+    };
+  }, [api, server, userId]);
 
   const chooseServer = useCallback(async (address: string) => {
     await SecureStore.setItemAsync(serverKey, address);
@@ -103,14 +134,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [api]);
 
   const signOut = useCallback(async () => {
-    if (api) await knockTwice.signOut(api).catch(() => undefined);
+    if (api) {
+      await forgetDevice(api);
+      await knockTwice.signOut(api).catch(() => undefined);
+    }
     store?.clear();
     setUser(null);
   }, [api, store]);
 
   const value = useMemo(
-    () => ({ ready, server, api, realtime, user, store, outbox, brandingRemoved, chooseServer, forgetServer, signIn, signOut }),
-    [ready, server, api, realtime, user, store, outbox, brandingRemoved, chooseServer, forgetServer, signIn, signOut],
+    () => ({ ready, server, api, realtime, user, store, outbox, push, setPush, setUser, brandingRemoved, chooseServer, forgetServer, signIn, signOut }),
+    [ready, server, api, realtime, user, store, outbox, push, brandingRemoved, chooseServer, forgetServer, signIn, signOut],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

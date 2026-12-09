@@ -38,6 +38,12 @@ public sealed class NotificationSettings
     /// <summary>The "subject" of VAPID (RFC 8292): a mailto: or https: contact for push services. Defaults to App:PublicBaseUrl.</summary>
     public string? PushContact { get; set; }
 
+    /// <summary>Phase 74: push to the Android app through Firebase Cloud Messaging.</summary>
+    public FcmSettings Fcm { get; set; } = new();
+
+    /// <summary>Phase 74: push to the iOS app through the Apple Push Notification service.</summary>
+    public ApnsSettings Apns { get; set; } = new();
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
@@ -60,6 +66,101 @@ public sealed class NotificationSettings
             && !PushContact.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
             errors.Add("Notifications:PushContact must be a mailto: or https: URL.");
+        }
+
+        errors.AddRange(Fcm.Validate());
+        errors.AddRange(Apns.Validate());
+        return errors;
+    }
+}
+
+/// <summary>
+/// Firebase Cloud Messaging (HTTP v1 API) for the Android app, bound from <c>Notifications:Fcm</c>.
+/// The service account key comes from the Firebase project the app was built with; without one,
+/// Android phones get no push.
+/// </summary>
+public sealed class FcmSettings
+{
+    /// <summary>Path to the service account key file (JSON) downloaded from the Firebase console.</summary>
+    public string? ServiceAccountFile { get; set; }
+
+    /// <summary>The same key as JSON text (for secrets stores); used when no file is set.</summary>
+    public string? ServiceAccountJson { get; set; }
+
+    /// <summary>The FCM API address (changed only for tests).</summary>
+    public string Endpoint { get; set; } = "https://fcm.googleapis.com";
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(ServiceAccountFile) || !string.IsNullOrWhiteSpace(ServiceAccountJson);
+
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (!string.IsNullOrWhiteSpace(ServiceAccountFile) && !File.Exists(ServiceAccountFile))
+        {
+            errors.Add("Notifications:Fcm:ServiceAccountFile does not exist.");
+        }
+
+        if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)
+        {
+            errors.Add("Notifications:Fcm:Endpoint must be an https URL.");
+        }
+
+        return errors;
+    }
+}
+
+/// <summary>
+/// The Apple Push Notification service (token-based authentication) for the iOS app, bound from
+/// <c>Notifications:Apns</c>. The key (.p8), its id and the team id come from the Apple developer
+/// account the app is signed with.
+/// </summary>
+public sealed class ApnsSettings
+{
+    /// <summary>Path to the authentication key (.p8) from the Apple developer account.</summary>
+    public string? KeyFile { get; set; }
+
+    /// <summary>The same key as PEM text (for secrets stores); used when no file is set.</summary>
+    public string? Key { get; set; }
+
+    public string? KeyId { get; set; }
+
+    public string? TeamId { get; set; }
+
+    /// <summary>The app's bundle identifier (the APNs topic).</summary>
+    public string BundleId { get; set; } = "com.audorix.knocktwice";
+
+    /// <summary>Use the development service (apps installed from Xcode) instead of production.</summary>
+    public bool Sandbox { get; set; }
+
+    /// <summary>Overrides the service address (only for tests).</summary>
+    public string? Endpoint { get; set; }
+
+    public bool IsConfigured => (!string.IsNullOrWhiteSpace(KeyFile) || !string.IsNullOrWhiteSpace(Key)) && !string.IsNullOrWhiteSpace(KeyId) && !string.IsNullOrWhiteSpace(TeamId);
+
+    public string ServiceUrl => !string.IsNullOrWhiteSpace(Endpoint) ? Endpoint.TrimEnd('/') : Sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
+
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        var anyKey = !string.IsNullOrWhiteSpace(KeyFile) || !string.IsNullOrWhiteSpace(Key);
+        if ((anyKey || !string.IsNullOrWhiteSpace(KeyId) || !string.IsNullOrWhiteSpace(TeamId)) && !IsConfigured)
+        {
+            errors.Add("Notifications:Apns needs KeyFile (or Key), KeyId and TeamId together.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(KeyFile) && !File.Exists(KeyFile))
+        {
+            errors.Add("Notifications:Apns:KeyFile does not exist.");
+        }
+
+        if (string.IsNullOrWhiteSpace(BundleId))
+        {
+            errors.Add("Notifications:Apns:BundleId is required.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(Endpoint) && (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps))
+        {
+            errors.Add("Notifications:Apns:Endpoint must be an https URL.");
         }
 
         return errors;
@@ -98,6 +199,15 @@ public interface INotificationStore
 
     void Remove(PushSubscription subscription);
 
+    /// <summary>Phase 74: phones of these people registered for push.</summary>
+    Task<IReadOnlyList<NativePushDevice>> ListDevicesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    Task<NativePushDevice?> FindDeviceAsync(string token, CancellationToken cancellationToken);
+
+    void Add(NativePushDevice device);
+
+    void Remove(NativePushDevice device);
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
 
@@ -121,7 +231,22 @@ public interface IWebPushSender
     Task<PushOutcome> SendAsync(PushSubscription subscription, string payload, CancellationToken cancellationToken);
 }
 
-/// <summary>What a push notification shows (the service worker renders it).</summary>
+/// <summary>
+/// Phase 74: push to the mobile app through Firebase Cloud Messaging (Android) and the Apple Push
+/// Notification service (iOS), with the credentials in <see cref="NotificationSettings"/>.
+/// </summary>
+public interface INativePushSender
+{
+    /// <summary>Whether this server can push to phones of the platform (its credentials are set).</summary>
+    bool Supports(string platform);
+
+    Task<PushOutcome> SendAsync(NativePushDevice device, PushPayload payload, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What a push notification shows (the service worker or the phone renders it). <paramref name="Url"/>
+/// is the web app path to open; <paramref name="Tag"/> groups notifications (one per conversation).
+/// </summary>
 public sealed record PushPayload(string Title, string Body, string Url, string Tag);
 
 public sealed record NotificationRunResult(int Emails, int Pushes)
@@ -145,6 +270,7 @@ public sealed class NotificationService(
     IEmailSender email,
     NotificationEmailComposer composer,
     IWebPushSender push,
+    INativePushSender native,
     PresenceDirectory presence,
     Sessions.ISessionStore sessions,
     TimeProvider time,
@@ -320,13 +446,12 @@ public sealed class NotificationService(
 
         var online = await presence.OnlineAmongAsync(everyone, cancellationToken).ConfigureAwait(false);
         var offline = everyone.Where(id => !online.Contains(id)).ToList();
-        var subscriptions = offline.Count == 0 ? [] : await store.ListSubscriptionsAsync(offline, cancellationToken).ConfigureAwait(false);
-        if (subscriptions.Count == 0)
+        var byUser = await TargetsAsync(offline, cancellationToken).ConfigureAwait(false);
+        if (byUser.Count == 0)
         {
             return 0;
         }
 
-        var byUser = subscriptions.GroupBy(s => s.UserId).ToDictionary(g => g.Key, g => g.ToList());
         var authors = await directory.GetSummariesAsync(plans.Select(p => p.Entry.ActorUserId).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
         var sent = 0;
         foreach (var (conversation, entry, candidates) in plans)
@@ -340,8 +465,7 @@ public sealed class NotificationService(
                     continue;
                 }
 
-                var payload = JsonSerializer.Serialize(BuildPayload(conversation, entry, authorName, profile), PayloadJson);
-                sent += await DeliverAsync(byUser[userId], payload, cancellationToken).ConfigureAwait(false);
+                sent += await DeliverAsync(byUser[userId], BuildPayload(conversation, entry, authorName, profile), cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -349,21 +473,42 @@ public sealed class NotificationService(
         return sent;
     }
 
-    /// <summary>Sends one payload to the browsers of one person; drops subscriptions that ended. The caller saves.</summary>
-    private async Task<int> DeliverAsync(IEnumerable<PushSubscription> subscriptions, string payload, CancellationToken cancellationToken)
+    /// <summary>Where one person's notifications go: browsers (Web Push) and phones (Phase 74).</summary>
+    private sealed record PushTargets(List<PushSubscription> Browsers, List<NativePushDevice> Phones);
+
+    private async Task<Dictionary<Guid, PushTargets>> TargetsAsync(List<Guid> userIds, CancellationToken cancellationToken)
     {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        var browsers = await store.ListSubscriptionsAsync(userIds, cancellationToken).ConfigureAwait(false);
+        var phones = await store.ListDevicesAsync(userIds, cancellationToken).ConfigureAwait(false);
+        return browsers.Select(b => b.UserId).Concat(phones.Select(p => p.UserId)).Distinct()
+            .ToDictionary(id => id, id => new PushTargets(browsers.Where(b => b.UserId == id).ToList(), phones.Where(p => p.UserId == id).ToList()));
+    }
+
+    /// <summary>Sends one notification to the browsers and phones of one person; drops those whose sign-in or token ended. The caller saves.</summary>
+    private async Task<int> DeliverAsync(PushTargets? targets, PushPayload payload, CancellationToken cancellationToken)
+    {
+        if (targets is null)
+        {
+            return 0;
+        }
+
+        var json = JsonSerializer.Serialize(payload, PayloadJson);
         var sent = 0;
-        foreach (var subscription in subscriptions)
+        foreach (var subscription in targets.Browsers)
         {
             // The browser's sign-in ended (signed out, revoked or expired): it gets nothing more.
-            if (await sessions.FindAsync(subscription.SessionId, cancellationToken).ConfigureAwait(false) is not { } session
-                || session.UserId != subscription.UserId || !session.IsActive(time.GetUtcNow()))
+            if (!await SessionActiveAsync(subscription.SessionId, subscription.UserId, cancellationToken).ConfigureAwait(false))
             {
                 store.Remove(subscription);
                 continue;
             }
 
-            switch (await push.SendAsync(subscription, payload, cancellationToken).ConfigureAwait(false))
+            switch (await push.SendAsync(subscription, json, cancellationToken).ConfigureAwait(false))
             {
                 case PushOutcome.Delivered:
                     subscription.Delivered(time.GetUtcNow());
@@ -382,8 +527,44 @@ public sealed class NotificationService(
             }
         }
 
+        foreach (var phone in targets.Phones)
+        {
+            if (!native.Supports(phone.Platform))
+            {
+                continue; // this server has no credentials for the platform (kept for when it does)
+            }
+
+            if (!await SessionActiveAsync(phone.SessionId, phone.UserId, cancellationToken).ConfigureAwait(false))
+            {
+                store.Remove(phone);
+                continue;
+            }
+
+            switch (await native.SendAsync(phone, payload, cancellationToken).ConfigureAwait(false))
+            {
+                case PushOutcome.Delivered:
+                    phone.Delivered(time.GetUtcNow());
+                    sent++;
+                    break;
+                case PushOutcome.Gone:
+                    store.Remove(phone);
+                    break;
+                default:
+                    if (phone.Failed())
+                    {
+                        store.Remove(phone);
+                    }
+
+                    break;
+            }
+        }
+
         return sent;
     }
+
+    private async Task<bool> SessionActiveAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken) =>
+        await sessions.FindAsync(sessionId, cancellationToken).ConfigureAwait(false) is { } session
+        && session.UserId == userId && session.IsActive(time.GetUtcNow());
 
     // ---- Support assignments (Phase 66) ---------------------------------------------------------
 
@@ -421,8 +602,8 @@ public sealed class NotificationService(
                 conversation.Title ?? (spanish ? "Chat del sitio web" : "Website chat"),
                 $"/support?org={conversation.OrganizationId}&id={conversation.Id}",
                 $"support-{conversation.Id}");
-            sent += await DeliverAsync(await store.ListSubscriptionsAsync([assignee], cancellationToken).ConfigureAwait(false),
-                JsonSerializer.Serialize(payload, PayloadJson), cancellationToken).ConfigureAwait(false);
+            sent += await DeliverAsync((await TargetsAsync([assignee], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(assignee), payload, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         if (sent > 0)
@@ -472,8 +653,8 @@ public sealed class NotificationService(
                 text is null ? (spanish ? $"Mensaje de {authorName}" : $"Message from {authorName}") : $"{authorName}: {text}",
                 "/" + path,
                 $"reminder-{entry.Id}");
-            await DeliverAsync(await store.ListSubscriptionsAsync([userId], cancellationToken).ConfigureAwait(false),
-                JsonSerializer.Serialize(payload, PayloadJson), cancellationToken).ConfigureAwait(false);
+            await DeliverAsync((await TargetsAsync([userId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(userId), payload, cancellationToken)
+                .ConfigureAwait(false);
             await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -548,6 +729,69 @@ public sealed class NotificationService(
         }
 
         await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---- Phones (Phase 74) ----------------------------------------------------------------------
+
+    /// <summary>The platforms this server can push to (<c>android</c>, <c>ios</c>): those with credentials, while push is on.</summary>
+    public IReadOnlyList<string> NativePlatforms() => settings.Value.PushEnabled
+        ? new[] { NativePushDevice.Android, NativePushDevice.Ios }.Where(native.Supports).ToList()
+        : [];
+
+    /// <summary>
+    /// Registers the caller's phone. The same token registered again (signed in again, or as
+    /// someone else on a shared phone) moves to the new sign-in. Allowed even while this server
+    /// has no credentials for the platform, so phones are ready once they are set.
+    /// </summary>
+    public async Task RegisterDeviceAsync(Guid userId, Guid sessionId, string? platform, string? token, CancellationToken cancellationToken)
+    {
+        if (!settings.Value.PushEnabled)
+        {
+            throw new FeatureDisabledException("push_disabled");
+        }
+
+        string kind;
+        string value;
+        try
+        {
+            kind = NativePushDevice.NormalizePlatform(platform);
+            value = NativePushDevice.ValidToken(kind, token);
+        }
+        catch (Domain.DomainRuleException ex)
+        {
+            throw new RequestValidationException(ex.Code == "push_platform_invalid" ? "platform" : "token", ex.Code);
+        }
+
+        if (await store.FindDeviceAsync(value, cancellationToken).ConfigureAwait(false) is { } existing)
+        {
+            existing.Renew(userId, sessionId);
+        }
+        else
+        {
+            store.Add(NativePushDevice.Create(Guid.CreateVersion7(time.GetUtcNow()), userId, sessionId, kind, value, time.GetUtcNow()));
+        }
+
+        await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Stops push to the caller's phone (unknown tokens and other people's phones are ignored).</summary>
+    public async Task UnregisterDeviceAsync(Guid userId, string? platform, string? token, CancellationToken cancellationToken)
+    {
+        string value;
+        try
+        {
+            value = NativePushDevice.ValidToken(NativePushDevice.NormalizePlatform(platform), token);
+        }
+        catch (Domain.DomainRuleException)
+        {
+            return;
+        }
+
+        if (await store.FindDeviceAsync(value, cancellationToken).ConfigureAwait(false) is { } device && device.UserId == userId)
+        {
+            store.Remove(device);
+            await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Removes this browser's subscription if it belongs to the caller (unknown endpoints are ignored).</summary>

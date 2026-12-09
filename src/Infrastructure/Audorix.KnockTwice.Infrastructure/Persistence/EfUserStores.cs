@@ -72,6 +72,7 @@ internal sealed class EfSessionStore(ChatXDbContext db) : ISessionStore
         foreach (var chunk in closed.Chunk(500))
         {
             await db.PushSubscriptions.Where(p => chunk.Contains(p.SessionId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            await db.NativePushDevices.Where(p => chunk.Contains(p.SessionId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             deleted += await db.UserSessions.Where(s => chunk.Contains(s.Id)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
         }
 

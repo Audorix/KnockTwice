@@ -80,6 +80,14 @@ public static class DependencyInjection
         services.AddScoped<Application.Notifications.INotificationStore, Notifications.EfNotificationStore>();
         services.AddScoped<Application.Notifications.IWebPushSender, Notifications.WebPushSender>();
         services.AddHttpClient(Notifications.WebPushSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
+        // Phase 74: push to the mobile app (FCM for Android, APNs over HTTP/2 for iOS).
+        services.AddSingleton<Application.Notifications.INativePushSender, Notifications.NativePushSender>();
+        services.AddHttpClient(Notifications.NativePushSender.FcmClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient(Notifications.NativePushSender.ApnsClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestVersion = System.Net.HttpVersion.Version20;
+        });
         services.AddScoped<Application.Organizations.IOrganizationRemoval, EfOrganizationRemoval>();
         services.AddScoped<Application.Administration.IMessageRetentionStore, EfMessageRetentionStore>();
         services.AddScoped<Application.Widgets.IVisitorAccounts, IdentityVisitorAccounts>();

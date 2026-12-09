@@ -63,3 +63,17 @@ internal sealed class PushSubscriptionConfiguration : IEntityTypeConfiguration<P
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class NativePushDeviceConfiguration : IEntityTypeConfiguration<NativePushDevice>
+{
+    public void Configure(EntityTypeBuilder<NativePushDevice> builder)
+    {
+        builder.ToTable("native_push_devices", t => t.HasCheckConstraint("ck_native_push_devices_platform", "platform IN ('android', 'ios')"));
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.Platform).HasMaxLength(10).IsRequired();
+        builder.Property(d => d.Token).HasMaxLength(NativePushDevice.TokenMaxLength).IsRequired();
+        builder.HasIndex(d => d.Token).IsUnique();
+        builder.HasIndex(d => d.UserId);
+        builder.HasOne<ChatXUser>().WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

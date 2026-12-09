@@ -62,7 +62,59 @@ Search, Activity, drafts and outbox (Phase 73):
 - Drafts and unsent messages are kept in one file per server and account in the app's documents
   folder, and deleted when you sign out.
 
-Native push notifications follow in the next phase (see the [roadmap](../ROADMAP.md)).
+Notifications and settings (Phase 74):
+
+- **Notifications.** After signing in, the app asks for permission to show notifications and
+  registers the phone with the server. While the app is closed or in the background, new
+  messages, mentions, support cases assigned to you and reminders arrive as notifications, with the
+  same rules as in the browser: only while you are not connected, without the message text when
+  **Show message text** is off, and not during quiet hours. Tapping one opens the conversation, the
+  message or the thread. A conversation's notifications replace each other instead of piling up.
+- **Settings** (top right of the chat list) has **Notifications on this phone**, **Show message
+  text**, **Quiet hours** (from and to, in the phone's time zone; saved on the server, so they also
+  apply to the browser) and **Sign out**. Signing out stops notifications to the phone.
+- When notifications cannot work, Settings says why: switched off for the app in the phone's
+  settings (with a button to open them), the server has no credentials for this kind of phone, or
+  the app was built without a Firebase configuration.
+
+### Set up push notifications
+
+Each server sends to phones directly, with its own credentials: Firebase Cloud Messaging (FCM)
+for Android and the Apple Push Notification service (APNs) for iOS. The app and the server must
+use the same Firebase project and Apple team. Without credentials the server sends nothing to
+phones of that kind, and everything else works as before.
+
+**Android (Firebase Cloud Messaging)**
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project (Analytics
+   is not needed) and add an Android app with the package name `com.audorix.knocktwice`.
+2. Download `google-services.json`. Keep it out of the repository. Build the app with it:
+
+   ```powershell
+   $env:KNOCKTWICE_GOOGLE_SERVICES_FILE = 'C:\secrets\google-services.json'
+   npx expo prebuild --platform android --clean
+   ```
+
+   Without this variable the app builds and runs, and Settings says notifications are not
+   available in this version.
+3. In **Project settings → Service accounts**, generate a new private key (a JSON file). Give it to
+   the server as `Notifications:Fcm:ServiceAccountFile` (a path the server can read) or the
+   contents as `Notifications:Fcm:ServiceAccountJson` (environment variable
+   `Notifications__Fcm__ServiceAccountJson`). It is a secret.
+
+**iOS (APNs)**
+
+1. In the Apple Developer account, **Certificates, Identifiers & Profiles → Keys**, create a key
+   with the Apple Push Notifications service enabled. Download the `.p8` file (only once) and note
+   its Key ID and your Team ID.
+2. Turn on the Push Notifications capability for the identifier `com.audorix.knocktwice`.
+3. Configure the server: `Notifications:Apns:KeyFile` (or the key's text in `Notifications:Apns:Key`),
+   `Notifications:Apns:KeyId` and `Notifications:Apns:TeamId`. Apps installed from Xcode use the
+   sandbox: build them with `KNOCKTWICE_APNS_ENV=development` and set `Notifications:Apns:Sandbox`
+   to `true` on the server they use.
+
+`GET /api/v1/notifications/devices` lists the platforms a server can push to. See
+[configuration](development/configuration.md#notifications-phase-15) for every setting.
 
 ## How it connects
 
@@ -97,6 +149,9 @@ Install `cmake/3.31.6` with the SDK manager and add
 `cmake.dir=C:/Users/<you>/AppData/Local/Android/Sdk/cmake/3.31.6` to
 `mobile/android/local.properties` after each `prebuild --clean`. Without it the build stops with
 "Filename longer than 260 characters". macOS and Linux need neither.
+
+Phones in the emulator receive FCM notifications only with a Google Play system image and a
+build made with `KNOCKTWICE_GOOGLE_SERVICES_FILE` (see above).
 
 Run it against a server on your computer, in the Android emulator or on a phone on the same network:
 

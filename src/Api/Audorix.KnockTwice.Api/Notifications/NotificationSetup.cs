@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace Audorix.KnockTwice.Api.Notifications;
 
-/// <summary>Notifications (Phase 15): push subscription endpoints and the dispatcher.</summary>
+/// <summary>Notifications (Phase 15): push subscription endpoints (browsers, and phones since Phase 74) and the dispatcher.</summary>
 internal static class NotificationSetup
 {
     public static IServiceCollection AddChatXNotificationDispatch(this IServiceCollection services)
@@ -32,6 +32,21 @@ internal static class NotificationSetup
             await notifications.UnsubscribeAsync(http.User.RequireUserId(), request.Endpoint, ct);
             return TypedResults.NoContent();
         }).WithSummary("Stops push notifications to this browser.");
+
+        // Phase 74: phones running the Knock Twice app.
+        var devices = v1.MapGroup("/notifications/devices").RequireAuthorization().WithTags("Notifications");
+        devices.MapGet(string.Empty, (NotificationService notifications) => TypedResults.Ok(new NativePushConfigurationResponse(notifications.NativePlatforms())))
+            .WithSummary("The phone platforms this server can push to (android, ios).");
+        devices.MapPost(string.Empty, async (NativePushDeviceRequest request, HttpContext http, NotificationService notifications, CancellationToken ct) =>
+        {
+            await notifications.RegisterDeviceAsync(http.User.RequireUserId(), http.User.RequireSessionId(), request.Platform, request.Token, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Registers this phone for push notifications. Push stops when this sign-in ends.");
+        devices.MapPost("/remove", async (NativePushDeviceRequest request, HttpContext http, NotificationService notifications, CancellationToken ct) =>
+        {
+            await notifications.UnregisterDeviceAsync(http.User.RequireUserId(), request.Platform, request.Token, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Stops push notifications to this phone.");
         return v1;
     }
 }

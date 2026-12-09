@@ -6,8 +6,15 @@ import type { ExpoConfig } from 'expo/config';
  *
  * Plain http:// servers are refused by Android unless the build is made with
  * KNOCKTWICE_ALLOW_HTTP=1 (local development against a server on the LAN or the emulator host).
+ *
+ * Push notifications (Phase 74): Android needs the Firebase project's google-services.json, given
+ * as KNOCKTWICE_GOOGLE_SERVICES_FILE (kept out of the repository). Without it the app builds and
+ * runs, and says that notifications are not available in this build. iOS uses the production
+ * APNs environment unless KNOCKTWICE_APNS_ENV=development (apps installed from Xcode).
  */
 const allowHttp = process.env.KNOCKTWICE_ALLOW_HTTP === '1';
+const googleServicesFile = process.env.KNOCKTWICE_GOOGLE_SERVICES_FILE || undefined;
+const apnsEnvironment = process.env.KNOCKTWICE_APNS_ENV === 'development' ? 'development' : 'production';
 
 const config: ExpoConfig = {
   name: 'Knock Twice',
@@ -26,12 +33,15 @@ const config: ExpoConfig = {
     versionCode: 1,
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0f766e' },
     predictiveBackGestureEnabled: false,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   plugins: [
     'expo-router',
     'expo-secure-store',
     // Photos come from the system picker; the app never uses the camera or microphone.
     ['expo-image-picker', { photosPermission: 'Knock Twice opens your photos so you can send them in a chat.', cameraPermission: false, microphonePermission: false }],
+    // White silhouette for the status bar; notifications open the conversation they are about.
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: '#0f766e', mode: apnsEnvironment }],
     ['expo-build-properties', { android: { usesCleartextTraffic: allowHttp } }],
   ],
 };
