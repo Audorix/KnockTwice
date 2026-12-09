@@ -227,7 +227,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 67 | Audio and video: file types, range requests on every storage provider, inline playback with a download fallback | **Done** |
 | 68 | Conversation gallery: image previews, a media grid, links back to the source message | **Done** |
 | 69 | Voice notes with a preview before sending | **Done** |
-| 70 | Saved search filters | Planned |
+| 70 | Saved search filters | **Done** |
 | 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | Planned |
 
 ## Release 4: Partner collaboration and data control

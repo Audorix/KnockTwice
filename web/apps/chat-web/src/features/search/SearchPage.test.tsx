@@ -147,3 +147,125 @@ describe('Search (Phase 14)', () => {
     window.history.replaceState(null, '', '/');
   });
 });
+
+describe('Saved searches (Phase 70)', () => {
+  beforeAll(async () => {
+    await initI18n();
+  });
+
+  beforeEach(async () => {
+    resetCsrfToken();
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saves the current search, runs a saved one with its filters, and removes one', async () => {
+    window.history.replaceState(null, '', '/search?q=invoice');
+    const requests: string[] = [];
+    const invoices = {
+      id: 's1', name: 'Invoices in Trip', query: 'invoice', conversationId: 'c2', senderId: null, fromDate: '2026-11-01', toDate: null,
+      scope: 'files', order: 'oldest', updatedAtUtc: '2026-12-01T10:00:00Z',
+    };
+    const empty = () => json(200, { items: [], nextCursor: null, counts: { total: 0, withFiles: 0 } });
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, ana),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/contacts': () => json(200, []),
+      'GET /api/v1/conversations': () => json(200, [conversation('c1', 'Presupuestos 2026'), conversation('c2', 'Trip')]),
+      'GET /api/v1/conversations/c2': () => json(200, { conversation: conversation('c2', 'Trip'), description: null, participants: [{ user: ana }, { user: ben }] }),
+      'GET /api/v1/search/saved': () => json(200, [invoices]),
+      'GET /api/v1/search?q=invoice': () => {
+        requests.push('plain');
+        return empty();
+      },
+      [`GET /api/v1/search?q=invoice&conversationId=c2&from=${encodeURIComponent(new Date('2026-11-01T00:00:00').toISOString())}&hasFiles=true&order=oldest`]: () => {
+        requests.push('saved filters');
+        return empty();
+      },
+      'POST /api/v1/search/saved': (init) => {
+        requests.push(`create ${String(init?.body)}`);
+        return json(201, { ...invoices, id: 's2', name: 'All invoices', conversationId: null, fromDate: null, scope: 'all', order: 'newest' });
+      },
+      'PUT /api/v1/search/saved/s1': (init) => {
+        requests.push(`replace ${String(init?.body)}`);
+        return json(200, { ...invoices, conversationId: null, fromDate: null, scope: 'all', order: 'newest' });
+      },
+      'DELETE /api/v1/search/saved/s1': () => {
+        requests.push('delete');
+        return new Response(null, { status: 204 });
+      },
+    });
+    const actor = userEvent.setup();
+    render(<AuthProvider><SearchPage /></AuthProvider>);
+
+    const group = await screen.findByRole('group', { name: 'Saved searches' });
+    const savedChip = await within(group).findByRole('button', { name: 'Invoices in Trip' });
+    expect(savedChip).toHaveAttribute('aria-pressed', 'false');
+    await vi.waitFor(() => expect(requests).toContain('plain'));
+
+    // Save the current search under a new name.
+    await actor.click(within(group).getByRole('button', { name: 'Save search' }));
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    expect(name).toHaveValue('invoice');
+    await actor.clear(name);
+    await actor.type(name, 'All invoices');
+    await actor.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(requests.some((r) => r.startsWith('create'))).toBe(true));
+    expect(JSON.parse(requests.find((r) => r.startsWith('create'))!.slice(7))).toEqual({
+      name: 'All invoices', query: 'invoice', conversationId: null, senderId: null, fromDate: null, toDate: null, scope: 'all', order: 'newest',
+    });
+    expect(await screen.findByText('Saved “All invoices”.')).toBeInTheDocument();
+    // The new chip matches what is on screen, so it shows as active and "Save search" goes away.
+    expect(within(group).getByRole('button', { name: 'All invoices' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).queryByRole('button', { name: 'Save search' })).not.toBeInTheDocument();
+
+    // Running a saved search applies its words, filters, tab and order.
+    await actor.click(within(group).getByRole('button', { name: 'Invoices in Trip' }));
+    await vi.waitFor(() => expect(requests).toContain('saved filters'));
+    expect(screen.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Order' })).toHaveValue('oldest');
+    expect(within(group).getByRole('button', { name: 'Invoices in Trip' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Removing asks first.
+    await actor.click(within(group).getByRole('button', { name: 'Remove saved search Invoices in Trip' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove saved search?' });
+    await actor.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await vi.waitFor(() => expect(requests).toContain('delete'));
+    expect(within(group).queryByRole('button', { name: 'Invoices in Trip' })).not.toBeInTheDocument();
+  });
+
+  it('replaces a saved search when saving under a name already in use', async () => {
+    window.history.replaceState(null, '', '/search?q=invoice');
+    const requests: string[] = [];
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, ana),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/contacts': () => json(200, []),
+      'GET /api/v1/conversations': () => json(200, []),
+      'GET /api/v1/search/saved': () =>
+        json(200, [{ id: 's1', name: 'Invoices', query: 'old words', conversationId: null, senderId: null, fromDate: null, toDate: null, scope: 'all', order: 'newest', updatedAtUtc: '2026-12-01T10:00:00Z' }]),
+      'GET /api/v1/search?q=invoice': () => json(200, { items: [], nextCursor: null, counts: { total: 0, withFiles: 0 } }),
+      'PUT /api/v1/search/saved/s1': (init) => {
+        requests.push(String(init?.body));
+        return json(200, { id: 's1', name: 'Invoices', query: 'invoice', conversationId: null, senderId: null, fromDate: null, toDate: null, scope: 'all', order: 'newest', updatedAtUtc: '2026-12-09T10:00:00Z' });
+      },
+    });
+    const actor = userEvent.setup();
+    render(<AuthProvider><SearchPage /></AuthProvider>);
+
+    await actor.click(await screen.findByRole('button', { name: 'Save search' }));
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await actor.clear(name);
+    await actor.type(name, ' invoices');
+    expect(screen.getByText('This replaces your saved search “Invoices”.')).toBeInTheDocument();
+    await actor.click(screen.getByRole('button', { name: 'Replace' }));
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    expect(JSON.parse(requests[0]!)).toMatchObject({ name: 'invoices', query: 'invoice' });
+    expect(await screen.findByText('Updated “Invoices”.')).toBeInTheDocument();
+  });
+});

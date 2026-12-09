@@ -1,5 +1,5 @@
-import type { MessageContextResponse, SearchResponse } from '../../shared/api/contracts';
-import { getJson } from '../../shared/api/httpClient';
+import type { MessageContextResponse, SavedSearchRequest, SavedSearchResponse, SearchResponse } from '../../shared/api/contracts';
+import { getJson, sendJson } from '../../shared/api/httpClient';
 
 /** Search filters (Phase 14); empty values are left out of the request. */
 export interface SearchFilters {
@@ -61,4 +61,22 @@ export function highlight(text: string, terms: string[]): { text: string; match:
   }
   if (last < text.length) parts.push({ text: text.slice(last), match: false });
   return parts;
+}
+
+// ---- Phase 70: saved search filters ---------------------------------------------------------
+
+export async function listSavedSearches(): Promise<SavedSearchResponse[]> {
+  return (await getJson<SavedSearchResponse[]>('/api/v1/search/saved')).body ?? [];
+}
+
+export async function createSavedSearch(search: SavedSearchRequest): Promise<SavedSearchResponse> {
+  return (await sendJson<SavedSearchResponse>('POST', '/api/v1/search/saved', search))!;
+}
+
+export async function updateSavedSearch(id: string, search: SavedSearchRequest): Promise<SavedSearchResponse> {
+  return (await sendJson<SavedSearchResponse>('PUT', `/api/v1/search/saved/${encodeURIComponent(id)}`, search))!;
+}
+
+export async function deleteSavedSearch(id: string): Promise<void> {
+  await sendJson<void>('DELETE', `/api/v1/search/saved/${encodeURIComponent(id)}`);
 }

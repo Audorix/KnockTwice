@@ -22,6 +22,16 @@
   <data name="saved_reply_body_invalid" xml:space="preserve"><value>Una respuesta guardada puede tener como máximo 4000 caracteres.</value></data>
   <data name="saved_replies_too_many" xml:space="preserve"><value>Una organización puede guardar como máximo 200 respuestas.</value></data>
   <data name="saved_reply_not_found" xml:space="preserve"><value>Esta respuesta guardada ya no existe.</value></data>
+  <data name="saved_search_name_required" xml:space="preserve"><value>Ponle un nombre a la búsqueda guardada.</value></data>
+  <data name="saved_search_name_too_long" xml:space="preserve"><value>El nombre puede tener como máximo 60 caracteres.</value></data>
+  <data name="saved_search_name_invalid" xml:space="preserve"><value>El nombre contiene caracteres no permitidos.</value></data>
+  <data name="saved_search_name_taken" xml:space="preserve"><value>Ya tienes una búsqueda guardada con este nombre.</value></data>
+  <data name="saved_search_query_required" xml:space="preserve"><value>Escribe al menos 2 caracteres para buscar.</value></data>
+  <data name="saved_search_query_too_long" xml:space="preserve"><value>Las palabras que buscar pueden tener como máximo 200 caracteres.</value></data>
+  <data name="saved_search_dates_invalid" xml:space="preserve"><value>La fecha de inicio debe ser igual o anterior a la fecha de fin.</value></data>
+  <data name="saved_search_scope_invalid" xml:space="preserve"><value>Elige todos los resultados, mensajes o archivos.</value></data>
+  <data name="saved_searches_too_many" xml:space="preserve"><value>Puedes guardar como máximo 30 búsquedas. Elimina una primero.</value></data>
+  <data name="saved_search_not_found" xml:space="preserve"><value>Esta búsqueda guardada ya no existe.</value></data>
   <data name="support_target_invalid" xml:space="preserve"><value>Los objetivos deben estar entre 1 minuto y 7 días.</value></data>
   <data name="widget_portal_identified_only" xml:space="preserve"><value>Inicia sesión en el sitio web para ver tus conversaciones anteriores.</value></data>
   <data name="widget_case_not_resumable" xml:space="preserve"><value>Esta conversación se resolvió hace demasiado tiempo para continuarla. Empieza una nueva.</value></data>

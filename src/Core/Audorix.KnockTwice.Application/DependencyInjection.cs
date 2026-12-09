@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<AccountDeletionService>();
         services.AddScoped<Organizations.OrganizationDeletionService>();
         services.AddScoped<Search.SearchService>();
+        services.AddScoped<Search.SavedSearchService>();
         services.AddScoped<Search.SearchIndexer>();
         services.AddSingleton<Notifications.NotificationEmailComposer>();
         services.AddScoped<Notifications.NotificationService>();

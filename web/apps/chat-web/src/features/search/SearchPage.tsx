@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, navigate, useLocation } from '../../app/router';
 import type {
+  SavedSearchRequest, SavedSearchResponse,
   ConversationDetailResponse, ConversationEntryResponse, ConversationSummaryResponse, MessageContextResponse, SearchCountsResponse,
   SearchResultResponse, UserSummary,
 } from '../../shared/api/contracts';
@@ -18,6 +19,7 @@ import { RequireUser } from '../auth/RequireUser';
 import { listContacts } from '../contacts/contactsApi';
 import { getConversation, listConversations, setSaved } from '../conversations/conversationsApi';
 import { messageHref } from '../conversations/conversationParts';
+import { SavedSearches } from './SavedSearches';
 import { getMessageContext, highlight, normalizeWord, queryTerms, searchMessages, type SearchFilters, type SearchOrder } from './searchApi';
 
 /**
@@ -161,6 +163,35 @@ function Search() {
     : { all: undefined, messages: undefined, files: undefined };
   const total = tabCount[tab];
 
+  // Phase 70: the search on screen, as it would be saved; and running a saved one.
+  const current = useMemo<SavedSearchRequest | null>(
+    () =>
+      searching
+        ? {
+            name: '',
+            query: submitted,
+            conversationId: filters.conversationId ?? null,
+            senderId: filters.senderId ?? null,
+            fromDate: filters.fromDate ?? null,
+            toDate: filters.toDate ?? null,
+            scope: tab,
+            order,
+          }
+        : null,
+    [searching, submitted, filters, tab, order],
+  );
+  const applySaved = (search: SavedSearchResponse) => {
+    const next: Filters = {};
+    if (search.conversationId) next.conversationId = search.conversationId;
+    if (search.senderId) next.senderId = search.senderId;
+    if (search.fromDate) next.fromDate = search.fromDate;
+    if (search.toDate) next.toDate = search.toDate;
+    setFilters(next);
+    setTab(search.scope);
+    setOrder(search.order);
+    navigate(`/search?q=${encodeURIComponent(search.query)}`, { replace: true });
+  };
+
   return (
     <div className="cx-search-page">
       <header className="cx-page-header">
@@ -240,6 +271,7 @@ function Search() {
           </button>
         </div>
         {tips && <p className="cx-search-tips">{t('search.hint')}</p>}
+        <SavedSearches current={current} onApply={applySaved} />
       </section>
 
       {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}

@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Saved searches (Phase 70).** On the Search page, **Save search** keeps the current words,
+  filters, result tab and order under a name; saved searches appear as chips that run them again,
+  on any device, and show which one is on screen. Saving under a name already in use replaces that
+  search after saying so; removing one asks first. Each person keeps up to 30. They hold no results,
+  so a saved search only ever finds what the person can read at that moment, and they are removed
+  with the account. New table `saved_searches` (migration `AddSavedSearches`).
 - **Voice notes (Phase 69).** The microphone button in the chat composer records a voice note (up
   to 5 minutes; the browser asks for microphone permission the first time). Stop shows a player to
   listen back, with **Send voice note**, **Record again** and **Discard**; nothing is uploaded

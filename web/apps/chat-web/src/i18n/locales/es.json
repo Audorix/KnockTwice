@@ -560,7 +560,18 @@
     "branding_key_expired": "Esta clave para quitar la marca ha caducado.",
     "branding_key_wrong_domain": "Esta clave para quitar la marca es para otro dominio. Debe cubrir la dirección pública de esta instalación.",
     "branding_key_no_public_url": "Configura la dirección pública (App:PublicBaseUrl) antes de añadir una clave para quitar la marca.",
-    "setting_locked": "Este valor se fija fuera de la aplicación y no se puede cambiar aquí."
+    "setting_locked": "Este valor se fija fuera de la aplicación y no se puede cambiar aquí.",
+    "saved_search_name_required": "Póngale un nombre a la búsqueda guardada.",
+    "saved_search_name_too_long": "El nombre puede tener como máximo 60 caracteres.",
+    "saved_search_name_invalid": "El nombre contiene caracteres no permitidos.",
+    "saved_search_name_taken": "Ya tiene una búsqueda guardada con este nombre.",
+    "saved_search_query_required": "Escriba al menos 2 caracteres para buscar.",
+    "saved_search_query_too_long": "Las palabras que buscar pueden tener como máximo 200 caracteres.",
+    "saved_search_dates_invalid": "La fecha de inicio debe ser igual o anterior a la fecha de fin.",
+    "saved_search_scope_invalid": "Elija todos los resultados, mensajes o archivos.",
+    "saved_searches_too_many": "Puede guardar como máximo 30 búsquedas. Elimine una primero.",
+    "saved_search_not_found": "Esta búsqueda guardada ya no existe.",
+    "file_kind_invalid": "Elija todo, multimedia o archivos."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -2298,5 +2309,23 @@
     "unavailable": "El micrófono no está disponible. Permítalo para este sitio en el navegador e inténtelo de nuevo.",
     "empty": "No se grabó nada. Revise el micrófono e inténtelo de nuevo.",
     "notReady": "No se pudo enviar la nota de voz: no superó la comprobación de archivos."
+  },
+  "savedSearches": {
+    "label": "Búsquedas guardadas",
+    "none": "Aún no hay ninguna. Busque y guarde la búsqueda para repetirla más tarde.",
+    "save": "Guardar búsqueda",
+    "name": "Nombre",
+    "saveAction": "Guardar",
+    "replace": "Reemplazar",
+    "replaceHint": "Esto reemplaza su búsqueda guardada “{{name}}”.",
+    "cancel": "Cancelar",
+    "saved": "Se guardó “{{name}}”.",
+    "replaced": "Se actualizó “{{name}}”.",
+    "removed": "Se eliminó “{{name}}”.",
+    "runTitle": "Buscar de nuevo: {{query}}",
+    "remove": "Eliminar",
+    "removeNamed": "Eliminar la búsqueda guardada {{name}}",
+    "removeTitle": "¿Eliminar la búsqueda guardada?",
+    "removeText": "“{{name}}” dejará de estar en sus búsquedas guardadas. Los mensajes no cambian."
   }
 }

@@ -8,6 +8,7 @@ using Audorix.KnockTwice.Application.Common;
 using Audorix.KnockTwice.Application.Search;
 using Audorix.KnockTwice.Contracts.V1.Search;
 using Audorix.KnockTwice.Domain.Authorization;
+using Audorix.KnockTwice.Domain.Users;
 using Microsoft.Extensions.Options;
 
 namespace Audorix.KnockTwice.Api.Search;
@@ -44,6 +45,25 @@ internal static class SearchSetup
             .WithTags("Search")
             .WithSummary("Searches the messages the caller can read (from their join), newest first (order=oldest for oldest first). Every word of q matches as a prefix, case- and accent-insensitive; message text and attachment file names. Optional filters: conversationId, senderId, from/to (UTC), hasFiles. The first page also has counts (all matches, and those with files).");
 
+        // Phase 70: saved search filters, each person's own.
+        var saved = v1.MapGroup("/search/saved").RequireAuthorization().WithTags("Search");
+        saved.MapGet(string.Empty, async (HttpContext http, SavedSearchService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListAsync(http.User.RequireUserId(), ct)).Select(ToResponse).ToList()))
+            .WithSummary("The caller's saved searches by name.");
+        saved.MapPost(string.Empty, async (SavedSearchRequest request, HttpContext http, SavedSearchService service, CancellationToken ct) =>
+        {
+            var created = await service.CreateAsync(http.User.RequireUserId(), request.Name, ToFilter(request), ct);
+            return TypedResults.Created($"/api/v1/search/saved/{created.Id}", ToResponse(created));
+        }).WithSummary($"Saves a search: a name (unique for the caller, at most {SavedSearch.NameMaxLength} characters), the words (2 to {SavedSearch.QueryMaxLength} characters) and optional conversationId, senderId, fromDate/toDate (yyyy-MM-dd), scope (all, messages, files) and order (newest, oldest). At most {SavedSearch.MaxPerUser} per person.");
+        saved.MapPut("/{savedSearchId:guid}", async (Guid savedSearchId, SavedSearchRequest request, HttpContext http, SavedSearchService service, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await service.UpdateAsync(http.User.RequireUserId(), savedSearchId, request.Name, ToFilter(request), ct))))
+            .WithSummary("Renames a saved search or replaces its words and filters.");
+        saved.MapDelete("/{savedSearchId:guid}", async (Guid savedSearchId, HttpContext http, SavedSearchService service, CancellationToken ct) =>
+        {
+            await service.DeleteAsync(http.User.RequireUserId(), savedSearchId, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Removes a saved search.");
+
         var admin = v1.MapGroup("/admin/search").WithTags("Administration");
         admin.MapGet(string.Empty, async (SearchService search, CancellationToken ct) =>
         {
@@ -59,6 +79,29 @@ internal static class SearchSetup
         }).RequireAuthorization(Permissions.InstallationManage).WithSummary("Empties the search index and indexes every message again (after switching providers, or to repair the index).");
         return v1;
     }
+
+    private static SavedSearchFilter ToFilter(SavedSearchRequest request)
+    {
+        var scope = request.Scope?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "all" => SavedSearchScope.All,
+            "messages" => SavedSearchScope.Messages,
+            "files" => SavedSearchScope.Files,
+            _ => throw new RequestValidationException("scope", "saved_search_scope_invalid"),
+        };
+        var oldestFirst = request.Order?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "newest" => false,
+            "oldest" => true,
+            _ => throw new RequestValidationException("order", "order_invalid"),
+        };
+        return new SavedSearchFilter(request.Query, request.ConversationId, request.SenderId, request.FromDate, request.ToDate, scope, oldestFirst);
+    }
+
+    private static SavedSearchResponse ToResponse(SavedSearch s) => new(
+        s.Id, s.Name, s.Query, s.ConversationId, s.SenderId, s.FromDate, s.ToDate,
+        s.Scope switch { SavedSearchScope.Messages => "messages", SavedSearchScope.Files => "files", _ => "all" },
+        s.OldestFirst ? "oldest" : "newest", s.UpdatedAtUtc);
 
     private const string CursorPrefix = "s1:";
 

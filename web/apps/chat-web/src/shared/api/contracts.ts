@@ -180,6 +180,22 @@ export interface SearchResponse {
   counts?: SearchCountsResponse | null;
 }
 
+/** Phase 70: one of the caller's saved searches. Dates are yyyy-mm-dd. */
+export interface SavedSearchResponse {
+  id: string;
+  name: string;
+  query: string;
+  conversationId: string | null;
+  senderId: string | null;
+  fromDate: string | null;
+  toDate: string | null;
+  scope: 'all' | 'messages' | 'files';
+  order: 'newest' | 'oldest';
+  updatedAtUtc: string;
+}
+
+export type SavedSearchRequest = Omit<SavedSearchResponse, 'id' | 'updatedAtUtc'>;
+
 export interface SearchCountsResponse {
   total: number;
   withFiles: number;

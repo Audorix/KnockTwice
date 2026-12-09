@@ -2755,6 +2755,67 @@ button.cx-person:hover .cx-person-name {
   font-size: 0.875rem;
 }
 
+/* Phase 70: saved searches under the filters. */
+.cx-saved-searches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--cx-border);
+}
+
+.cx-saved-searches-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cx-saved-searches-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--cx-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cx-filter-chip button.cx-saved-search-run {
+  padding: 0;
+  color: var(--cx-text);
+  font-weight: 550;
+}
+
+.cx-filter-chip button.cx-saved-search-run:hover {
+  text-decoration: underline;
+}
+
+.cx-saved-search.is-active {
+  border-color: var(--cx-primary);
+  background: var(--cx-primary-soft);
+}
+
+.cx-saved-search-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.cx-saved-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cx-saved-search-form .form-control {
+  flex: 1 1 12rem;
+  max-width: 22rem;
+}
+
 .cx-search-tabs-row {
   display: flex;
   align-items: flex-end;

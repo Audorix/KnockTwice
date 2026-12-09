@@ -22,6 +22,16 @@
   <data name="saved_reply_body_invalid" xml:space="preserve"><value>A saved reply may contain at most 4000 characters.</value></data>
   <data name="saved_replies_too_many" xml:space="preserve"><value>An organization can keep at most 200 saved replies.</value></data>
   <data name="saved_reply_not_found" xml:space="preserve"><value>This saved reply no longer exists.</value></data>
+  <data name="saved_search_name_required" xml:space="preserve"><value>Give the saved search a name.</value></data>
+  <data name="saved_search_name_too_long" xml:space="preserve"><value>The name may contain at most 60 characters.</value></data>
+  <data name="saved_search_name_invalid" xml:space="preserve"><value>The name contains characters that are not allowed.</value></data>
+  <data name="saved_search_name_taken" xml:space="preserve"><value>You already have a saved search with this name.</value></data>
+  <data name="saved_search_query_required" xml:space="preserve"><value>Enter at least 2 characters to search for.</value></data>
+  <data name="saved_search_query_too_long" xml:space="preserve"><value>The words to search for may contain at most 200 characters.</value></data>
+  <data name="saved_search_dates_invalid" xml:space="preserve"><value>The start date must be on or before the end date.</value></data>
+  <data name="saved_search_scope_invalid" xml:space="preserve"><value>Choose all results, messages or files.</value></data>
+  <data name="saved_searches_too_many" xml:space="preserve"><value>You can keep at most 30 saved searches. Remove one first.</value></data>
+  <data name="saved_search_not_found" xml:space="preserve"><value>This saved search no longer exists.</value></data>
   <data name="support_target_invalid" xml:space="preserve"><value>Targets must be between 1 minute and 7 days.</value></data>
   <data name="widget_portal_identified_only" xml:space="preserve"><value>Sign in to the website to see your earlier conversations.</value></data>
   <data name="widget_case_not_resumable" xml:space="preserve"><value>This conversation was resolved too long ago to continue. Start a new one.</value></data>

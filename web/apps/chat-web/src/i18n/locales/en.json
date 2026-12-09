@@ -560,7 +560,18 @@
     "branding_key_expired": "This branding removal key has expired.",
     "branding_key_wrong_domain": "This branding removal key is for another domain. It must cover this installation's public address.",
     "branding_key_no_public_url": "Set the public address (App:PublicBaseUrl) before adding a branding removal key.",
-    "setting_locked": "This value is set outside the application and cannot be changed here."
+    "setting_locked": "This value is set outside the application and cannot be changed here.",
+    "saved_search_name_required": "Give the saved search a name.",
+    "saved_search_name_too_long": "The name may contain at most 60 characters.",
+    "saved_search_name_invalid": "The name contains characters that are not allowed.",
+    "saved_search_name_taken": "You already have a saved search with this name.",
+    "saved_search_query_required": "Enter at least 2 characters to search for.",
+    "saved_search_query_too_long": "The words to search for may contain at most 200 characters.",
+    "saved_search_dates_invalid": "The start date must be on or before the end date.",
+    "saved_search_scope_invalid": "Choose all results, messages or files.",
+    "saved_searches_too_many": "You can keep at most 30 saved searches. Remove one first.",
+    "saved_search_not_found": "This saved search no longer exists.",
+    "file_kind_invalid": "Choose all, media or files."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -2298,5 +2309,23 @@
     "unavailable": "The microphone is not available. Allow it for this site in the browser and try again.",
     "empty": "Nothing was recorded. Check the microphone and try again.",
     "notReady": "The voice note could not be sent: it was not cleared by the file check."
+  },
+  "savedSearches": {
+    "label": "Saved searches",
+    "none": "None yet. Search, then save it to run it again later.",
+    "save": "Save search",
+    "name": "Name",
+    "saveAction": "Save",
+    "replace": "Replace",
+    "replaceHint": "This replaces your saved search “{{name}}”.",
+    "cancel": "Cancel",
+    "saved": "Saved “{{name}}”.",
+    "replaced": "Updated “{{name}}”.",
+    "removed": "Removed “{{name}}”.",
+    "runTitle": "Search again: {{query}}",
+    "remove": "Remove",
+    "removeNamed": "Remove saved search {{name}}",
+    "removeTitle": "Remove saved search?",
+    "removeText": "“{{name}}” will no longer be in your saved searches. Messages are not affected."
   }
 }

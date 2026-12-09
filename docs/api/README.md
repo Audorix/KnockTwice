@@ -354,6 +354,15 @@ they take part in, from their join, never deleted messages), newest first.
   `counts: null`.
 - Each item has the `conversation` (as in the conversation list) and the `message` (as in history,
   with the caller's `saved`).
+- Saved searches (Phase 70) are each person's own: `GET /api/v1/search/saved` lists them by name;
+  `POST` creates one and `PUT /api/v1/search/saved/{id}` replaces one with
+  `{ name, query, conversationId, senderId, fromDate, toDate, scope, order }` (dates `yyyy-MM-dd` in
+  the person's calendar; `scope` `all` (default), `messages` or `files`; `order` `newest` or
+  `oldest`; fields left out are cleared); `DELETE /api/v1/search/saved/{id}` removes one. Names are
+  unique per person ignoring case and extra spaces (`409 saved_search_name_taken`), at most 60
+  characters; `query` needs 2–200 characters; at most 30 per person (`400 saved_searches_too_many`).
+  A saved search keeps no results: running it is an ordinary search with the caller's access at
+  that moment. Someone else's id is `404 saved_search_not_found`. They are removed with the account.
 - `GET /api/v1/conversations/{id}/messages/{messageId}/context?size=3` returns the message with up to
   `size` (0–20) main-timeline entries before and after it, ascending: `{ items, hasOlder, hasNewer }`.
   Never anything before the caller's join (`404 message_not_found` for such a message).

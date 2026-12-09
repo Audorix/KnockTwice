@@ -188,6 +188,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Conversations.SavedMessage> SavedMessages => Set<Domain.Conversations.SavedMessage>();
 
+    /// <summary>Phase 70: saved search filters, one person's each.</summary>
+    public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
+
     public DbSet<Domain.Conversations.MessageDraft> MessageDrafts => Set<Domain.Conversations.MessageDraft>();
 
     public DbSet<Domain.Conversations.ScheduledMessage> ScheduledMessages => Set<Domain.Conversations.ScheduledMessage>();

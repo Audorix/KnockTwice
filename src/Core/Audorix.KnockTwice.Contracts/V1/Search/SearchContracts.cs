@@ -19,3 +19,13 @@ public sealed record SearchCountsResponse(int Total, int WithFiles);
 public sealed record AdminSearchStatusResponse(string Provider, bool Enabled, int Pending);
 
 public sealed record AdminSearchRebuildResponse(int Queued);
+
+/// <summary>Phase 70: a saved search to create or replace.</summary>
+/// <param name="Scope"><c>all</c> (default), <c>messages</c> (without files) or <c>files</c> (with files).</param>
+/// <param name="Order"><c>newest</c> (default) or <c>oldest</c>.</param>
+public sealed record SavedSearchRequest(
+    string? Name, string? Query, Guid? ConversationId, Guid? SenderId, DateOnly? FromDate, DateOnly? ToDate, string? Scope, string? Order);
+
+/// <summary>Phase 70: one of the caller's saved searches.</summary>
+public sealed record SavedSearchResponse(
+    Guid Id, string Name, string Query, Guid? ConversationId, Guid? SenderId, DateOnly? FromDate, DateOnly? ToDate, string Scope, string Order, DateTimeOffset UpdatedAtUtc);
