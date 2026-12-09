@@ -42,6 +42,49 @@ public sealed class MessagePin
 }
 
 /// <summary>
+/// A file pinned in its conversation (Phase 71), for everyone in it, under the same rules as message
+/// pins and counted with them. The pin points at the file and the message it came with; it is shown
+/// only while both are there and the person can read them, and goes with the message or the file.
+/// </summary>
+public sealed class FilePin
+{
+    private FilePin(Guid id, Guid conversationId, Guid entryId, Guid attachmentId, Guid pinnedByUserId, long pinnedTicks)
+    {
+        Id = id;
+        ConversationId = conversationId;
+        EntryId = entryId;
+        AttachmentId = attachmentId;
+        PinnedByUserId = pinnedByUserId;
+        PinnedTicks = pinnedTicks;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid ConversationId { get; private set; }
+
+    /// <summary>The message the file was shared with.</summary>
+    public Guid EntryId { get; private set; }
+
+    public Guid AttachmentId { get; private set; }
+
+    public Guid PinnedByUserId { get; private set; }
+
+    /// <summary>When it was pinned (UTC ticks, for ordering on every database).</summary>
+    public long PinnedTicks { get; private set; }
+
+    public static FilePin Create(Guid id, ConversationEvent message, Guid attachmentId, Guid userId, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (!message.IsMessage || message.IsDeleted)
+        {
+            throw new DomainRuleException("attachment_not_found", "Only files of messages that are still there can be pinned.");
+        }
+
+        return new(MessageReaction.RequireId(id), message.ConversationId, message.Id, MessageReaction.RequireId(attachmentId), MessageReaction.RequireId(userId), nowUtc.UtcTicks);
+    }
+}
+
+/// <summary>
 /// A person's bookmark of a message (Phase 18). Owner decision: shown only while the person can
 /// still read the message; no copy is kept.
 /// </summary>

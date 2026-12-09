@@ -186,6 +186,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Conversations.MessagePin> MessagePins => Set<Domain.Conversations.MessagePin>();
 
+    /// <summary>Phase 71: files pinned in their conversation.</summary>
+    public DbSet<Domain.Conversations.FilePin> FilePins => Set<Domain.Conversations.FilePin>();
+
     public DbSet<Domain.Conversations.SavedMessage> SavedMessages => Set<Domain.Conversations.SavedMessage>();
 
     /// <summary>Phase 70: saved search filters, one person's each.</summary>

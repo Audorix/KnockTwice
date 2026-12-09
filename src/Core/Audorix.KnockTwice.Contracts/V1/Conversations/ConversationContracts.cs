@@ -43,8 +43,13 @@ public sealed record SetConversationPinnedRequest(bool Pinned);
 
 /// <summary>A file shared in a conversation (redesign 2026-11) and the message it came with.</summary>
 /// <param name="ThreadRootId">Phase 68: set when the message is a thread reply that is not shown in the conversation, so "Show in chat" opens the thread.</param>
+/// <param name="Pinned">Phase 71: the file is pinned in the conversation.</param>
 public sealed record SharedFileResponse(
-    Attachments.MessageAttachmentResponse File, Guid MessageId, long Sequence, UserSummaryResponse? Author, DateTimeOffset SharedAtUtc, Guid? ThreadRootId = null);
+    Attachments.MessageAttachmentResponse File, Guid MessageId, long Sequence, UserSummaryResponse? Author, DateTimeOffset SharedAtUtc, Guid? ThreadRootId = null,
+    bool Pinned = false);
+
+/// <summary>Phase 71: a file pinned in a conversation, with who pinned it and when.</summary>
+public sealed record PinnedFileResponse(SharedFileResponse File, UserSummaryResponse? PinnedBy, DateTimeOffset PinnedAtUtc);
 
 /// <summary>Newest first; pass <paramref name="NextCursor"/> as <c>before</c> for older files.</summary>
 public sealed record SharedFilesResponse(IReadOnlyList<SharedFileResponse> Items, string? NextCursor, bool HasMore);

@@ -185,9 +185,7 @@ internal static class ConversationEndpoints
         {
             var page = await service.ListSharedFilesAsync(http.User.RequireUserId(), conversationId, DecodeCursor(before), limit, ParseFileFilter(kind), ct);
             return TypedResults.Ok(new SharedFilesResponse(
-                page.Items.Select(f => new SharedFileResponse(
-                    AttachmentEndpoints.ToMessageAttachment(f.File), f.Entry.Id, f.Entry.Sequence, f.Author is null ? null : ToUser(f.Author), f.Entry.CreatedAtUtc,
-                    f.Entry.ThreadRootId is { } root && !f.Entry.ShownInConversation ? root : null)).ToList(),
+                page.Items.Select(ToSharedFile).ToList(),
                 page.NextBefore is { } next ? EncodeCursor(next) : null,
                 page.NextBefore is not null));
         }).WithSummary("Files shared in the conversation that the caller may see (not deleted, from their join), newest first; default 30, at most 100. Pass nextCursor as 'before' for older files. kind=media lists only images, audio and video; kind=files only the rest.");
@@ -208,6 +206,18 @@ internal static class ConversationEndpoints
             .WithSummary("Messages that mention the caller (by name, @everyone or @here), newest first, with their unread state.");
 
         // ---- Message tools (Phase 18) ------------------------------------------------------------
+        conversations.MapGet("/{conversationId:guid}/pins/files", async (Guid conversationId, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListFilePinsAsync(http.User.RequireUserId(), conversationId, ct))
+                .Select(p => new PinnedFileResponse(ToSharedFile(p.File), p.PinnedBy is null ? null : ToUser(p.PinnedBy), p.PinnedAtUtc)).ToList()))
+            .WithSummary("Files pinned in the conversation that the caller can see (ready files of messages that are not deleted, from their join), most recently pinned first.");
+
+        conversations.MapPut("/{conversationId:guid}/files/{attachmentId:guid}/pin", async (
+            Guid conversationId, Guid attachmentId, SetPinnedRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+        {
+            await service.SetFilePinnedAsync(http.User.RequireUserId(), conversationId, attachmentId, request.Pinned, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Pins or unpins a shared file for everyone in the conversation, with the same rules as message pins; message and file pins together are at most 50.");
+
         conversations.MapGet("/{conversationId:guid}/pins", async (Guid conversationId, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListPinsAsync(http.User.RequireUserId(), conversationId, ct))
                 .Select(p => new PinnedMessageResponse(ToEntry(p.Entry), p.PinnedBy is null ? null : ToUser(p.PinnedBy), p.PinnedAtUtc)).ToList()))
@@ -330,6 +340,11 @@ internal static class ConversationEndpoints
         NotificationLevel.Nothing => "nothing",
         _ => "all",
     };
+
+    /// <summary>A shared file with the message it came with (redesign 2026-11; Phase 68 thread, Phase 71 pinned).</summary>
+    private static SharedFileResponse ToSharedFile(SharedFileView f) => new(
+        AttachmentEndpoints.ToMessageAttachment(f.File), f.Entry.Id, f.Entry.Sequence, f.Author is null ? null : ToUser(f.Author), f.Entry.CreatedAtUtc,
+        f.Entry.ThreadRootId is { } root && !f.Entry.ShownInConversation ? root : null, f.Pinned);
 
     private static NotificationLevel ParseLevel(ConversationSettingsRequest request) => request.NotificationLevel?.Trim().ToUpperInvariant() switch
     {

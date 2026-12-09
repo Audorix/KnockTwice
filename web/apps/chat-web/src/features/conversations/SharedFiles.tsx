@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SharedFileResponse } from '../../shared/api/contracts';
 import { trapTab } from '../../shared/components/ConfirmDialog';
@@ -25,11 +25,17 @@ export function SharedFiles({
   conversationId,
   language,
   onShow,
+  canPin = false,
+  onPinsChanged,
 }: {
   conversationId: string;
   language: string;
   /** Leaves the tab and shows the message (or its thread) the file came with. */
   onShow: (item: SharedFileResponse) => void;
+  /** Phase 71: the caller may pin files for everyone (same rule as message pins). */
+  canPin?: boolean;
+  /** Phase 71: a file was pinned or unpinned. */
+  onPinsChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<SharedFileFilter>('all');
@@ -63,6 +69,31 @@ export function SharedFiles({
     }, setError);
 
   const media = filter === 'media' ? (items ?? []) : [];
+
+  // Phase 71: pin or unpin for everyone; the item shows the new state once the server agrees.
+  const togglePin = async (item: SharedFileResponse) => {
+    setError(null);
+    try {
+      await api.setFilePinned(conversationId, item.file.id, !item.pinned);
+      setItems((current) => (current ?? []).map((f) => (f.file.id === item.file.id ? { ...f, pinned: !item.pinned } : f)));
+      onPinsChanged?.();
+    } catch (err) {
+      setError(err);
+    }
+  };
+  const pinButton = (item: SharedFileResponse) =>
+    canPin && (
+      <button
+        type="button"
+        className={`cx-tool${item.pinned ? ' is-on' : ''}`}
+        aria-pressed={!!item.pinned}
+        title={t(item.pinned ? 'gallery.unpin' : 'gallery.pin')}
+        onClick={() => void togglePin(item)}
+      >
+        <NavIcon name="pin" size={18} />
+        <span className="visually-hidden">{`${t(item.pinned ? 'gallery.unpin' : 'gallery.pin')}: ${item.file.fileName}`}</span>
+      </button>
+    );
 
   return (
     <div className="cx-shared-files" role="tabpanel">
@@ -117,6 +148,7 @@ export function SharedFiles({
                   {formatDateTime(f.sharedAtUtc, language)}
                 </span>
               </span>
+              {pinButton(f)}
               <button type="button" className="cx-tool" title={t('gallery.showInChat')} onClick={() => onShow(f)}>
                 <NavIcon name="message" size={18} />
                 <span className="visually-hidden">{`${t('gallery.showInChat')}: ${f.file.fileName}`}</span>
@@ -140,6 +172,7 @@ export function SharedFiles({
           index={viewing}
           language={language}
           onMove={setViewing}
+          pinButton={pinButton}
           onShow={(item) => {
             setViewing(null);
             onShow(item);
@@ -182,6 +215,7 @@ function MediaViewer({
   index,
   language,
   onMove,
+  pinButton,
   onShow,
   onClose,
 }: {
@@ -189,6 +223,7 @@ function MediaViewer({
   index: number;
   language: string;
   onMove: (index: number) => void;
+  pinButton: (item: SharedFileResponse) => ReactNode;
   onShow: (item: SharedFileResponse) => void;
   onClose: () => void;
 }) {
@@ -263,7 +298,8 @@ function MediaViewer({
             </button>
           </span>
           <span className="cx-meta">{t('gallery.position', { current: index + 1, total: items.length })}</span>
-          <span className="d-flex gap-2">
+          <span className="d-flex gap-2 align-items-center">
+            {pinButton(item)}
             <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => onShow(item)}>
               {t('gallery.showInChat')}
             </button>

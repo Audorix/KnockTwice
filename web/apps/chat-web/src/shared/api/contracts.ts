@@ -288,6 +288,15 @@ export interface SharedFileResponse {
   sharedAtUtc: string;
   /** Phase 68: the thread a reply kept out of the conversation belongs to. */
   threadRootId?: string | null;
+  /** Phase 71: pinned in the conversation for everyone. */
+  pinned?: boolean;
+}
+
+/** Phase 71: a file pinned in a conversation. */
+export interface PinnedFileResponse {
+  file: SharedFileResponse;
+  pinnedBy: UserSummary | null;
+  pinnedAtUtc: string;
 }
 
 export interface SharedFilesResponse {

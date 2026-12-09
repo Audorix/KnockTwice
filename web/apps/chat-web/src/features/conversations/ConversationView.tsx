@@ -8,6 +8,7 @@ import type {
   ConversationEntryResponse,
   MessageAttachmentResponse,
   NotificationLevel,
+  PinnedFileResponse,
   PinnedMessageResponse,
   SharedFileResponse,
   UserSummary,
@@ -126,6 +127,7 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
   const [fileNotice, setFileNotice] = useState<string | null>(null);
   const [threadRoot, setThreadRoot] = useState<string | null>(null);
   const [pins, setPins] = useState<PinnedMessageResponse[]>([]);
+  const [filePins, setFilePins] = useState<PinnedFileResponse[]>([]);
   const [showPins, setShowPins] = useState(false);
   // Redesign 2026-11: Messages / Shared files, and where "new messages" began when this was opened.
   const [view, setView] = useState<'messages' | 'files'>('messages');
@@ -220,7 +222,10 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
       setDetail(d);
       setEntries((current) => history.items.reduce(upsert, current.filter((e) => e.sequence < (history.items[0]?.sequence ?? Infinity))));
       setOlderCursor(history.hasMore ? history.nextCursor : null);
-      if (d.conversation.type !== 'website') api.listPins(conversationId).then(setPins, () => undefined);
+      if (d.conversation.type !== 'website') {
+        api.listPins(conversationId).then(setPins, () => undefined);
+        api.listFilePins(conversationId).then(setFilePins, () => undefined);
+      }
       if (d.conversation.lastSequence > d.conversation.lastReadSequence) await markRead(d.conversation.lastSequence);
     } catch (err) {
       setError(err);
@@ -538,6 +543,7 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
 
   // Phase 68: "Show in chat" from the gallery; a thread reply kept out of the conversation opens its thread.
   const showSharedFile = (item: SharedFileResponse) => {
+    setShowPins(false);
     setView('messages');
     if (item.threadRootId) {
       setThreadRoot(item.threadRootId);
@@ -852,9 +858,9 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
               {t('conversations.details')}
             </button>
           )}
-          {pins.length > 0 && (
+          {pins.length + filePins.length > 0 && (
             <button type="button" className="btn btn-sm btn-outline-secondary" aria-expanded={showPins} onClick={() => setShowPins((s) => !s)}>
-              {t('tools.pinnedButton', { count: pins.length })}
+              {t('tools.pinnedButton', { count: pins.length + filePins.length })}
             </button>
           )}
           <ConversationMenu
@@ -950,13 +956,16 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
           <button type="button" className="btn-close btn-sm" aria-label={t('notifications.dismiss')} onClick={() => setNotice(null)} />
         </div>
       )}
-      {showPins && pins.length > 0 && (
+      {showPins && pins.length + filePins.length > 0 && (
         <PinsPanel
           pins={pins}
+          files={filePins}
           language={i18n.language}
           canUnpin={canPin}
           onJump={showMessage}
           onUnpin={(entry) => void act(() => api.setPinned(c.id, entry.id, false))}
+          onShowFile={showSharedFile}
+          onUnpinFile={(file) => void act(() => api.setFilePinned(c.id, file.file.id, false))}
           onClose={() => setShowPins(false)}
         />
       )}
@@ -964,7 +973,13 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
       {showManage && isGroup && <GroupDetails detail={detail} canManage={canModerate} currentUserId={me} act={act} />}
 
       {view === 'files' ? (
-        <SharedFiles conversationId={c.id} language={i18n.language} onShow={showSharedFile} />
+        <SharedFiles
+          conversationId={c.id}
+          language={i18n.language}
+          onShow={showSharedFile}
+          canPin={canPin}
+          onPinsChanged={() => void api.listFilePins(c.id).then(setFilePins, () => undefined)}
+        />
       ) : (
       <>
       <div className="cx-timeline" ref={timeline} onScroll={onTimelineScroll} role="log" aria-label={t('conversations.history')} aria-live="polite">

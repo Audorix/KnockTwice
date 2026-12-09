@@ -93,6 +93,82 @@ public sealed partial class ConversationService
         return visible.Zip(views, (p, v) => new PinView(v, pinners.GetValueOrDefault(p.PinnedByUserId), new DateTimeOffset(p.PinnedTicks, TimeSpan.Zero))).ToList();
     }
 
+    // ---- File pins (Phase 71) -----------------------------------------------------------------
+
+    /// <summary>
+    /// Pins or unpins a shared file for everyone in the conversation, with the same rules and limit as
+    /// message pins. Only ready files of messages the caller can read can be pinned.
+    /// </summary>
+    public async Task SetFilePinnedAsync(Guid userId, Guid conversationId, Guid attachmentId, bool pinned, CancellationToken cancellationToken)
+    {
+        var changed = false;
+        long lastSequence = 0;
+        await MutateAsync(async () =>
+        {
+            changed = false;
+            var (conversation, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
+            lastSequence = conversation.LastSequence;
+            if (conversation.Type == ConversationType.Website)
+            {
+                throw new RequestValidationException("attachmentId", "pins_unavailable");
+            }
+
+            if (conversation.Type != ConversationType.Direct && !me.Can(ConversationPermission.ManageSettings))
+            {
+                throw new ForbiddenException();
+            }
+
+            var existing = await store.FindFilePinAsync(attachmentId, cancellationToken).ConfigureAwait(false);
+            if (!pinned)
+            {
+                if (existing is not null && existing.ConversationId == conversationId)
+                {
+                    store.Remove(existing);
+                    changed = true;
+                }
+
+                return;
+            }
+
+            var shared = await store.FindSharedFileAsync(conversationId, attachmentId, cancellationToken).ConfigureAwait(false);
+            if (shared is not { } file || file.Entry.IsDeleted || file.Entry.Sequence < me.VisibleFromSequence)
+            {
+                throw new ResourceNotFoundException("attachment_not_found");
+            }
+
+            if (existing is null)
+            {
+                if (await store.CountPinsAsync(conversationId, cancellationToken).ConfigureAwait(false) >= MessagePin.MaxPerConversation)
+                {
+                    throw new ConflictException("too_many_pins");
+                }
+
+                var now = time.GetUtcNow();
+                store.Add(FilePin.Create(Guid.CreateVersion7(now), file.Entry, attachmentId, userId, now));
+                changed = true;
+            }
+        }, cancellationToken).ConfigureAwait(false);
+
+        if (changed)
+        {
+            var recipients = await store.ListRecipientsAsync(conversationId, long.MaxValue, cancellationToken).ConfigureAwait(false);
+            await publisher.PublishToUsersAsync(recipients, new ConversationUpdated(conversationId, "pins", lastSequence), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The conversation's pinned files the caller can see, most recently pinned first.</summary>
+    public async Task<IReadOnlyList<FilePinView>> ListFilePinsAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken)
+    {
+        var (_, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
+        var rows = await store.ListFilePinsAsync(conversationId, me.VisibleFromSequence, cancellationToken).ConfigureAwait(false);
+        var people = await directory.GetSummariesAsync(
+            rows.SelectMany(r => new[] { r.Entry.ActorUserId, r.Pin.PinnedByUserId }).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => new FilePinView(
+            new SharedFileView(Attachments.AttachmentService.ToView(r.Attachment), r.Entry, people.GetValueOrDefault(r.Entry.ActorUserId), Pinned: true),
+            people.GetValueOrDefault(r.Pin.PinnedByUserId),
+            new DateTimeOffset(r.Pin.PinnedTicks, TimeSpan.Zero))).ToList();
+    }
+
     // ---- Saved messages (Phase 18) ----------------------------------------------------------
 
     /// <summary>Saves or unsaves a message for the caller (a private bookmark).</summary>

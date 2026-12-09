@@ -2440,3 +2440,11 @@ body {
   align-items: center;
   gap: 0.25rem;
 }
+
+/* Phase 71: pinned files in the Pins panel. */
+.cx-pins-subtitle {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cx-text-muted);
+}

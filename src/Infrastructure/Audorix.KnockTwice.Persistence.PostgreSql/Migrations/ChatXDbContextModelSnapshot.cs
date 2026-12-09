@@ -996,6 +996,54 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.FilePin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attachment_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entry_id");
+
+                    b.Property<Guid>("PinnedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pinned_by_user_id");
+
+                    b.Property<long>("PinnedTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pinned_ticks");
+
+                    b.HasKey("Id")
+                        .HasName("pk_file_pins");
+
+                    b.HasIndex("AttachmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_file_pins");
+
+                    b.HasIndex("EntryId")
+                        .HasDatabaseName("ix_file_pins_entry_id");
+
+                    b.HasIndex("PinnedByUserId")
+                        .HasDatabaseName("ix_file_pins_pinned_by_user_id");
+
+                    b.HasIndex("ConversationId", "EntryId")
+                        .HasDatabaseName("ix_file_pins_conversation_id_entry_id");
+
+                    b.HasIndex("ConversationId", "PinnedTicks")
+                        .HasDatabaseName("ix_file_pins_conversation_id_pinned_ticks");
+
+                    b.ToTable("file_pins", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.MessageDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3716,6 +3764,31 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_conversation_participants_users_user_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.FilePin", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Attachments.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_pins_attachments_attachment_id");
+
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("PinnedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_pins_users_pinned_by_user_id");
+
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.ConversationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "EntryId")
+                        .HasPrincipalKey("ConversationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_file_pins_conversation_events_conversation_id_entry_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.MessageDraft", b =>

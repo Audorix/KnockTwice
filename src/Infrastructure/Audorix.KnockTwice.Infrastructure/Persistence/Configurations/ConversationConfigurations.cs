@@ -188,6 +188,25 @@ internal sealed class MessageMentionConfiguration : IEntityTypeConfiguration<Mes
     }
 }
 
+/// <summary>Phase 71: a file pin goes with its message or its file, including when either is purged.</summary>
+internal sealed class FilePinConfiguration : IEntityTypeConfiguration<FilePin>
+{
+    public void Configure(EntityTypeBuilder<FilePin> builder)
+    {
+        builder.ToTable("file_pins");
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.HasIndex(p => p.AttachmentId).IsUnique().HasDatabaseName("ux_file_pins");
+        builder.HasIndex(p => new { p.ConversationId, p.PinnedTicks });
+        builder.HasIndex(p => p.EntryId);
+        builder.HasOne<ConversationEvent>().WithMany()
+            .HasForeignKey(p => new { p.ConversationId, p.EntryId })
+            .HasPrincipalKey(e => new { e.ConversationId, e.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Attachments.Attachment>().WithMany().HasForeignKey(p => p.AttachmentId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ChatXUser>().WithMany().HasForeignKey(p => p.PinnedByUserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class MessagePinConfiguration : IEntityTypeConfiguration<MessagePin>
 {
     public void Configure(EntityTypeBuilder<MessagePin> builder)

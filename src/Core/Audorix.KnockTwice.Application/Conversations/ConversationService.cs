@@ -208,7 +208,31 @@ public interface IConversationStore
 
     Task<MessagePin?> FindPinAsync(Guid entryId, CancellationToken cancellationToken);
 
+    /// <summary>Message pins and file pins together (Phase 71: one limit for both).</summary>
     Task<int> CountPinsAsync(Guid conversationId, CancellationToken cancellationToken);
+
+    // ---- File pins (Phase 71) ----
+
+    void Add(FilePin pin);
+
+    void Remove(FilePin pin);
+
+    Task<FilePin?> FindFilePinAsync(Guid attachmentId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The conversation's file pins whose file is still ready and whose message is not deleted, at or
+    /// after <paramref name="visibleFromSequence"/>, most recently pinned first.
+    /// </summary>
+    Task<IReadOnlyList<(FilePin Pin, Domain.Attachments.Attachment Attachment, ConversationEvent Entry)>> ListFilePinsAsync(
+        Guid conversationId, long visibleFromSequence, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<FilePin>> ListFilePinsForEntryAsync(Guid entryId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Guid>> ListPinnedAttachmentIdsAsync(IReadOnlyCollection<Guid> attachmentIds, CancellationToken cancellationToken);
+
+    /// <summary>A ready file of a message in the conversation, with that message; null otherwise.</summary>
+    Task<(Domain.Attachments.Attachment Attachment, ConversationEvent Entry)?> FindSharedFileAsync(
+        Guid conversationId, Guid attachmentId, CancellationToken cancellationToken);
 
     /// <summary>The conversation's pins, most recently pinned first.</summary>
     Task<IReadOnlyList<MessagePin>> ListPinsAsync(Guid conversationId, CancellationToken cancellationToken);
@@ -268,7 +292,10 @@ public sealed record ConversationSummaryView(
     LastMessageView? LastMessage = null);
 
 /// <summary>A file shared in a conversation, with the message that carried it (redesign 2026-11).</summary>
-public sealed record SharedFileView(Attachments.AttachmentView File, ConversationEvent Entry, UserSummary? Author);
+public sealed record SharedFileView(Attachments.AttachmentView File, ConversationEvent Entry, UserSummary? Author, bool Pinned = false);
+
+/// <summary>Phase 71: a pinned file with who pinned it and when.</summary>
+public sealed record FilePinView(SharedFileView File, UserSummary? PinnedBy, DateTimeOffset PinnedAtUtc);
 
 /// <param name="NextBefore">Pass as the next page's "before" position; null on the last page.</param>
 /// <summary>Phase 68: which shared files to list in the conversation gallery.</summary>
@@ -837,7 +864,9 @@ public sealed partial class ConversationService(
         }
 
         var authors = await directory.GetSummariesAsync(page.Select(r => r.Entry.ActorUserId).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
-        var items = page.Select(r => new SharedFileView(Attachments.AttachmentService.ToView(r.Attachment), r.Entry, authors.GetValueOrDefault(r.Entry.ActorUserId))).ToList();
+        var pinned = (await store.ListPinnedAttachmentIdsAsync(page.Select(r => r.Attachment.Id).ToList(), cancellationToken).ConfigureAwait(false)).ToHashSet();
+        var items = page.Select(r => new SharedFileView(
+            Attachments.AttachmentService.ToView(r.Attachment), r.Entry, authors.GetValueOrDefault(r.Entry.ActorUserId), pinned.Contains(r.Attachment.Id))).ToList();
         var next = hasMore && items.Count > 0 ? items.Min(i => i.Entry.Sequence) : (long?)null;
         return new SharedFilesPage(items, next);
     }

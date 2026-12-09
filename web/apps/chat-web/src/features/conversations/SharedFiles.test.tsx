@@ -93,4 +93,47 @@ describe('SharedFiles gallery (Phase 68)', () => {
     await user.click(screen.getByRole('button', { name: 'Media' }));
     expect(await screen.findByText('No photos, videos or audio shared yet.')).toBeInTheDocument();
   });
+
+  it('pins and unpins files for everyone when allowed (Phase 71)', async () => {
+    const calls: string[] = [];
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/files': () => page([shared('f1', 'plan.pdf', 'file', { pinned: true }), shared('f2', 'notes.pdf', 'file')]),
+      'GET /api/v1/conversations/c1/files?kind=media': () => page([shared('p1', 'photo.png', 'image')]),
+      'PUT /api/v1/conversations/c1/files/f1/pin': (init) => {
+        calls.push(`f1 ${String(init?.body)}`);
+        return new Response(null, { status: 204 });
+      },
+      'PUT /api/v1/conversations/c1/files/p1/pin': (init) => {
+        calls.push(`p1 ${String(init?.body)}`);
+        return new Response(null, { status: 204 });
+      },
+    });
+    const onPinsChanged = vi.fn();
+    const user = userEvent.setup();
+    render(<SharedFiles conversationId="c1" language="en" onShow={() => undefined} canPin onPinsChanged={onPinsChanged} />);
+
+    const unpin = await screen.findByRole('button', { name: 'Unpin: plan.pdf' });
+    expect(unpin).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Pin for everyone: notes.pdf' })).toHaveAttribute('aria-pressed', 'false');
+    await user.click(unpin);
+    expect(await screen.findByRole('button', { name: 'Pin for everyone: plan.pdf' })).toHaveAttribute('aria-pressed', 'false');
+    expect(calls).toEqual(['f1 {"pinned":false}']);
+    expect(onPinsChanged).toHaveBeenCalledTimes(1);
+
+    // From the viewer too.
+    await user.click(screen.getByRole('button', { name: 'Media' }));
+    await user.click(await screen.findByRole('button', { name: 'Open photo.png' }));
+    const viewer = screen.getByRole('dialog', { name: 'photo.png' });
+    await user.click(within(viewer).getByRole('button', { name: 'Pin for everyone: photo.png' }));
+    expect(await within(viewer).findByRole('button', { name: 'Unpin: photo.png' })).toBeInTheDocument();
+    expect(calls).toContain('p1 {"pinned":true}');
+  });
+
+  it('offers no pin button to people who cannot pin', async () => {
+    mockFetch({ 'GET /api/v1/conversations/c1/files': () => page([shared('f1', 'plan.pdf', 'file', { pinned: true })]) });
+    render(<SharedFiles conversationId="c1" language="en" onShow={() => undefined} />);
+    expect(await screen.findByText('plan.pdf')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pin/i })).not.toBeInTheDocument();
+  });
 });

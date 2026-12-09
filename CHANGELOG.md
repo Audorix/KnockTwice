@@ -21,6 +21,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Pinned files (Phase 71).** A file can be pinned for everyone in the conversation from the
+  Shared files tab or the media viewer, under the same rules as pinned messages: either person in a
+  direct chat, owners and administrators in groups and channels. Pinned files appear in the Pins
+  panel beside pinned messages, with Download and a link back to the message; message and file pins
+  together are limited to 50 per conversation. A pin goes away with its message or file, and only
+  ready files of messages the person can read are shown. New table `file_pins` (migration
+  `AddFilePins`).
+- **Release 3 gate checks.** New integration tests confirm that deleted messages leave search
+  (text and file names), the gallery, downloads and pins, and that people removed from a
+  conversation no longer find or see its content.
 - **Saved searches (Phase 70).** On the Search page, **Save search** keeps the current words,
   filters, result tab and order under a name; saved searches appear as chips that run them again,
   on any device, and show which one is on screen. Saving under a name already in use replaces that

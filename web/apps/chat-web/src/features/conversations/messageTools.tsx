@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { ConversationEntryResponse, ConversationSummaryResponse, PinnedMessageResponse } from '../../shared/api/contracts';
+import type { ConversationEntryResponse, ConversationSummaryResponse, PinnedFileResponse, PinnedMessageResponse, SharedFileResponse } from '../../shared/api/contracts';
+import { NavIcon } from '../../shared/components/NavIcon';
+import { attachmentUrl } from '../attachments/attachmentsApi';
 import { FormAlert } from '../../shared/components/Field';
 import { formatDateTime } from '../../shared/format';
 import { errorMessage } from '../auth/errors';
@@ -158,20 +160,26 @@ export function MessageMenu({ entry, tools, compact = false }: { entry: Conversa
   );
 }
 
-/** The conversation's pinned messages; picking one jumps to it. */
+/** The conversation's pinned messages and (Phase 71) files; picking one jumps to it. */
 export function PinsPanel({
   pins,
+  files = [],
   language,
   canUnpin,
   onJump,
   onUnpin,
+  onShowFile,
+  onUnpinFile,
   onClose,
 }: {
   pins: PinnedMessageResponse[];
+  files?: PinnedFileResponse[];
   language: string;
   canUnpin: boolean;
   onJump: (entry: ConversationEntryResponse) => void;
   onUnpin: (entry: ConversationEntryResponse) => void;
+  onShowFile?: (file: SharedFileResponse) => void;
+  onUnpinFile?: (file: SharedFileResponse) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -179,7 +187,7 @@ export function PinsPanel({
     <section className="cx-pins" aria-labelledby="pins-title">
       <div className="d-flex justify-content-between align-items-center mb-1">
         <h3 id="pins-title" className="h6 mb-0">
-          {t('tools.pinnedTitle', { count: pins.length })}
+          {files.length === 0 ? t('tools.pinnedTitle', { count: pins.length }) : t('tools.pinnedButton', { count: pins.length + files.length })}
         </h3>
         <button type="button" className="btn-close btn-sm" aria-label={t('tools.closePins')} onClick={onClose} />
       </div>
@@ -201,6 +209,43 @@ export function PinsPanel({
           </li>
         ))}
       </ul>
+      {files.length > 0 && (
+        <>
+          <h4 className="cx-pins-subtitle">{t('tools.pinnedFilesTitle', { count: files.length })}</h4>
+          <ul className="list-unstyled mb-0" aria-label={t('tools.pinnedFilesTitle', { count: files.length })}>
+            {files.map((pin) => (
+              <li key={pin.file.file.id} className="cx-pin">
+                <button type="button" className="cx-pin-open" onClick={() => onShowFile?.(pin.file)}>
+                  <NavIcon name="file" size={16} /> <strong className="cx-pin-text">{pin.file.file.fileName}</strong>
+                  <span className="cx-meta d-block">
+                    {t('tools.pinnedBy', { name: pin.pinnedBy?.displayName ?? t('conversations.someone'), date: formatDateTime(pin.pinnedAtUtc, language) })}
+                  </span>
+                </button>
+                <span className="d-flex gap-2 align-items-center">
+                  <a
+                    className="btn btn-sm btn-link p-0"
+                    href={attachmentUrl(pin.file.file.id, true)}
+                    download={pin.file.file.fileName}
+                    aria-label={`${t('attachments.download')} ${pin.file.file.fileName}`}
+                  >
+                    {t('attachments.download')}
+                  </a>
+                  {canUnpin && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-link p-0"
+                      aria-label={`${t('tools.unpin')} ${pin.file.file.fileName}`}
+                      onClick={() => onUnpinFile?.(pin.file)}
+                    >
+                      {t('tools.unpin')}
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

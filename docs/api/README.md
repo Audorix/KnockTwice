@@ -77,7 +77,7 @@ see, or `null`). `PUT /api/v1/conversations/{id}/pinned { pinned }` pins or unpi
 returns its summary; ordering is left to the client.
 
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
-first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId }],
+first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
 nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before
 the caller joined are left out; all files of one message stay on the same page. `kind=media` lists
 only images, audio and video (the gallery); `kind=files` lists everything else; any other value is
@@ -422,6 +422,14 @@ they take part in, from their join, never deleted messages), newest first.
   otherwise); at most 50 (`409 too_many_pins`); not in website chats (`400 pins_unavailable`).
   `GET …/pins` returns `[{ entry, pinnedBy, pinnedAtUtc }]`, most recent first. Entries carry `pinned`;
   pinning adds a history entry of kind `pinned` whose `replyTo` is the pinned message; participants
+  receive `ConversationUpdated` with change `pins`.
+- File pins (Phase 71): `PUT /api/v1/conversations/{id}/files/{attachmentId}/pin { pinned }` (204),
+  with the same rules as message pins; message and file pins together are at most 50
+  (`409 too_many_pins`). Only ready files of messages the caller can read can be pinned
+  (`404 attachment_not_found` otherwise); unpinning something that is not pinned is a no-op.
+  `GET …/pins/files` returns `[{ file, pinnedBy, pinnedAtUtc }]`, most recent first, where `file` has
+  the shape of a shared file. A pin goes with its message or file and is listed only while the file
+  is ready and the message is not deleted. Shared files (`GET …/files`) carry `pinned`. Participants
   receive `ConversationUpdated` with change `pins`.
 - Saved: `PUT …/messages/{messageId}/saved { saved }` (204); entries carry the caller's `saved`
   (null in realtime events). `GET /api/v1/saved?before=&limit=` returns `{ items: [{ conversationId,

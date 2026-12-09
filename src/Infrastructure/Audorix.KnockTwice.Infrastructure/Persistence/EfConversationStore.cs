@@ -161,8 +161,52 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
     public Task<MessagePin?> FindPinAsync(Guid entryId, CancellationToken cancellationToken) =>
         db.MessagePins.FirstOrDefaultAsync(p => p.EntryId == entryId, cancellationToken);
 
-    public Task<int> CountPinsAsync(Guid conversationId, CancellationToken cancellationToken) =>
-        db.MessagePins.CountAsync(p => p.ConversationId == conversationId, cancellationToken);
+    public async Task<int> CountPinsAsync(Guid conversationId, CancellationToken cancellationToken) =>
+        await db.MessagePins.CountAsync(p => p.ConversationId == conversationId, cancellationToken).ConfigureAwait(false)
+        + await db.FilePins.CountAsync(p => p.ConversationId == conversationId, cancellationToken).ConfigureAwait(false);
+
+    public void Add(FilePin pin) => db.FilePins.Add(pin);
+
+    public void Remove(FilePin pin) => db.FilePins.Remove(pin);
+
+    public Task<FilePin?> FindFilePinAsync(Guid attachmentId, CancellationToken cancellationToken) =>
+        db.FilePins.FirstOrDefaultAsync(p => p.AttachmentId == attachmentId, cancellationToken);
+
+    public async Task<IReadOnlyList<(FilePin Pin, Domain.Attachments.Attachment Attachment, ConversationEvent Entry)>> ListFilePinsAsync(
+        Guid conversationId, long visibleFromSequence, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from p in db.FilePins.AsNoTracking()
+            where p.ConversationId == conversationId
+            join a in db.Attachments.AsNoTracking() on p.AttachmentId equals a.Id
+            where a.Status == Domain.Attachments.AttachmentStatus.Ready && a.MessageEntryId == p.EntryId
+            join e in db.ConversationEvents.AsNoTracking() on p.EntryId equals e.Id
+            where e.DeletedAtUtc == null && e.Sequence >= visibleFromSequence
+            orderby p.PinnedTicks descending, p.Id
+            select new { Pin = p, Attachment = a, Entry = e })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => (r.Pin, r.Attachment, r.Entry)).ToList();
+    }
+
+    public async Task<IReadOnlyList<FilePin>> ListFilePinsForEntryAsync(Guid entryId, CancellationToken cancellationToken) =>
+        await db.FilePins.Where(p => p.EntryId == entryId).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<Guid>> ListPinnedAttachmentIdsAsync(IReadOnlyCollection<Guid> attachmentIds, CancellationToken cancellationToken) =>
+        attachmentIds.Count == 0
+            ? []
+            : await db.FilePins.AsNoTracking().Where(p => attachmentIds.Contains(p.AttachmentId)).Select(p => p.AttachmentId).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<(Domain.Attachments.Attachment Attachment, ConversationEvent Entry)?> FindSharedFileAsync(
+        Guid conversationId, Guid attachmentId, CancellationToken cancellationToken)
+    {
+        var row = await (
+            from a in db.Attachments.AsNoTracking()
+            where a.Id == attachmentId && a.ConversationId == conversationId && a.MessageEntryId != null && a.Status == Domain.Attachments.AttachmentStatus.Ready
+            join e in db.ConversationEvents.AsNoTracking() on a.MessageEntryId equals e.Id
+            select new { Attachment = a, Entry = e })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return row is null ? null : (row.Attachment, row.Entry);
+    }
 
     public async Task<IReadOnlyList<MessagePin>> ListPinsAsync(Guid conversationId, CancellationToken cancellationToken) =>
         await db.MessagePins.AsNoTracking().Where(p => p.ConversationId == conversationId).OrderByDescending(p => p.PinnedTicks)

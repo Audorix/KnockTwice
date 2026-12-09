@@ -228,7 +228,25 @@ message id with a Retry button, full-text search with attachment file names, and
 | 68 | Conversation gallery: image previews, a media grid, links back to the source message | **Done** |
 | 69 | Voice notes with a preview before sending | **Done** |
 | 70 | Saved search filters | **Done** |
-| 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | Planned |
+| 71 | Shared pins for files; deleted or revoked content leaves pins and galleries; release gate checks | **Done** |
+
+**Release gate checks (Phase 71, 2026-12-09).**
+
+- *Mobile reconnect and retry.* Covered by automated tests: catch-up after a reconnect without
+  reloading history, a failed send kept with Retry under the same client message id, refused
+  messages with Retry and Discard and a kept draft (web), and idempotent sends under concurrent
+  retries on both databases (API).
+- *Playback across storage providers.* Byte-range downloads are tested end to end on Local storage
+  and on S3-compatible storage (only the requested range is read). Azure Blob passes the range to
+  the service (`HttpRange`) but has no automated end-to-end test: check it against Azurite or a real
+  container before calling the gate passed.
+- *Removal of deleted or revoked content.* New `SharedPinsTests` check that deleting a message takes
+  its text and file names out of search, its files out of the gallery and downloads, and its message
+  and file pins away; and that someone removed from a conversation no longer finds its messages or
+  sees its files and pins. Rejected files (for example after a malware rescan) are never listed,
+  because the gallery and pins show ready files only.
+- Phase 63 (installable app) is still in progress; Release 3 closes when it is done and the Azure
+  Blob playback check has been run.
 
 ## Release 4: Partner collaboration and data control
 

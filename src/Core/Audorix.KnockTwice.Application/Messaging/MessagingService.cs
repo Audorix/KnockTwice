@@ -396,6 +396,12 @@ public sealed class MessagingService(
             store.Remove(pin);
         }
 
+        // Phase 71: and the pins of its files.
+        foreach (var filePin in await store.ListFilePinsForEntryAsync(entry.Id, cancellationToken).ConfigureAwait(false))
+        {
+            store.Remove(filePin);
+        }
+
         // Owner decision: deleting a message deletes its files. Metadata changes commit with the
         // tombstone; the stored bytes are removed afterwards (retried by the cleanup job).
         var files = await attachments.DeleteForMessageAsync(entry.Id, cancellationToken).ConfigureAwait(false);

@@ -9,6 +9,7 @@ import type {
   MentionPageResponse,
   NotificationLevel,
   ParticipantRole,
+  PinnedFileResponse,
   PinnedMessageResponse,
   SavedPageResponse,
   SharedFilesResponse,
@@ -109,6 +110,14 @@ export async function listPins(conversationId: string): Promise<PinnedMessageRes
 
 export const setPinned = (conversationId: string, messageId: string, pinned: boolean) =>
   sendJson('PUT', `${messageUrl(conversationId, messageId)}/pin`, { pinned });
+
+/** Phase 71: files pinned in the conversation. */
+export async function listFilePins(conversationId: string): Promise<PinnedFileResponse[]> {
+  return (await getJson<PinnedFileResponse[]>(`${base(conversationId)}/pins/files`)).body ?? [];
+}
+
+export const setFilePinned = (conversationId: string, attachmentId: string, pinned: boolean) =>
+  sendJson('PUT', `${base(conversationId)}/files/${attachmentId}/pin`, { pinned });
 
 export const setSaved = (conversationId: string, messageId: string, saved: boolean) =>
   sendJson('PUT', `${messageUrl(conversationId, messageId)}/saved`, { saved });

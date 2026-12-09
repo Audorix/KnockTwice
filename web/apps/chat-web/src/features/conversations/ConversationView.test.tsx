@@ -419,6 +419,47 @@ describe('ConversationView', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('lists pinned files with messages, leads to the message and unpins (Phase 71)', async () => {
+    const calls: string[] = [];
+    let filePinned = true;
+    const file = { id: 'a1', fileName: 'plan.pdf', contentType: 'application/pdf', kind: 'file', size: 2048 };
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, me),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1': () => json(200, detail(3, 3)),
+      'GET /api/v1/conversations/c1/history': () => json(200, history),
+      'GET /api/v1/conversations/c1/pins': () => json(200, []),
+      'GET /api/v1/conversations/c1/pins/files': () =>
+        json(200, filePinned
+          ? [{ file: { file, messageId: 'm1', sequence: 2, author: ana, sharedAtUtc: '2026-12-08T10:00:00Z', pinned: true }, pinnedBy: ana, pinnedAtUtc: '2026-12-08T11:00:00Z' }]
+          : []),
+      'PUT /api/v1/conversations/c1/files/a1/pin': (init) => {
+        calls.push(String(init?.body));
+        filePinned = false;
+        return new Response(null, { status: 204 });
+      },
+    });
+    const user = userEvent.setup();
+    const { container } = render(
+      <AuthProvider>
+        <ConversationView conversationId="c1" onChanged={() => undefined} />
+      </AuthProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: '1 pinned' }));
+    const files = screen.getByRole('list', { name: '1 pinned file' });
+    expect(within(files).getByText('plan.pdf', { selector: 'strong' })).toBeInTheDocument();
+    expect(within(files).getByRole('link', { name: 'Download plan.pdf' })).toHaveAttribute('href', '/api/v1/attachments/a1/content?download=true');
+    await user.click(within(files).getByRole('button', { name: /plan\.pdf.*Pinned by Ana/ }));
+    await waitFor(() => expect(container.querySelector('#msg-m1')).toHaveClass('is-highlighted'));
+
+    await user.click(screen.getByRole('button', { name: '1 pinned' }));
+    await user.click(within(screen.getByRole('list', { name: '1 pinned file' })).getByRole('button', { name: 'Unpin plan.pdf' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '1 pinned' })).not.toBeInTheDocument());
+    expect(calls).toEqual(['{"pinned":false}']);
+  });
+
   it('keeps formatting controls in the rich editor and leaves the composer toolbar to code blocks', async () => {
     const sent: Record<string, unknown>[] = [];
     mockFetch({
