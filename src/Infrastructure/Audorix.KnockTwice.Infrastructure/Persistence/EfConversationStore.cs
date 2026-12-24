@@ -34,15 +34,17 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
                 .Select(g => g.UserId).ToListAsync(cancellationToken).ConfigureAwait(false)
             : [];
         return await db.ConversationParticipants
-            .Where(p => p.ConversationId == conversationId && p.Status == ParticipantStatus.Active && (!p.IsGuest || activeGuestIds.Contains(p.UserId)))
+            .Where(p => p.ConversationId == conversationId && p.Status == ParticipantStatus.Active
+                && (!p.IsGuest || (activeGuestIds.Contains(p.UserId) && (p.AccessExpiresAtUtc == null || p.AccessExpiresAtUtc > now))))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<Participation>> ListForUserAsync(Guid userId, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow();
         var rows = await (
             from p in db.ConversationParticipants.AsNoTracking()
-            where p.UserId == userId && p.Status == ParticipantStatus.Active
+            where p.UserId == userId && p.Status == ParticipantStatus.Active && (p.AccessExpiresAtUtc == null || p.AccessExpiresAtUtc > now)
             join c in db.Conversations.AsNoTracking() on p.ConversationId equals c.Id
             select new { Conversation = c, Participant = p }).ToListAsync(cancellationToken).ConfigureAwait(false);
         if (rows.Count == 0)
@@ -410,16 +412,35 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
 
     public async Task<IReadOnlyList<Guid>> ListActiveConversationIdsInOrganizationAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
-        var isActiveGuest = await db.OrganizationGuests.AsNoTracking().AnyAsync(g => g.OrganizationId == organizationId && g.UserId == userId
-            && g.Status == MembershipStatus.Active && g.AccessExpiresAtUtc > now, cancellationToken).ConfigureAwait(false);
         return await (
             from p in db.ConversationParticipants
             where p.UserId == userId && p.Status == ParticipantStatus.Active
-                && (!p.IsGuest || isActiveGuest)
             join c in db.Conversations on p.ConversationId equals c.Id
             where c.OrganizationId == organizationId
             select c.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ConversationParticipant>> ListGuestRoomsAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken) =>
+        await (
+            from p in db.ConversationParticipants
+            where p.UserId == userId && p.Status == ParticipantStatus.Active && p.IsGuest
+            join c in db.Conversations on p.ConversationId equals c.Id
+            where c.OrganizationId == organizationId
+            select p).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<(Guid ConversationId, Guid UserId)>> ListExpiredGuestsAsync(int limit, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var rows = await (
+            from p in db.ConversationParticipants.AsNoTracking()
+            where p.IsGuest && p.Status == ParticipantStatus.Active
+            join c in db.Conversations on p.ConversationId equals c.Id
+            where (p.AccessExpiresAtUtc != null && p.AccessExpiresAtUtc <= now)
+                || !db.OrganizationGuests.Any(g => g.OrganizationId == c.OrganizationId && g.UserId == p.UserId
+                    && g.Status == MembershipStatus.Active && g.AccessExpiresAtUtc > now)
+            orderby p.Id
+            select new { p.ConversationId, p.UserId }).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => (r.ConversationId, r.UserId)).ToList();
     }
 
     public void Add(OutboxMessage message) => db.OutboxMessages.Add(message);
@@ -456,7 +477,7 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
                       && db.OrganizationMembers.Any(m => m.OrganizationId == c.OrganizationId && m.UserId == p.UserId && m.Status == MembershipStatus.Active)
                       && (c.WorkspaceId == null
                           || db.WorkspaceMembers.Any(w => w.WorkspaceId == c.WorkspaceId && w.UserId == p.UserId && w.Status == MembershipStatus.Active)))
-                  || (p.IsGuest && guestsEnabled && activeGuestIds.Contains(p.UserId))
+                  || (p.IsGuest && guestsEnabled && activeGuestIds.Contains(p.UserId) && (p.AccessExpiresAtUtc == null || p.AccessExpiresAtUtc > now))
             select p.UserId).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -476,7 +497,7 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
         var candidates = await (
             from p in db.ConversationParticipants.AsNoTracking()
             join c in db.Conversations on p.ConversationId equals c.Id
-            where conversationIds.Contains(p.ConversationId) && p.Status == ParticipantStatus.Active
+            where conversationIds.Contains(p.ConversationId) && p.Status == ParticipantStatus.Active && (p.AccessExpiresAtUtc == null || p.AccessExpiresAtUtc > now)
             select new { Participant = p, c.OrganizationId }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var organizationIds = candidates.Where(c => c.Participant.IsGuest && c.OrganizationId != null).Select(c => c.OrganizationId!.Value).Distinct().ToList();
         var activeGuests = organizationIds.Count == 0
@@ -671,10 +692,12 @@ internal sealed class EfConversationAccess(ChatXDbContext db, TimeProvider time)
 {
     public async Task<bool> CanAccessAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken)
     {
+        var now = time.GetUtcNow();
         var row = await (
             from p in db.ConversationParticipants.AsNoTracking()
             join c in db.Conversations.AsNoTracking() on p.ConversationId equals c.Id
             where p.ConversationId == conversationId && p.UserId == userId && p.Status == ParticipantStatus.Active
+                && (p.AccessExpiresAtUtc == null || p.AccessExpiresAtUtc > now)
             select new { p.IsVisitor, p.IsGuest, c.OrganizationId, c.WorkspaceId })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
         if (row is null)
@@ -689,7 +712,6 @@ internal sealed class EfConversationAccess(ChatXDbContext db, TimeProvider time)
 
         if (row.IsGuest)
         {
-            var now = time.GetUtcNow();
             return await db.OrganizationGuests.AsNoTracking().AnyAsync(g => g.OrganizationId == organizationId && g.UserId == userId
                     && g.Status == MembershipStatus.Active && g.AccessExpiresAtUtc > now, cancellationToken).ConfigureAwait(false)
                 && await db.Organizations.AsNoTracking().AnyAsync(o => o.Id == organizationId && o.GuestsEnabled, cancellationToken).ConfigureAwait(false);

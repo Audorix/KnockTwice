@@ -124,6 +124,7 @@ internal sealed class GuestInvitationConfiguration : IEntityTypeConfiguration<Gu
         builder.Property(i => i.Email).HasMaxLength(OrganizationInvitation.EmailMaxLength).IsRequired();
         builder.Property(i => i.NormalizedEmail).HasMaxLength(OrganizationInvitation.EmailMaxLength).IsRequired();
         builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.AccessDays).HasDefaultValue(OrganizationGuest.DefaultAccessDays);
         builder.HasIndex(i => new { i.NormalizedEmail, i.Status });
         builder.HasIndex(i => new { i.OrganizationId, i.Status });
         builder.HasOne<Organization>().WithMany().HasForeignKey(i => i.OrganizationId).OnDelete(DeleteBehavior.Cascade);

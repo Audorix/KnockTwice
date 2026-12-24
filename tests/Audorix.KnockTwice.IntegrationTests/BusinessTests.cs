@@ -2,7 +2,15 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Audorix.KnockTwice.Application.Conversations;
+using Audorix.KnockTwice.Application.Notifications;
+using Audorix.KnockTwice.Domain.Conversations;
+using Audorix.KnockTwice.Infrastructure.Persistence;
 using Audorix.KnockTwice.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using static Audorix.KnockTwice.IntegrationTests.Support.ApiSession;
 using static Audorix.KnockTwice.IntegrationTests.Support.TestUsers;
 
@@ -262,7 +270,7 @@ public sealed class BusinessTests
         var ws = await DefaultWorkspaceAsync(ana, org);
         await AddToWorkspaceAsync(ana, org, ws, benId);
         var channels = $"/api/v1/organizations/{org}/workspaces/{ws}/channels";
-        var partners = (await CreateChannelAsync(ana, channels, new { name = "partners", visibility = "private", userIds = new[] { benId } }))
+        var partners = (await CreateChannelAsync(ana, channels, new { name = "partners", partnerRoom = true, userIds = new[] { benId } }))
             .GetProperty("channel").GetProperty("id").GetGuid();
         var general = (await CreateChannelAsync(ana, channels, new { name = "general", visibility = "public" })).GetProperty("channel").GetProperty("id").GetGuid();
         AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/conversations/{partners}/messages", new { clientMessageId = "a0", body = "Internal note" }));
@@ -301,8 +309,9 @@ public sealed class BusinessTests
         AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/organizations/{org}/settings", new { guestsEnabled = true }));
         AssertStatus(HttpStatusCode.OK, await gina.GetAsync($"/api/v1/conversations/{partners}/history"));
 
-        // Members join as members, not guests.
-        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/organizations/{org}/guests/invitations", new { channelId = general, email = "ben@example.org" }));
+        // Guests are invited only to partner rooms (Phase 76). Members join as members, not guests.
+        Assert.Equal("partner_room_required", await ErrorCodeAsync(await ana.PostAsync($"/api/v1/organizations/{org}/guests/invitations", new { channelId = general, email = "ben@example.org" })));
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"/api/v1/organizations/{org}/guests/invitations", new { channelId = partners, email = "ben@example.org" }));
         var benInvite = (await JsonAsync(await ben.GetAsync("/api/v1/guest-invitations"))).EnumerateArray().Single().GetProperty("id").GetGuid();
         Assert.Equal("already_member", await ErrorCodeAsync(await ben.PostAsync($"/api/v1/guest-invitations/{benInvite}/accept")));
 
@@ -312,6 +321,191 @@ public sealed class BusinessTests
         Assert.Equal(["partners"], guests.GetProperty("channels").EnumerateArray().Select(c => c.GetProperty("name").GetString()));
         AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"/api/v1/organizations/{org}/guests/{guests.GetProperty("user").GetProperty("id").GetGuid()}"));
         Assert.Equal("conversation_not_found", await ErrorCodeAsync(await gina.GetAsync($"/api/v1/conversations/{partners}/history")));
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Partner_rooms_have_a_host_who_lets_guests_in_until_a_date_per_room(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db);
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (cleo, cleoId) = await SignedInAsync(api, "cleo@example.org", "Cleo");
+        var (gina, ginaId) = await SignedInAsync(api, "gina@partner.example", "Gina");
+        using var _1 = ana;
+        using var _2 = ben;
+        using var _3 = cleo;
+        using var _4 = gina;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"), (cleo, "cleo@example.org"));
+        var ws = await DefaultWorkspaceAsync(ana, org);
+        await AddToWorkspaceAsync(ana, org, ws, benId);
+        await AddToWorkspaceAsync(ana, org, ws, cleoId);
+        var channels = $"/api/v1/organizations/{org}/workspaces/{ws}/channels";
+
+        // Ben, a plain member, creates two rooms: always private, with him as host.
+        var created = (await CreateChannelAsync(ben, channels, new { name = "launch", visibility = "public", partnerRoom = true, userIds = new[] { cleoId } })).GetProperty("channel");
+        Assert.Equal(("private", true, benId), (created.GetProperty("visibility").GetString(), created.GetProperty("partnerRoom").GetBoolean(), created.GetProperty("hostUserId").GetGuid()));
+        var launch = created.GetProperty("id").GetGuid();
+        var support = (await CreateChannelAsync(ben, channels, new { name = "support", partnerRoom = true })).GetProperty("channel").GetProperty("id").GetGuid();
+        Assert.Equal("partner_room_private", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}", new { visibility = "public" })));
+
+        // The host invites and withdraws in his own room; other members cannot, nor see invitations.
+        var invitations = $"/api/v1/organizations/{org}/guests/invitations";
+        Assert.Equal(HttpStatusCode.Forbidden, (await cleo.PostAsync(invitations, new { channelId = launch, email = "gina@partner.example" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await cleo.GetAsync($"/api/v1/channels/{launch}/guests/invitations")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.GetAsync($"/api/v1/organizations/{org}/guests")).StatusCode);
+        Assert.Equal("access_days_invalid", (await JsonAsync(await ben.PostAsync(invitations, new { channelId = launch, email = "gina@partner.example", accessDays = 8 })))
+            .GetProperty("errors").GetProperty("accessDays")[0].GetString());
+        AssertStatus(HttpStatusCode.Created, await ben.PostAsync(invitations, new { channelId = launch, email = "typo@partner.example" }));
+        var typo = (await JsonAsync(await ben.GetAsync($"/api/v1/channels/{launch}/guests/invitations"))).EnumerateArray().Single();
+        Assert.Equal((90, "launch"), (typo.GetProperty("accessDays").GetInt32(), typo.GetProperty("channelName").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await cleo.SendAsync(HttpMethod.Delete, $"{invitations}/{typo.GetProperty("id").GetGuid()}")).StatusCode);
+        AssertStatus(HttpStatusCode.NoContent, await ben.SendAsync(HttpMethod.Delete, $"{invitations}/{typo.GetProperty("id").GetGuid()}"));
+        await InviteGuestAsync(ben, gina, invitations, launch, 7);
+        await InviteGuestAsync(ben, gina, invitations, support, 365);
+
+        // Each room has its own end date, shown to managers and to the guest herself.
+        AssertDays(7, await GuestAccessAsync(ben, launch, ginaId));
+        AssertDays(7, await GuestAccessAsync(gina, launch, ginaId));
+        Assert.Null(await GuestAccessAsync(cleo, launch, ginaId));
+        var guest = (await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/guests"))).EnumerateArray().Single();
+        AssertDays(365, guest.GetProperty("accessExpiresAtUtc").GetDateTimeOffset());
+        Assert.Equal(["launch", "support"], guest.GetProperty("channels").EnumerateArray().Select(c => c.GetProperty("name").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await cleo.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/guests/{ginaId}", new { accessDays = 30 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await gina.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/guests/{ginaId}", new { accessDays = 365 })).StatusCode);
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/guests/{ginaId}", new { accessDays = 30 }));
+        AssertDays(30, await GuestAccessAsync(ben, launch, ginaId));
+
+        // Access to one room runs out: refused at once, before the sweep, and the other room stays.
+        AssertStatus(HttpStatusCode.Created, await ben.PostAsync($"/api/v1/conversations/{launch}/messages", new { clientMessageId = "b0", body = "While she is here" }));
+        Assert.True(await HasPendingEmailAsync(api, ginaId));
+        await ExpireAsync(api, launch, ginaId);
+        Assert.False(await HasPendingEmailAsync(api, ginaId));
+        Assert.Equal("conversation_not_found", await ErrorCodeAsync(await gina.GetAsync($"/api/v1/conversations/{launch}/history")));
+        Assert.Equal(HttpStatusCode.NotFound, (await gina.PostAsync($"/api/v1/conversations/{launch}/messages", new { clientMessageId = "late", body = "Still here?" })).StatusCode);
+        Assert.Equal(["support"], await TitlesAsync(gina));
+        AssertStatus(HttpStatusCode.OK, await gina.GetAsync($"/api/v1/conversations/{support}/history"));
+        Assert.Equal("guest_not_found", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/guests/{ginaId}", new { accessDays = 30 })));
+
+        // The sweep ends it for good and says so in the room; nothing is left to end afterwards.
+        Assert.Equal(1, await SweepAsync(api));
+        Assert.Equal(0, await SweepAsync(api));
+        var last = (await JsonAsync(await ben.GetAsync($"/api/v1/conversations/{launch}/history"))).GetProperty("items").EnumerateArray()
+            .OrderBy(e => e.GetProperty("sequence").GetInt64()).Last();
+        Assert.Equal(("member_left", "access_expired", ginaId), (last.GetProperty("kind").GetString(), last.GetProperty("text").GetString(), last.GetProperty("actor").GetProperty("id").GetGuid()));
+
+        // A new invitation is a new stay: history from now.
+        AssertStatus(HttpStatusCode.Created, await ben.PostAsync($"/api/v1/conversations/{launch}/messages", new { clientMessageId = "b1", body = "Between stays" }));
+        await InviteGuestAsync(ben, gina, invitations, launch, 30);
+        Assert.DoesNotContain("Between stays", await (await gina.GetAsync($"/api/v1/conversations/{launch}/history")).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // A removed guest who is invited to one room again does not get the others back.
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"/api/v1/organizations/{org}/guests/{ginaId}"));
+        Assert.Empty(await TitlesAsync(gina));
+        await InviteGuestAsync(ben, gina, invitations, support, 7);
+        Assert.Equal(["support"], await TitlesAsync(gina));
+
+        // Removed from her last room by the host: no longer a guest of the organization.
+        AssertStatus(HttpStatusCode.NoContent, await ben.SendAsync(HttpMethod.Delete, $"/api/v1/channels/{support}/members/{ginaId}"));
+        Assert.Empty((await JsonAsync(await ana.GetAsync($"/api/v1/organizations/{org}/guests"))).EnumerateArray());
+
+        // The host stays a manager, can hand over to a member (not a guest), and is replaced when leaving.
+        await InviteGuestAsync(ben, gina, invitations, launch, 7);
+        Assert.Equal("partner_room_host", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/members/{benId}", new { manager = false })));
+        Assert.Equal("guest_role_fixed", await ErrorCodeAsync(await ben.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/host", new { userId = ginaId })));
+        Assert.Equal(cleoId, (await JsonAsync(await ben.SendAsync(HttpMethod.Put, $"/api/v1/channels/{launch}/host", new { userId = cleoId }))).GetProperty("channel").GetProperty("hostUserId").GetGuid());
+        AssertStatus(HttpStatusCode.NoContent, await cleo.PostAsync($"/api/v1/channels/{launch}/leave"));
+        Assert.Equal(benId, (await JsonAsync(await ben.GetAsync($"/api/v1/channels/{launch}"))).GetProperty("channel").GetProperty("hostUserId").GetGuid());
+        AssertStatus(HttpStatusCode.NoContent, await ben.PostAsync($"/api/v1/channels/{launch}/leave"));
+        Assert.Equal(JsonValueKind.Null, (await JsonAsync(await ana.GetAsync($"/api/v1/channels/{launch}"))).GetProperty("channel").GetProperty("hostUserId").ValueKind);
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Upgrading_turns_channels_with_guests_into_partner_rooms_and_keeps_their_access(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db);
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (gina, ginaId) = await SignedInAsync(api, "gina@partner.example", "Gina");
+        using var _1 = ana;
+        using var _2 = ben;
+        using var _3 = gina;
+        var org = await CreateOrganizationAsync(ana, (ben, "ben@example.org"));
+        var ws = await DefaultWorkspaceAsync(ana, org);
+        await AddToWorkspaceAsync(ana, org, ws, benId);
+        var channels = $"/api/v1/organizations/{org}/workspaces/{ws}/channels";
+        var invitations = $"/api/v1/organizations/{org}/guests/invitations";
+        async Task<Guid> RoomAsync(ApiSession creator, string name, bool partnerRoom) =>
+            (await CreateChannelAsync(creator, channels, new { name, visibility = "private", partnerRoom })).GetProperty("channel").GetProperty("id").GetGuid();
+        var shared = await RoomAsync(ben, "shared", true);
+        var invited = await RoomAsync(ana, "invited", true);
+        var plain = await RoomAsync(ana, "plain", false);
+        await InviteGuestAsync(ben, gina, invitations, shared, 90);
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync(invitations, new { channelId = invited, email = "later@partner.example" }));
+
+        // Back to the version before partner rooms, when a guest could be in a public channel, and forward again.
+        await using var scope = api.Services.CreateAsyncScope();
+        var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+        await data.Conversations.Where(c => c.Id == shared).ExecuteUpdateAsync(s => s.SetProperty(c => c.Visibility, ChannelVisibility.Public), Ct);
+        var all = data.Database.GetMigrations().ToList();
+        var migrator = data.GetService<IMigrator>();
+        await migrator.MigrateAsync(all[all.FindIndex(m => m.EndsWith("_AddPartnerRooms", StringComparison.Ordinal)) - 1], cancellationToken: Ct);
+        await migrator.MigrateAsync(cancellationToken: Ct);
+
+        var rooms = await data.Conversations.AsNoTracking().Where(c => c.WorkspaceId == ws).ToDictionaryAsync(c => c.Id, Ct);
+        Assert.Equal((true, ChannelVisibility.Private, benId), (rooms[shared].IsPartnerRoom, rooms[shared].Visibility!.Value, rooms[shared].HostUserId!.Value));
+        Assert.Equal((true, anaId), (rooms[invited].IsPartnerRoom, rooms[invited].HostUserId!.Value));
+        Assert.Equal((false, (Guid?)null), (rooms[plain].IsPartnerRoom, rooms[plain].HostUserId));
+        AssertDays(90, await GuestAccessAsync(ben, shared, ginaId));
+        Assert.Null(await GuestAccessAsync(ben, shared, benId));
+        AssertStatus(HttpStatusCode.OK, await gina.GetAsync($"/api/v1/conversations/{shared}/history"));
+        Assert.Equal(0, await SweepAsync(api));
+    }
+
+    private static async Task<bool> HasPendingEmailAsync(ChatXApiFactory api, Guid userId)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<INotificationStore>()
+            .ListPendingEmailAsync(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddMinutes(1), 100, Ct)).Any(n => n.UserId == userId);
+    }
+
+    private static async Task InviteGuestAsync(ApiSession host, ApiSession guest, string invitations, Guid room, int days)
+    {
+        AssertStatus(HttpStatusCode.Created, await host.PostAsync(invitations, new { channelId = room, email = "gina@partner.example", accessDays = days }));
+        var mine = (await JsonAsync(await guest.GetAsync("/api/v1/guest-invitations"))).EnumerateArray().Single();
+        Assert.Equal(days, mine.GetProperty("accessDays").GetInt32());
+        AssertStatus(HttpStatusCode.OK, await guest.PostAsync($"/api/v1/guest-invitations/{mine.GetProperty("id").GetGuid()}/accept"));
+    }
+
+    private static async Task<DateTimeOffset?> GuestAccessAsync(ApiSession viewer, Guid room, Guid guestId)
+    {
+        var member = (await JsonAsync(await viewer.GetAsync($"/api/v1/channels/{room}"))).GetProperty("members").EnumerateArray()
+            .Single(m => m.GetProperty("user").GetProperty("id").GetGuid() == guestId);
+        return member.TryGetProperty("accessExpiresAtUtc", out var end) && end.ValueKind != JsonValueKind.Null ? end.GetDateTimeOffset() : null;
+    }
+
+    private static void AssertDays(int days, DateTimeOffset? end) =>
+        Assert.InRange(end!.Value, DateTimeOffset.UtcNow.AddDays(days).AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(days).AddMinutes(5));
+
+    private static async Task<List<string?>> TitlesAsync(ApiSession session) =>
+        (await JsonAsync(await session.GetAsync("/api/v1/conversations"))).EnumerateArray().Select(c => c.GetProperty("title").GetString()).ToList();
+
+    private static async Task ExpireAsync(ChatXApiFactory api, Guid room, Guid guestId)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        var ended = DateTimeOffset.UtcNow.AddMinutes(-1);
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ChatXDbContext>().ConversationParticipants
+            .Where(p => p.ConversationId == room && p.UserId == guestId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.AccessExpiresAtUtc, ended), Ct));
+    }
+
+    private static async Task<int> SweepAsync(ChatXApiFactory api)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ConversationService>().EndExpiredGuestAccessAsync(100, Ct);
     }
 
     [Theory]

@@ -21,5 +21,7 @@ describe('describeEntry', () => {
     expect(describeEntry({ kind: 'pinned', actor: ana, subject: null, text: null, replyTo: { excerpt: 'Hi there' } as never }, 'direct', 'en')).toBe('Ana pinned a message: Hi there');
     expect(describeEntry({ kind: 'created', actor: ana, subject: null, text: null, replyTo: null }, 'direct', 'en')).toBe('Ana started the conversation');
     expect(describeEntry({ kind: 'member_left', actor: null, subject: null, text: null, replyTo: null }, 'group', 'es')).toMatch(/^Alguien /);
+    expect(describeEntry({ kind: 'member_left', actor: ana, subject: null, text: 'access_expired', replyTo: null }, 'channel', 'en')).toBe('Ana’s access as a guest ended');
+    expect(describeEntry({ kind: 'host_changed', actor: ana, subject: { id: 'u2', displayName: 'Ben' } as never, text: null, replyTo: null }, 'channel', 'en')).toBe('Ana made Ben the host of this room');
   });
 });

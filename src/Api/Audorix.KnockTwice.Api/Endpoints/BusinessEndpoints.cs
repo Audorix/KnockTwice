@@ -37,7 +37,7 @@ internal static class BusinessEndpoints
             Guid organizationId, Guid workspaceId, CreateChannelRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
         {
             var created = await service.CreateChannelAsync(http.User.RequireUserId(), organizationId, workspaceId, request.Name, request.Description,
-                ParseVisibility(request.Visibility) ?? ChannelVisibility.Public, request.UserIds, request.TeamIds, ct);
+                ParseVisibility(request.Visibility) ?? ChannelVisibility.Public, request.UserIds, request.TeamIds, ct, request.PartnerRoom);
             var response = ToResponse(created);
             return TypedResults.Created($"/api/v1/channels/{response.Channel.Id}", response);
         }).WithSummary("Creates a channel; the creator becomes its manager. Optional people and teams (linked: later team members join too).");
@@ -75,6 +75,18 @@ internal static class BusinessEndpoints
         channels.MapDelete("/teams/{teamId:guid}", async (Guid channelId, Guid teamId, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok(ToResponse(await service.UnlinkTeamAsync(http.User.RequireUserId(), channelId, teamId, ct))))
             .WithSummary("Unlinks a team; people it added stay in the channel.");
+
+        // Partner rooms (Phase 76): the room's managers let guests in and out of their own room.
+        channels.MapPut("/host", async (Guid channelId, SetPartnerRoomHostRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await service.SetPartnerRoomHostAsync(http.User.RequireUserId(), channelId, request.UserId, ct))))
+            .WithSummary("Makes a member of a partner room its host (managers). The host becomes a manager; guests cannot be hosts.");
+        channels.MapPut("/guests/{userId:guid}", async (
+            Guid channelId, Guid userId, SetGuestAccessRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToResponse(await service.SetGuestAccessAsync(http.User.RequireUserId(), channelId, userId, request.AccessDays, ct))))
+            .WithSummary("Gives a guest a new access period in this partner room, counted from now (managers).");
+        channels.MapGet("/guests/invitations", async (Guid channelId, HttpContext http, GuestService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListRoomInvitationsAsync(http.User.RequireUserId(), channelId, ct)).Select(ToResponse).ToList()))
+            .WithSummary("Open guest invitations to this partner room (managers).");
     }
 
     private static void MapTeams(RouteGroupBuilder v1)
@@ -120,23 +132,23 @@ internal static class BusinessEndpoints
         guests.MapGet(string.Empty, async (Guid organizationId, HttpContext http, GuestService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListGuestsAsync(http.User.RequireUserId(), organizationId, ct)).Select(g => new GuestResponse(
                 ToUser(g.User), g.Guest.JoinedAtUtc, g.Guest.AccessExpiresAtUtc,
-                g.Channels.Select(c => new GuestChannelResponse(c.Id, c.Title ?? string.Empty)).ToList())).ToList()))
-            .WithSummary("Active guests and their channels (owners and administrators).");
+                g.Rooms.Select(r => new GuestChannelResponse(r.Room.Id, r.Room.Title ?? string.Empty, r.AccessExpiresAtUtc)).ToList())).ToList()))
+            .WithSummary("Active guests, their partner rooms and when access to each ends (people who manage the organization's members).");
         guests.MapDelete("/{userId:guid}", async (Guid organizationId, Guid userId, HttpContext http, GuestService service, CancellationToken ct) =>
         {
             await service.RemoveGuestAsync(http.User.RequireUserId(), organizationId, userId, ct);
             return TypedResults.NoContent();
         }).WithSummary("Ends a guest's access and removes them from all channels of the organization.");
         guests.MapGet("/invitations", async (Guid organizationId, HttpContext http, GuestService service, CancellationToken ct) =>
-            TypedResults.Ok((await service.ListInvitationsAsync(http.User.RequireUserId(), organizationId, ct)).Select(i => new GuestInvitationResponse(
-                i.Invitation.Id, i.Invitation.Email, i.Invitation.ConversationId, i.ChannelName, i.InvitedBy is null ? null : ToUser(i.InvitedBy),
-                i.Invitation.CreatedAtUtc, i.Invitation.ExpiresAtUtc)).ToList()));
+            TypedResults.Ok((await service.ListInvitationsAsync(http.User.RequireUserId(), organizationId, ct)).Select(ToResponse).ToList()));
         guests.MapPost("/invitations", async (Guid organizationId, CreateGuestInvitationRequest request, HttpContext http, GuestService service, CancellationToken ct) =>
         {
-            var invitation = await service.InviteAsync(http.User.RequireUserId(), organizationId, request.ChannelId, request.Email, ct);
+            var invitation = await service.InviteAsync(http.User.RequireUserId(), organizationId, request.ChannelId, request.Email,
+                request.AccessDays ?? OrganizationGuest.DefaultAccessDays, ct);
             return TypedResults.Created($"/api/v1/organizations/{organizationId}/guests/invitations/{invitation.Id}",
-                new GuestInvitationResponse(invitation.Id, invitation.Email, invitation.ConversationId, string.Empty, null, invitation.CreatedAtUtc, invitation.ExpiresAtUtc));
-        }).WithSummary("Invites an email address into one channel as a guest (owners and administrators). Does not reveal whether the address has an account.");
+                new GuestInvitationResponse(invitation.Id, invitation.Email, invitation.ConversationId, string.Empty, null, invitation.CreatedAtUtc, invitation.ExpiresAtUtc,
+                    invitation.AccessDays));
+        }).WithSummary("Invites an email address into one partner room as a guest, for a chosen time (the room's managers, and people who manage the organization's members). Does not reveal whether the address has an account.");
         guests.MapDelete("/invitations/{invitationId:guid}", async (Guid organizationId, Guid invitationId, HttpContext http, GuestService service, CancellationToken ct) =>
         {
             await service.RevokeInvitationAsync(http.User.RequireUserId(), organizationId, invitationId, ct);
@@ -147,7 +159,7 @@ internal static class BusinessEndpoints
         mine.MapGet(string.Empty, async (HttpContext http, GuestService service, CancellationToken ct) =>
             TypedResults.Ok((await service.ListMineAsync(http.User.RequireUserId(), ct)).Select(i => new MyGuestInvitationResponse(
                 i.Invitation.Id, i.Invitation.OrganizationId, i.OrganizationName, i.Invitation.ConversationId, i.ChannelName,
-                i.InvitedBy is null ? null : ToUser(i.InvitedBy), i.Invitation.ExpiresAtUtc)).ToList()))
+                i.InvitedBy is null ? null : ToUser(i.InvitedBy), i.Invitation.ExpiresAtUtc, i.Invitation.AccessDays)).ToList()))
             .WithSummary("Open guest invitations addressed to the caller's confirmed email address.");
         mine.MapPost("/{invitationId:guid}/accept", async (Guid invitationId, HttpContext http, GuestService service, CancellationToken ct) =>
             TypedResults.Ok(new AcceptGuestInvitationResponse(await service.AcceptAsync(http.User.RequireUserId(), invitationId, ct))));
@@ -327,12 +339,18 @@ internal static class BusinessEndpoints
         var c = view.Channel;
         return new ChannelResponse(c.Id, c.OrganizationId!.Value, c.WorkspaceId!.Value, view.WorkspaceName, c.Title ?? string.Empty, c.Description,
             c.Visibility == ChannelVisibility.Private ? "private" : "public", view.MemberCount, view.Me is not null, ChannelRole(view.Me), view.CanManage,
-            view.Teams.Select(t => new TeamSummaryResponse(t.Id, t.Name)).ToList(), c.CreatedAtUtc, c.LastActivityAtUtc, c.ArchivedAtUtc);
+            view.Teams.Select(t => new TeamSummaryResponse(t.Id, t.Name)).ToList(), c.CreatedAtUtc, c.LastActivityAtUtc, c.ArchivedAtUtc,
+            c.IsPartnerRoom, c.HostUserId);
     }
+
+    private static GuestInvitationResponse ToResponse(GuestInvitationView view) => new(
+        view.Invitation.Id, view.Invitation.Email, view.Invitation.ConversationId, view.ChannelName, view.InvitedBy is null ? null : ToUser(view.InvitedBy),
+        view.Invitation.CreatedAtUtc, view.Invitation.ExpiresAtUtc, view.Invitation.AccessDays);
 
     private static ChannelDetailResponse ToResponse(ChannelDetailView view) => new(
         ToResponse(view.Channel),
-        view.Participants.Select(p => new ChannelMemberResponse(ToUser(p.User), ChannelRole(p.Participant)!, p.Participant.JoinedAtUtc)).ToList());
+        view.Participants.Select(p => new ChannelMemberResponse(ToUser(p.User), ChannelRole(p.Participant)!, p.Participant.JoinedAtUtc,
+            view.Channel.CanManage || p.Participant.UserId == view.Channel.Me?.UserId ? p.Participant.AccessExpiresAtUtc : null)).ToList());
 
     private static string? ChannelRole(ConversationParticipant? participant) => participant switch
     {

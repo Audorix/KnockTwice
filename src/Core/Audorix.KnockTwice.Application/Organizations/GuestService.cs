@@ -12,11 +12,15 @@ public sealed record GuestInvitationView(GuestInvitation Invitation, string Chan
 
 public sealed record MyGuestInvitationView(GuestInvitation Invitation, string OrganizationName, string ChannelName, UserSummary? InvitedBy);
 
-public sealed record GuestView(OrganizationGuest Guest, UserSummary User, IReadOnlyList<Conversation> Channels);
+/// <summary>A partner room a guest is in, and until when (Phase 76).</summary>
+public sealed record GuestRoomView(Conversation Room, DateTimeOffset AccessExpiresAtUtc);
+
+public sealed record GuestView(OrganizationGuest Guest, UserSummary User, IReadOnlyList<GuestRoomView> Rooms);
 
 /// <summary>
-/// Guest access (Phase 11, owner decision "channel-scoped guests"). Owners and administrators invite
-/// an email address to one channel; the invitee accepts like an organization invitation. A guest
+/// Guest access (Phase 11, owner decision "channel-scoped guests"; Phase 76, ADR-040). People who
+/// manage the organization's members, and the managers of a partner room for their own room, invite
+/// an email address to one partner room, for a chosen time; the invitee accepts like an organization invitation. A guest
 /// sees only the channels they were invited to (history from their join), cannot browse channels,
 /// open direct conversations, see the member directory or manage anything. An organization can
 /// switch guests off, which suspends every guest's access at once.
@@ -31,16 +35,23 @@ public sealed class GuestService(
     TimeProvider time)
 {
     /// <summary>Invites an email address into a channel. The answer is the same whether or not the address has an account.</summary>
-    public async Task<GuestInvitation> InviteAsync(Guid userId, Guid organizationId, Guid channelId, string? email, CancellationToken cancellationToken)
+    public async Task<GuestInvitation> InviteAsync(Guid userId, Guid organizationId, Guid channelId, string? email, int accessDays, CancellationToken cancellationToken)
     {
-        var (organization, membership) = await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        await organizations.RequirePermissionAsync(userId, organizationId, membership, "organization.members.manage", OrganizationPermission.ManageMembers, cancellationToken).ConfigureAwait(false);
+        var (organization, _) = await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
+        await RequireGuestManagerAsync(userId, organizationId, channelId, cancellationToken).ConfigureAwait(false);
         if (!organization.GuestsEnabled)
         {
             throw new FeatureDisabledException("guests_disabled");
         }
 
-        await conversations.RequireOrganizationChannelAsync(organizationId, channelId, cancellationToken).ConfigureAwait(false);
+        var room = await conversations.RequireOrganizationChannelAsync(organizationId, channelId, cancellationToken).ConfigureAwait(false);
+        ConversationService.RequirePartnerRoom(room);
+        ConversationService.RequireNotArchived(room);
+        if (!OrganizationGuest.AccessDayChoices.Contains(accessDays))
+        {
+            throw new RequestValidationException("accessDays", "access_days_invalid");
+        }
+
         var address = email?.Trim() ?? string.Empty;
         if (!MailAddress.TryCreate(address, out var parsed) || parsed.Address != address || !address.Contains('.', StringComparison.Ordinal))
         {
@@ -55,7 +66,7 @@ public sealed class GuestService(
             throw new ConflictException("invitation_pending");
         }
 
-        var invitation = GuestInvitation.Create(Guid.CreateVersion7(now), organizationId, channelId, address, userId, now);
+        var invitation = GuestInvitation.Create(Guid.CreateVersion7(now), organizationId, channelId, address, userId, now, accessDays);
         store.Add(invitation);
         await SaveAsync(cancellationToken).ConfigureAwait(false);
         return invitation;
@@ -65,8 +76,21 @@ public sealed class GuestService(
     {
         var (_, membership) = await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
         await organizations.RequirePermissionAsync(userId, organizationId, membership, "organization.members.manage", OrganizationPermission.ManageMembers, cancellationToken).ConfigureAwait(false);
+        return await ListOpenInvitationsAsync(organizationId, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Phase 76: open invitations to one partner room, for its managers.</summary>
+    public async Task<IReadOnlyList<GuestInvitationView>> ListRoomInvitationsAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)
+    {
+        var room = await conversations.RequireManagedPartnerRoomAsync(userId, channelId, cancellationToken).ConfigureAwait(false);
+        return await ListOpenInvitationsAsync(room.OrganizationId!.Value, channelId, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<GuestInvitationView>> ListOpenInvitationsAsync(Guid organizationId, Guid? channelId, CancellationToken cancellationToken)
+    {
         var now = time.GetUtcNow();
-        var invitations = (await store.ListPendingGuestInvitationsAsync(organizationId, cancellationToken).ConfigureAwait(false)).Where(i => i.IsOpen(now)).ToList();
+        var invitations = (await store.ListPendingGuestInvitationsAsync(organizationId, cancellationToken).ConfigureAwait(false))
+            .Where(i => i.IsOpen(now) && (channelId is null || i.ConversationId == channelId)).ToList();
         var inviters = await directory.GetSummariesAsync(invitations.Select(i => i.InvitedByUserId).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
         var views = new List<GuestInvitationView>();
         foreach (var invitation in invitations)
@@ -80,9 +104,10 @@ public sealed class GuestService(
 
     public async Task RevokeInvitationAsync(Guid userId, Guid organizationId, Guid invitationId, CancellationToken cancellationToken)
     {
-        var (_, membership) = await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        await organizations.RequirePermissionAsync(userId, organizationId, membership, "organization.members.manage", OrganizationPermission.ManageMembers, cancellationToken).ConfigureAwait(false);
+        await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
         var invitation = await store.FindGuestInvitationAsync(invitationId, cancellationToken).ConfigureAwait(false);
+        await RequireGuestManagerAsync(userId, organizationId, invitation?.OrganizationId == organizationId ? invitation.ConversationId : null, cancellationToken)
+            .ConfigureAwait(false);
         if (invitation is null || invitation.OrganizationId != organizationId || !invitation.IsOpen(time.GetUtcNow()))
         {
             throw new ResourceNotFoundException("invitation_not_found");
@@ -134,20 +159,25 @@ public sealed class GuestService(
             throw new ConflictException("already_member");
         }
 
+        var room = await conversations.RequireOrganizationChannelAsync(organization.Id, invitation.ConversationId, cancellationToken).ConfigureAwait(false);
+        ConversationService.RequirePartnerRoom(room);
+        ConversationService.RequireNotArchived(room);
+
         var now = time.GetUtcNow();
+        var accessExpiresAt = now.AddDays(invitation.AccessDays);
         var guest = await store.FindGuestAsync(organization.Id, userId, cancellationToken).ConfigureAwait(false);
         if (guest is null)
         {
-            store.Add(OrganizationGuest.Join(Guid.CreateVersion7(now), organization.Id, userId, invitation.InvitedByUserId, now));
+            store.Add(OrganizationGuest.Join(Guid.CreateVersion7(now), organization.Id, userId, invitation.InvitedByUserId, now, accessExpiresAt));
         }
         else
         {
-            guest.Reactivate(invitation.InvitedByUserId, now);
+            guest.Reactivate(invitation.InvitedByUserId, now, accessExpiresAt);
         }
 
         invitation.Accept(now);
         await SaveAsync(cancellationToken).ConfigureAwait(false);
-        await conversations.AddGuestToChannelAsync(invitation.InvitedByUserId, invitation.ConversationId, userId, cancellationToken).ConfigureAwait(false);
+        await conversations.AddGuestToChannelAsync(invitation.InvitedByUserId, invitation.ConversationId, userId, accessExpiresAt, cancellationToken).ConfigureAwait(false);
         return invitation.ConversationId;
     }
 
@@ -168,16 +198,17 @@ public sealed class GuestService(
         var views = new List<GuestView>();
         foreach (var guest in guests.Where(g => users.ContainsKey(g.UserId)))
         {
-            var channels = new List<Conversation>();
-            foreach (var id in await conversationStore.ListActiveConversationIdsInOrganizationAsync(organizationId, guest.UserId, cancellationToken).ConfigureAwait(false))
+            var rooms = new List<GuestRoomView>();
+            foreach (var participant in await conversationStore.ListGuestRoomsAsync(organizationId, guest.UserId, cancellationToken).ConfigureAwait(false))
             {
-                if (await conversationStore.FindAsync(id, cancellationToken).ConfigureAwait(false) is { Type: ConversationType.Channel } channel)
+                if (participant.IsActiveAt(time.GetUtcNow())
+                    && await conversationStore.FindAsync(participant.ConversationId, cancellationToken).ConfigureAwait(false) is { Type: ConversationType.Channel } room)
                 {
-                    channels.Add(channel);
+                    rooms.Add(new GuestRoomView(room, participant.AccessExpiresAtUtc ?? guest.AccessExpiresAtUtc));
                 }
             }
 
-            views.Add(new GuestView(guest, users[guest.UserId], channels));
+            views.Add(new GuestView(guest, users[guest.UserId], rooms.OrderBy(r => r.Room.Title, StringComparer.CurrentCultureIgnoreCase).ToList()));
         }
 
         return views.OrderBy(v => v.User.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -194,9 +225,24 @@ public sealed class GuestService(
             throw new ResourceNotFoundException("guest_not_found");
         }
 
+        // The record first, so access ends at once in every room; then each room records the removal.
         guest.Revoke(time.GetUtcNow());
         await SaveAsync(cancellationToken).ConfigureAwait(false);
         await conversations.RemoveFromOrganizationAsync(userId, organizationId, guestUserId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>People who manage the organization's members, or (Phase 76) the managers of this partner room.</summary>
+    private async Task RequireGuestManagerAsync(Guid userId, Guid organizationId, Guid? channelId, CancellationToken cancellationToken)
+    {
+        if (channelId is { } id
+            && await conversationStore.FindAsync(id, cancellationToken).ConfigureAwait(false) is { IsPartnerRoom: true } room && room.OrganizationId == organizationId
+            && await conversations.CanManageChannelAsync(userId, id, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var (_, membership) = await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
+        await organizations.RequirePermissionAsync(userId, organizationId, membership, "organization.members.manage", OrganizationPermission.ManageMembers, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<GuestInvitation> RequireOwnInvitationAsync(Guid userId, Guid invitationId, CancellationToken cancellationToken)

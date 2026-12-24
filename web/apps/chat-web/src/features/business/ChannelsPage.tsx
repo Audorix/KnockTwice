@@ -244,7 +244,8 @@ function Channels() {
                               <span className="cx-channel-title">
                                 <strong>{c.name}</strong>
                                 <span className={`cx-tag${c.joined ? ' is-accent' : ''}`}>{t(c.joined ? 'channels.joined' : 'channels.notJoined')}</span>
-                                {c.visibility === 'private' && <span className="cx-tag">{t('channels.visibility.private')}</span>}
+                                {c.partnerRoom ? <span className="cx-tag is-accent">{t('channels.partnerRoom')}</span>
+                                  : c.visibility === 'private' && <span className="cx-tag">{t('channels.visibility.private')}</span>}
                                 {c.archivedAtUtc && <span className="cx-tag is-muted">{t('channels.archived')}</span>}
                               </span>
                               {c.description && <span className="cx-channel-description">{c.description}</span>}
@@ -360,7 +361,7 @@ function CreateChannelPanel({ organizationId, workspaceId, workspaceName, onCrea
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [visibility, setVisibility] = useState<ChannelVisibility>('public');
+  const [kind, setKind] = useState<ChannelVisibility | 'partner'>('public');
   const [teams, setTeams] = useState<TeamResponse[]>([]);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -383,7 +384,9 @@ function CreateChannelPanel({ organizationId, workspaceId, workspaceName, onCrea
     setError(null);
     setBusy(true);
     try {
-      const created = await api.createChannel(organizationId, workspaceId, { name: name.trim(), description, visibility, teamIds });
+      const created = await api.createChannel(organizationId, workspaceId, {
+        name: name.trim(), description, visibility: kind === 'public' ? 'public' : 'private', teamIds, ...(kind === 'partner' ? { partnerRoom: true } : {}),
+      });
       onCreated(created.channel.id);
     } catch (err) {
       setError(err);
@@ -410,13 +413,13 @@ function CreateChannelPanel({ organizationId, workspaceId, workspaceName, onCrea
           <Field label={t('channels.description')} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
           <fieldset className="mb-3">
             <legend className="form-label fs-6">{t('channels.visibilityLabel')}</legend>
-            {(['public', 'private'] as const).map((v) => (
-              <label key={v} className={`cx-choice${visibility === v ? ' is-selected' : ''}`}>
-                <input className="form-check-input" type="radio" name="visibility" checked={visibility === v} onChange={() => setVisibility(v)} />
-                <NavIcon name={v === 'private' ? 'lock' : 'hash'} size={18} />
+            {(['public', 'private', 'partner'] as const).map((v) => (
+              <label key={v} className={`cx-choice${kind === v ? ' is-selected' : ''}`}>
+                <input className="form-check-input" type="radio" name="visibility" checked={kind === v} onChange={() => setKind(v)} />
+                <NavIcon name={v === 'partner' ? 'people' : v === 'private' ? 'lock' : 'hash'} size={18} />
                 <span>
-                  <strong>{t(`channels.visibility.${v}`)}</strong>
-                  <span className="cx-muted d-block small">{t(`channels.visibilityHint.${v}`)}</span>
+                  <strong>{v === 'partner' ? t('channels.partnerRoom') : t(`channels.visibility.${v}`)}</strong>
+                  <span className="cx-muted d-block small">{v === 'partner' ? t('channels.partnerRoomHint') : t(`channels.visibilityHint.${v}`)}</span>
                 </span>
               </label>
             ))}

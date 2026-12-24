@@ -268,6 +268,10 @@ export interface ConversationSummaryResponse {
   lastMessage?: ConversationLastMessage | null;
   /** Redesign 2026-11: an archived channel is read-only. */
   archivedAtUtc?: string | null;
+  /** Phase 76: a channel shared with guests from outside the organization. */
+  partnerRoom?: boolean;
+  /** Phase 76: when your own access as a guest ends; null for members. */
+  accessExpiresAtUtc?: string | null;
 }
 
 /** Excerpt is plain text; empty for a message with only files; null when deleted. */
@@ -334,7 +338,8 @@ export type ConversationEntryKind =
   | 'status_changed'
   | 'visibility_changed'
   | 'archived'
-  | 'pinned';
+  | 'pinned'
+  | 'host_changed';
 
 export interface ConversationEntryResponse {
   id: string;
@@ -818,13 +823,22 @@ export interface ChannelResponse {
   lastActivityAtUtc: string;
   /** Redesign 2026-11: set while the channel is archived (read-only). */
   archivedAtUtc?: string | null;
+  /** Phase 76: a private channel shared with guests, and the member responsible for it. */
+  partnerRoom?: boolean;
+  hostUserId?: string | null;
 }
 
 export interface ChannelMemberResponse {
   user: UserSummary;
   role: 'manager' | 'member' | 'guest';
   joinedAtUtc: string;
+  /** Phase 76: when a guest's access ends; for managers and the guest. */
+  accessExpiresAtUtc?: string | null;
 }
+
+/** Phase 76: how long a guest can be let into a partner room, in days. */
+export const guestAccessDays = [7, 30, 90, 365] as const;
+export const defaultGuestAccessDays = 90;
 
 export interface ChannelDetailResponse {
   channel: ChannelResponse;
@@ -856,6 +870,8 @@ export interface GuestInvitationResponse {
   invitedBy: UserSummary | null;
   createdAtUtc: string;
   expiresAtUtc: string;
+  /** Phase 76: days of access, counted from accepting. */
+  accessDays: number;
 }
 
 export interface MyGuestInvitationResponse {
@@ -866,13 +882,15 @@ export interface MyGuestInvitationResponse {
   channelName: string;
   invitedBy: UserSummary | null;
   expiresAtUtc: string;
+  accessDays: number;
 }
 
 export interface GuestResponse {
   user: UserSummary;
   joinedAtUtc: string;
   accessExpiresAtUtc: string;
-  channels: { id: string; name: string }[];
+  /** Partner rooms, each with its own end date (Phase 76). */
+  channels: { id: string; name: string; accessExpiresAtUtc: string }[];
 }
 
 /** `closed` is shown as "Resolved"; `pending` waits for the customer (redesign 2026-11). */

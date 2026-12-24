@@ -331,7 +331,9 @@ internal static class ConversationEndpoints
                     last.Entry.IsDeleted,
                     last.Entry.CreatedAtUtc)
                 : null,
-            ArchivedAtUtc: c.ArchivedAtUtc);
+            ArchivedAtUtc: c.ArchivedAtUtc,
+            PartnerRoom: c.IsPartnerRoom,
+            AccessExpiresAtUtc: view.Me.IsGuest ? view.Me.AccessExpiresAtUtc : null);
     }
 
     internal static string LevelName(NotificationLevel level) => level switch
@@ -435,6 +437,7 @@ internal static class ConversationEndpoints
         ConversationEventKind.VisibilityChanged => "visibility_changed",
         ConversationEventKind.Pinned => "pinned",
         ConversationEventKind.Archived => "archived",
+        ConversationEventKind.HostChanged => "host_changed",
         _ => "unknown",
     };
 

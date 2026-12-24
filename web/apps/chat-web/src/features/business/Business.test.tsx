@@ -5,9 +5,10 @@ import i18n, { initI18n } from '../../i18n/i18n';
 import { resetCsrfToken } from '../../shared/api/httpClient';
 import { authConfig, json, mockFetch, type Route } from '../../test/fetchRoutes';
 import { AuthProvider } from '../auth/AuthContext';
+import { ChannelPage } from './ChannelPage';
 import { ChannelsPage } from './ChannelsPage';
 import { SupportPage, supportOrganizations } from './SupportPage';
-import { OrganizationSettingsSection } from './OrganizationBusiness';
+import { GuestsSection, OrganizationSettingsSection } from './OrganizationBusiness';
 
 const me = { id: 'u-ana', displayName: 'Ana', avatar: { initials: 'A' }, email: 'ana@example.org', emailConfirmed: true, hasPassword: true,
   externalProviders: [], roles: [], permissions: [], preferences: { uiLanguage: 'en' } };
@@ -174,6 +175,102 @@ describe('business communication', () => {
     await user.click(within(again).getByRole('button', { name: 'Create channel' }));
     expect(created).toEqual([{ name: 'design', description: '', visibility: 'private', teamIds: [] }]);
     expect(window.location.search).toBe('?id=c-7');
+  });
+
+  it('creates a partner room from the side panel', async () => {
+    window.history.replaceState(null, '', '/channels');
+    const created: unknown[] = [];
+    mockFetch({
+      ...signedIn,
+      'GET /api/v1/organizations': () => json(200, [acme]),
+      'GET /api/v1/organizations/o-1/workspaces': () => json(200, [{ id: 'w-1', organizationId: 'o-1', name: 'General', myRole: 'member', createdAtUtc: '2026-11-23T10:00:00Z' }]),
+      'GET /api/v1/organizations/o-1/workspaces/w-1/channels': () => json(200, [channel('c-5', 'suppliers', true, 'private', { partnerRoom: true })]),
+      'GET /api/v1/organizations/o-1/workspaces/w-1/teams': () => json(200, []),
+      'GET /api/v1/guest-invitations': () => json(200, []),
+      'POST /api/v1/organizations/o-1/workspaces/w-1/channels': (init) => {
+        created.push(JSON.parse(String(init?.body)));
+        return json(201, { channel: channel('c-8', 'launch', true, 'private', { partnerRoom: true }), members: [] });
+      },
+    });
+    const user = userEvent.setup();
+    render(<AuthProvider><ChannelsPage /></AuthProvider>);
+
+    const row = (await screen.findByText('suppliers')).closest('tr')!;
+    expect(within(row).getByText('Partner room')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New channel' }));
+    const panel = screen.getByRole('dialog', { name: 'New channel' });
+    await user.type(within(panel).getByLabelText('Channel name'), 'launch');
+    await user.click(within(panel).getByRole('radio', { name: /Partner room/ }));
+    await user.click(within(panel).getByRole('button', { name: 'Create channel' }));
+    expect(created).toEqual([{ name: 'launch', description: '', visibility: 'private', teamIds: [], partnerRoom: true }]);
+  });
+
+  it('lets the managers of a partner room invite, extend and remove guests and change the host', async () => {
+    window.history.replaceState(null, '', '/channel?id=c-5');
+    const calls: [string, unknown?][] = [];
+    const body = (init?: RequestInit) => JSON.parse(String(init?.body)) as unknown;
+    const person = (id: string, displayName: string) => ({ id, displayName, avatar: { initials: displayName[0] } });
+    const room = (hostUserId = 'u-ana', guests = true) => ({
+      channel: channel('c-5', 'suppliers', true, 'private', { partnerRoom: true, hostUserId, canManage: true, myRole: 'manager' }),
+      members: [
+        { user: person('u-ana', 'Ana'), role: 'manager', joinedAtUtc: '2026-11-23T10:00:00Z' },
+        { user: person('u-ben', 'Ben'), role: 'member', joinedAtUtc: '2026-11-23T10:00:00Z' },
+        ...(guests ? [{ user: person('u-gina', 'Gina'), role: 'guest', joinedAtUtc: '2026-11-23T10:00:00Z', accessExpiresAtUtc: '2027-03-01T12:00:00Z' }] : []),
+      ],
+    });
+    let guests = true;
+    mockFetch({
+      ...signedIn,
+      'GET /api/v1/organizations/o-1': () => json(200, acme),
+      'GET /api/v1/organizations/o-1/workspaces/w-1/members': () => json(200, []),
+      'GET /api/v1/organizations/o-1/workspaces/w-1/teams': () => json(200, []),
+      'GET /api/v1/channels/c-5': () => json(200, room('u-ana', guests)),
+      'GET /api/v1/channels/c-5/guests/invitations': () => json(200, [{ id: 'gi-2', email: 'typo@partner.example', channelId: 'c-5', channelName: 'suppliers',
+        invitedBy: null, createdAtUtc: '2026-12-01T00:00:00Z', expiresAtUtc: '2026-12-15T00:00:00Z', accessDays: 30 }]),
+      'POST /api/v1/organizations/o-1/guests/invitations': (init) => { calls.push(['invite', body(init)]); return json(201, {}); },
+      'DELETE /api/v1/organizations/o-1/guests/invitations/gi-2': () => { calls.push(['withdraw']); return new Response(null, { status: 204 }); },
+      'PUT /api/v1/channels/c-5/guests/u-gina': (init) => { calls.push(['extend', body(init)]); return json(200, room()); },
+      'DELETE /api/v1/channels/c-5/members/u-gina': () => { calls.push(['remove']); guests = false; return new Response(null, { status: 204 }); },
+      'PUT /api/v1/channels/c-5/host': (init) => { calls.push(['host', body(init)]); return json(200, room('u-ben', false)); },
+    });
+    const user = userEvent.setup();
+    render(<AuthProvider><ChannelPage /></AuthProvider>);
+
+    expect(await screen.findByText('Host: Ana')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Who can find it')).not.toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'Guests' });
+    expect(within(section).getByText(/They do not see other channels/)).toBeInTheDocument();
+    expect(within(section).getByText(/Access expires 3\/1\/2027/)).toBeInTheDocument();
+    expect(await within(section).findByText(/30 days of access/)).toBeInTheDocument();
+
+    await user.type(within(section).getByLabelText(/Email/), 'new@partner.example');
+    expect(within(section).getByLabelText('Access for')).toHaveValue('90');
+    await user.selectOptions(within(section).getByLabelText('Access for'), '7 days');
+    await user.click(within(section).getByRole('button', { name: 'Invite a guest' }));
+    await user.click(within(section).getByRole('button', { name: 'Withdraw the invitation to typo@partner.example' }));
+    await user.selectOptions(within(section).getByLabelText('Change how long Gina has access'), '365 days from now');
+    expect(await within(section).findByText('The end date for Gina was changed.')).toBeInTheDocument();
+
+    await user.click(within(section).getByRole('button', { name: 'Remove Gina' }));
+    await user.click(within(await screen.findByRole('alertdialog', { name: 'Remove Gina from this room?' })).getByRole('button', { name: /Remove/ }));
+    expect(await within(section).findByText('No guests.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Make Ben the host' }));
+    expect(await screen.findByText('Host: Ben')).toBeInTheDocument();
+    expect(calls).toEqual([
+      ['invite', { channelId: 'c-5', email: 'new@partner.example', accessDays: 7 }], ['withdraw'], ['extend', { accessDays: 365 }], ['remove'], ['host', { userId: 'u-ben' }],
+    ]);
+  });
+
+  it('lists guests with the end date of each room', async () => {
+    mockFetch({
+      ...signedIn,
+      'GET /api/v1/organizations/o-1/guests': () => json(200, [{ user: { id: 'u-gina', displayName: 'Gina', avatar: { initials: 'G' } }, joinedAtUtc: '2026-11-23T10:00:00Z',
+        accessExpiresAtUtc: '2027-03-01T12:00:00Z', channels: [{ id: 'c-5', name: 'suppliers', accessExpiresAtUtc: '2027-01-02T12:00:00Z' }, { id: 'c-6', name: 'launch', accessExpiresAtUtc: '2027-03-01T12:00:00Z' }] }]),
+      'GET /api/v1/organizations/o-1/guests/invitations': () => json(200, []),
+    });
+    render(<GuestsSection organizationId="o-1" />);
+    expect((await screen.findByRole('link', { name: '#suppliers' })).parentElement).toHaveTextContent('Access expires 1/2/2027');
+    expect(screen.getByRole('link', { name: '#launch' }).parentElement).toHaveTextContent('Access expires 3/1/2027');
   });
 
   it('works the support inbox: tabs, search, notes, replies and status', async () => {

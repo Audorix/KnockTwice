@@ -69,6 +69,8 @@ const texts = {
     alsoInConversation: 'Also send to the conversation',
     noReplies: 'No replies yet.',
     fileOnly: 'Sent a file',
+    partnerRoom: 'Partner room',
+    partnerRoomNotice: 'Partner room: shared with people outside the organization.',
     edited: 'edited',
     olderMessages: 'Older messages',
     reconnecting: 'Reconnecting…',
@@ -191,6 +193,8 @@ const texts = {
     alsoInConversation: 'Enviar también a la conversación',
     noReplies: 'Todavía no hay respuestas.',
     fileOnly: 'Envió un archivo',
+    partnerRoom: 'Sala de socios',
+    partnerRoomNotice: 'Sala de socios: compartida con personas ajenas a la organización.',
     edited: 'editado',
     olderMessages: 'Mensajes anteriores',
     reconnecting: 'Reconectando…',
@@ -315,7 +319,9 @@ export function describeEntry(entry: EntryForText, type: ConversationSummaryResp
     case 'member_removed':
       return fill('memberRemoved', { actor, subject });
     case 'member_left':
-      return fill('memberLeft', { actor });
+      return fill(entry.text === 'access_expired' ? 'accessExpired' : 'memberLeft', { actor });
+    case 'host_changed':
+      return fill('hostChanged', { actor, subject });
     case 'renamed':
       return fill('renamed', { actor, title });
     case 'description_changed':

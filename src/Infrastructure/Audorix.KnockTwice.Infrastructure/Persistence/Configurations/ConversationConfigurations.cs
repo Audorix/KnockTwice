@@ -124,6 +124,12 @@ internal sealed class ConversationParticipantConfiguration : IEntityTypeConfigur
         builder.Property(p => p.NotificationLevel).HasConversion<string>().HasMaxLength(16).HasDefaultValue(NotificationLevel.All).HasSentinel(0);
         builder.Ignore(p => p.IsActive);
         builder.Ignore(p => p.Muted);
+        // Stored like organization_guests.access_expires_at_utc, so SQLite can compare it.
+        builder.Property(p => p.AccessExpiresAtUtc).HasConversion(
+            value => value!.Value.UtcDateTime,
+            value => new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)));
+        // Phase 76: the sweep that ends expired guests looks at guests only.
+        builder.HasIndex(p => new { p.IsGuest, p.Status });
 
         // One participation row per conversation/user; leaving is a status, rejoining reuses the row.
         builder.HasAlternateKey(p => new { p.ConversationId, p.UserId });

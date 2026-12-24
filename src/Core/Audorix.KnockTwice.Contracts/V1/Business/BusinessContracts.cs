@@ -9,6 +9,8 @@ public sealed record TeamSummaryResponse(Guid Id, string Name);
 /// <param name="Visibility"><c>public</c> or <c>private</c>.</param>
 /// <param name="MyRole"><c>manager</c>, <c>member</c>, <c>guest</c>, or null when the caller does not take part.</param>
 /// <param name="CanManage">Channel managers, workspace administrators and organization owners/administrators.</param>
+/// <param name="PartnerRoom">Phase 76: a private channel shared with guests from outside the organization.</param>
+/// <param name="HostUserId">The member responsible for a partner room.</param>
 public sealed record ChannelResponse(
     Guid Id,
     Guid OrganizationId,
@@ -24,17 +26,22 @@ public sealed record ChannelResponse(
     IReadOnlyList<TeamSummaryResponse> Teams,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset LastActivityAtUtc,
-    DateTimeOffset? ArchivedAtUtc = null);
+    DateTimeOffset? ArchivedAtUtc = null,
+    bool PartnerRoom = false,
+    Guid? HostUserId = null);
 
 /// <summary>Archives (read-only) or restores a channel (managers; redesign 2026-11).</summary>
 public sealed record SetChannelArchivedRequest(bool Archived);
 
 /// <param name="Role"><c>manager</c>, <c>member</c> or <c>guest</c>.</param>
-public sealed record ChannelMemberResponse(UserSummaryResponse User, string Role, DateTimeOffset JoinedAtUtc);
+/// <param name="AccessExpiresAtUtc">Phase 76: when a guest's access ends; shown to managers and to the guest.</param>
+public sealed record ChannelMemberResponse(UserSummaryResponse User, string Role, DateTimeOffset JoinedAtUtc, DateTimeOffset? AccessExpiresAtUtc = null);
 
 public sealed record ChannelDetailResponse(ChannelResponse Channel, IReadOnlyList<ChannelMemberResponse> Members);
 
-public sealed record CreateChannelRequest(string? Name, string? Description, string? Visibility, IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? TeamIds);
+/// <param name="PartnerRoom">Phase 76: creates a partner room, which is always private, with the caller as host.</param>
+public sealed record CreateChannelRequest(string? Name, string? Description, string? Visibility, IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? TeamIds,
+    bool PartnerRoom = false);
 
 /// <summary>Null fields stay unchanged.</summary>
 public sealed record UpdateChannelRequest(string? Name, string? Description, string? Visibility);
@@ -57,15 +64,26 @@ public sealed record AddTeamMemberRequest(Guid UserId, string? Role);
 
 public sealed record ChangeTeamRoleRequest(string? Role);
 
-public sealed record CreateGuestInvitationRequest(Guid ChannelId, string? Email);
+/// <param name="ChannelId">A partner room.</param>
+/// <param name="AccessDays">Phase 76: how long the guest gets access: 7, 30, 90 (when absent) or 365 days from accepting.</param>
+public sealed record CreateGuestInvitationRequest(Guid ChannelId, string? Email, int? AccessDays = null);
 
-public sealed record GuestInvitationResponse(Guid Id, string Email, Guid ChannelId, string ChannelName, UserSummaryResponse? InvitedBy, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc);
+/// <summary>Phase 76: a guest's new access period in a partner room, counted from now: 7, 30, 90 or 365 days.</summary>
+public sealed record SetGuestAccessRequest(int AccessDays);
+
+/// <summary>Phase 76: the member who becomes the host of a partner room (and a manager of it).</summary>
+public sealed record SetPartnerRoomHostRequest(Guid UserId);
+
+public sealed record GuestInvitationResponse(Guid Id, string Email, Guid ChannelId, string ChannelName, UserSummaryResponse? InvitedBy, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc,
+    int AccessDays);
 
 /// <summary>A guest invitation addressed to the signed-in user's confirmed email address.</summary>
 public sealed record MyGuestInvitationResponse(
-    Guid Id, Guid OrganizationId, string OrganizationName, Guid ChannelId, string ChannelName, UserSummaryResponse? InvitedBy, DateTimeOffset ExpiresAtUtc);
+    Guid Id, Guid OrganizationId, string OrganizationName, Guid ChannelId, string ChannelName, UserSummaryResponse? InvitedBy, DateTimeOffset ExpiresAtUtc,
+    int AccessDays);
 
-public sealed record GuestChannelResponse(Guid Id, string Name);
+/// <param name="AccessExpiresAtUtc">Phase 76: when the guest's access to this room ends.</param>
+public sealed record GuestChannelResponse(Guid Id, string Name, DateTimeOffset AccessExpiresAtUtc);
 
 public sealed record GuestResponse(UserSummaryResponse User, DateTimeOffset JoinedAtUtc, DateTimeOffset AccessExpiresAtUtc, IReadOnlyList<GuestChannelResponse> Channels);
 

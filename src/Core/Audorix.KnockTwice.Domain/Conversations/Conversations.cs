@@ -100,6 +100,9 @@ public enum ConversationEventKind
 
     /// <summary>A channel was archived or restored (text "archived"/"restored"; redesign 2026-11).</summary>
     Archived = 13,
+
+    /// <summary>Phase 76: a partner room has a new host (the subject).</summary>
+    HostChanged = 14,
 }
 
 #pragma warning disable CA1711 // "Permission" is the domain term, as for OrganizationPermission.
@@ -191,6 +194,25 @@ public sealed class Conversation
     public string? ChannelKey { get; private set; }
 
     public bool IsChannel => Type == ConversationType.Channel;
+
+    /// <summary>
+    /// Phase 76 (ADR-040): a private channel shared with people outside the organization. Guests
+    /// can be invited only to partner rooms, and a partner room never becomes public.
+    /// </summary>
+    public bool IsPartnerRoom { get; private set; }
+
+    /// <summary>The member responsible for a partner room; null when no manager is left in it.</summary>
+    public Guid? HostUserId { get; private set; }
+
+    public void SetHost(Guid? userId)
+    {
+        if (!IsPartnerRoom)
+        {
+            throw new DomainRuleException("partner_room_required", "Only partner rooms have a host.");
+        }
+
+        HostUserId = userId is { } id ? Require.Id(id) : null;
+    }
 
     /// <summary>
     /// When the channel was archived (redesign 2026-11): its history stays readable, but nobody can
@@ -432,14 +454,17 @@ public sealed class Conversation
         };
 
     public static Conversation CreateChannel(
-        Guid id, Guid organizationId, Guid workspaceId, string name, ChannelVisibility visibility, Guid createdByUserId, DateTimeOffset nowUtc)
+        Guid id, Guid organizationId, Guid workspaceId, string name, ChannelVisibility visibility, Guid createdByUserId, DateTimeOffset nowUtc,
+        bool partnerRoom = false)
     {
         var title = Require.Name(name, ChannelNameMaxLength, "channel_name");
         return new(Require.Id(id), ConversationType.Channel, ConversationScope.Organization, Require.Id(organizationId), title, null,
             Require.Id(createdByUserId), Require.Utc(nowUtc))
         {
             WorkspaceId = Require.Id(workspaceId),
-            Visibility = Require.Defined(visibility),
+            Visibility = partnerRoom ? ChannelVisibility.Private : Require.Defined(visibility),
+            IsPartnerRoom = partnerRoom,
+            HostUserId = partnerRoom ? createdByUserId : null,
             ChannelKey = ChannelKeyFor(workspaceId, title),
         };
     }
@@ -449,6 +474,11 @@ public sealed class Conversation
     public void SetVisibility(ChannelVisibility visibility)
     {
         RequireChannel();
+        if (IsPartnerRoom && visibility != ChannelVisibility.Private)
+        {
+            throw new DomainRuleException("partner_room_private", "A partner room is always private.");
+        }
+
         Visibility = Require.Defined(visibility);
     }
 
@@ -680,12 +710,35 @@ public sealed class ConversationParticipant
     /// </summary>
     public bool IsGuest { get; private set; }
 
+    /// <summary>
+    /// Phase 76: when a guest's access to this room ends; null for everyone else. A guest also needs
+    /// an active <see cref="OrganizationGuest"/> record.
+    /// </summary>
+    public DateTimeOffset? AccessExpiresAtUtc { get; private set; }
+
     public bool IsActive => Status == ParticipantStatus.Active;
 
-    public static ConversationParticipant JoinGuest(Guid id, Guid conversationId, Guid guestUserId, long visibleFromSequence, DateTimeOffset nowUtc) =>
+    /// <summary>Takes part, and a guest's access to this room has not expired.</summary>
+    public bool IsActiveAt(DateTimeOffset nowUtc) => IsActive && (AccessExpiresAtUtc is not { } end || Require.Utc(nowUtc) < end);
+
+    /// <summary>Phase 76: gives a guest a new end date for this room.</summary>
+    public void SetGuestAccess(DateTimeOffset expiresAtUtc)
+    {
+        RequireActive();
+        if (!IsGuest)
+        {
+            throw new DomainRuleException("guest_not_found", "Only guests have an access period.");
+        }
+
+        AccessExpiresAtUtc = Require.Utc(expiresAtUtc);
+    }
+
+    public static ConversationParticipant JoinGuest(
+        Guid id, Guid conversationId, Guid guestUserId, long visibleFromSequence, DateTimeOffset nowUtc, DateTimeOffset? accessExpiresAtUtc = null) =>
         new(Require.Id(id), Require.Id(conversationId), Require.Id(guestUserId), ParticipantRole.Member, RequireSequence(visibleFromSequence), Require.Utc(nowUtc))
         {
             IsGuest = true,
+            AccessExpiresAtUtc = Require.Utc(accessExpiresAtUtc ?? nowUtc + OrganizationGuest.AccessLifetime),
         };
 
     public static ConversationParticipant Join(Guid id, Guid conversationId, Guid userId, ParticipantRole role, long visibleFromSequence, DateTimeOffset nowUtc) =>
@@ -697,7 +750,7 @@ public sealed class ConversationParticipant
             IsVisitor = true,
         };
 
-    public void Rejoin(ParticipantRole role, long visibleFromSequence, DateTimeOffset nowUtc, bool asGuest = false)
+    public void Rejoin(ParticipantRole role, long visibleFromSequence, DateTimeOffset nowUtc, bool asGuest = false, DateTimeOffset? accessExpiresAtUtc = null)
     {
         if (IsActive)
         {
@@ -710,6 +763,7 @@ public sealed class ConversationParticipant
         }
 
         IsGuest = asGuest;
+        AccessExpiresAtUtc = asGuest ? Require.Utc(accessExpiresAtUtc ?? nowUtc + OrganizationGuest.AccessLifetime) : null;
         Status = ParticipantStatus.Active;
         Role = Require.Defined(role);
         JoinedAtUtc = Require.Utc(nowUtc);

@@ -49,6 +49,7 @@ public sealed partial class ConversationService
                     }
                 }
 
+                await ReplaceHostAsync(conversation, userId, userId, cancellationToken).ConfigureAwait(false);
                 updated = conversation;
             }, cancellationToken).ConfigureAwait(false);
 

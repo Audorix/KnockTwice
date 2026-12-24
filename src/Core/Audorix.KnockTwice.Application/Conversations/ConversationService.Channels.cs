@@ -16,8 +16,8 @@ public sealed record ChannelDetailView(ChannelView Channel, IReadOnlyList<Partic
 /// Public channels can be found and joined by any member of the workspace; private ones only by
 /// invitation. Members see history from their join, like groups. Channel managers (participants
 /// with the administrator role), workspace administrators and organization owners/administrators
-/// manage every channel; teams only grant membership. Guests take part only in channels they were
-/// invited to and never manage, browse or invite.
+/// manage every channel; teams only grant membership. Guests take part only in the partner rooms
+/// (Phase 76) they were invited to and never manage, browse or invite.
 /// </summary>
 public sealed partial class ConversationService
 {
@@ -64,7 +64,7 @@ public sealed partial class ConversationService
 
     public async Task<ChannelDetailView> CreateChannelAsync(
         Guid userId, Guid organizationId, Guid workspaceId, string? name, string? description, ChannelVisibility visibility,
-        IReadOnlyCollection<Guid>? memberIds, IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid>? memberIds, IReadOnlyCollection<Guid>? teamIds, CancellationToken cancellationToken, bool partnerRoom = false)
     {
         var context = await RequireWorkspaceAsync(userId, organizationId, workspaceId, cancellationToken).ConfigureAwait(false);
         if (!context.IsWorkspaceMember)
@@ -86,7 +86,7 @@ public sealed partial class ConversationService
         var people = await ResolveChannelMembersAsync(userId, organizationId, workspaceId, memberIds, teams, cancellationToken).ConfigureAwait(false);
 
         var now = time.GetUtcNow();
-        var channel = Conversation.CreateChannel(Guid.CreateVersion7(now), organizationId, workspaceId, name ?? string.Empty, visibility, userId, now);
+        var channel = Conversation.CreateChannel(Guid.CreateVersion7(now), organizationId, workspaceId, name ?? string.Empty, visibility, userId, now, partnerRoom);
         channel.Describe(description);
         var created = ConversationEvent.Record(Guid.CreateVersion7(now), channel, ConversationEventKind.Created, userId, null, channel.Title, now);
         store.Add(channel);
@@ -138,7 +138,7 @@ public sealed partial class ConversationService
         await MutateAsync(async () =>
         {
             var channel = await RequireChannelEntityAsync(channelId, cancellationToken).ConfigureAwait(false);
-            await AddChannelParticipantAsync(channel, userId, userId, asGuest: false, cancellationToken).ConfigureAwait(false);
+            await AddChannelParticipantAsync(channel, userId, userId, guestUntil: null, cancellationToken).ConfigureAwait(false);
             updated = channel;
         }, cancellationToken).ConfigureAwait(false);
 
@@ -148,16 +148,24 @@ public sealed partial class ConversationService
 
     public async Task LeaveChannelAsync(Guid userId, Guid channelId, CancellationToken cancellationToken)
     {
+        var wasGuest = false;
         Conversation? updated = null;
         await MutateAsync(async () =>
         {
             var (channel, me) = await RequireAccessAsync(userId, channelId, cancellationToken).ConfigureAwait(false);
             channel.RequireChannel();
             var now = time.GetUtcNow();
+            wasGuest = me.IsGuest;
             me.Leave(now);
             store.Add(ConversationEvent.Record(Guid.CreateVersion7(now), channel, ConversationEventKind.MemberLeft, userId, null, null, now));
+            await ReplaceHostAsync(channel, userId, userId, cancellationToken).ConfigureAwait(false);
             updated = channel;
         }, cancellationToken).ConfigureAwait(false);
+
+        if (wasGuest)
+        {
+            await RefreshGuestAsync(updated!.OrganizationId!.Value, userId, cancellationToken).ConfigureAwait(false);
+        }
 
         await EndAccessAsync(updated!, userId, cancellationToken).ConfigureAwait(false);
     }
@@ -277,7 +285,7 @@ public sealed partial class ConversationService
             var tracked = await RequireChannelEntityAsync(channelId, cancellationToken).ConfigureAwait(false);
             foreach (var person in people)
             {
-                await AddChannelParticipantAsync(tracked, userId, person, asGuest: false, cancellationToken).ConfigureAwait(false);
+                await AddChannelParticipantAsync(tracked, userId, person, guestUntil: null, cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var team in teams.Where(t => links.All(l => l.TeamId != t.Id)))
@@ -303,15 +311,23 @@ public sealed partial class ConversationService
 
         await RequireManagedChannelAsync(userId, channelId, cancellationToken).ConfigureAwait(false);
         Conversation? updated = null;
+        var wasGuest = false;
         await MutateAsync(async () =>
         {
             var channel = await RequireChannelEntityAsync(channelId, cancellationToken).ConfigureAwait(false);
             var target = await RequireActiveParticipantAsync(channelId, targetUserId, cancellationToken).ConfigureAwait(false);
             var now = time.GetUtcNow();
+            wasGuest = target.IsGuest;
             target.Remove(now);
             store.Add(ConversationEvent.Record(Guid.CreateVersion7(now), channel, ConversationEventKind.MemberRemoved, userId, targetUserId, null, now));
+            await ReplaceHostAsync(channel, targetUserId, userId, cancellationToken).ConfigureAwait(false);
             updated = channel;
         }, cancellationToken).ConfigureAwait(false);
+
+        if (wasGuest)
+        {
+            await RefreshGuestAsync(updated!.OrganizationId!.Value, targetUserId, cancellationToken).ConfigureAwait(false);
+        }
 
         await EndAccessAsync(updated!, targetUserId, cancellationToken).ConfigureAwait(false);
     }
@@ -330,6 +346,11 @@ public sealed partial class ConversationService
             if (target.Role == role)
             {
                 return;
+            }
+
+            if (!manager && channel.HostUserId == targetUserId)
+            {
+                throw new ConflictException("partner_room_host");
             }
 
             var now = time.GetUtcNow();
@@ -364,7 +385,7 @@ public sealed partial class ConversationService
             await MutateAsync(async () =>
             {
                 var channel = await store.FindAsync(link.ConversationId, cancellationToken).ConfigureAwait(false);
-                if (channel is { IsArchived: false } && await AddChannelParticipantAsync(channel, actorUserId, userId, asGuest: false, cancellationToken).ConfigureAwait(false))
+                if (channel is { IsArchived: false } && await AddChannelParticipantAsync(channel, actorUserId, userId, guestUntil: null, cancellationToken).ConfigureAwait(false))
                 {
                     updated = channel;
                 }
@@ -382,20 +403,6 @@ public sealed partial class ConversationService
         await RemoveFromConversationsAsync(actorUserId,
             await store.ListActiveChannelIdsInWorkspaceAsync(workspaceId, userId, cancellationToken).ConfigureAwait(false), userId, cancellationToken)
             .ConfigureAwait(false);
-
-    /// <summary>Adds an accepted guest to the channel they were invited to (history from now).</summary>
-    public async Task AddGuestToChannelAsync(Guid inviterUserId, Guid channelId, Guid guestUserId, CancellationToken cancellationToken)
-    {
-        Conversation? updated = null;
-        await MutateAsync(async () =>
-        {
-            var channel = await RequireChannelEntityAsync(channelId, cancellationToken).ConfigureAwait(false);
-            await AddChannelParticipantAsync(channel, inviterUserId, guestUserId, asGuest: true, cancellationToken).ConfigureAwait(false);
-            updated = channel;
-        }, cancellationToken).ConfigureAwait(false);
-
-        await NotifyParticipantsAsync(updated!, "members", [], cancellationToken).ConfigureAwait(false);
-    }
 
     /// <summary>A channel of the organization (callers check their own permission first).</summary>
     public async Task<Conversation> RequireOrganizationChannelAsync(Guid organizationId, Guid channelId, CancellationToken cancellationToken)
@@ -537,8 +544,11 @@ public sealed partial class ConversationService
         return people;
     }
 
-    /// <summary>Adds (or brings back) a participant with history from now. False when they already take part.</summary>
-    private async Task<bool> AddChannelParticipantAsync(Conversation channel, Guid actorUserId, Guid userId, bool asGuest, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds (or brings back) a participant with history from now; with <paramref name="guestUntil"/>,
+    /// as a guest until then. False when they already take part.
+    /// </summary>
+    private async Task<bool> AddChannelParticipantAsync(Conversation channel, Guid actorUserId, Guid userId, DateTimeOffset? guestUntil, CancellationToken cancellationToken)
     {
         var previous = await store.FindParticipantAsync(channel.Id, userId, cancellationToken).ConfigureAwait(false);
         if (previous is { IsActive: true })
@@ -551,12 +561,12 @@ public sealed partial class ConversationService
         store.Add(added);
         if (previous is not null)
         {
-            previous.Rejoin(ParticipantRole.Member, added.Sequence, now, asGuest);
+            previous.Rejoin(ParticipantRole.Member, added.Sequence, now, guestUntil is not null, guestUntil);
         }
         else
         {
-            store.Add(asGuest
-                ? ConversationParticipant.JoinGuest(Guid.CreateVersion7(now), channel.Id, userId, added.Sequence, now)
+            store.Add(guestUntil is not null
+                ? ConversationParticipant.JoinGuest(Guid.CreateVersion7(now), channel.Id, userId, added.Sequence, now, guestUntil)
                 : ConversationParticipant.Join(Guid.CreateVersion7(now), channel.Id, userId, ParticipantRole.Member, added.Sequence, now));
         }
 
@@ -588,8 +598,10 @@ public sealed partial class ConversationService
             .ToList());
     }
 
-    private async Task RemoveFromConversationsAsync(Guid actorUserId, IReadOnlyList<Guid> conversationIds, Guid userId, CancellationToken cancellationToken)
+    private async Task RemoveFromConversationsAsync(
+        Guid actorUserId, IReadOnlyList<Guid> conversationIds, Guid userId, CancellationToken cancellationToken, string? reason = null)
     {
+        var guestOf = new HashSet<Guid>();
         foreach (var conversationId in conversationIds)
         {
             Conversation? updated = null;
@@ -606,7 +618,13 @@ public sealed partial class ConversationService
                 participant.Remove(now);
                 var kind = actorUserId == userId ? ConversationEventKind.MemberLeft : ConversationEventKind.MemberRemoved;
                 store.Add(ConversationEvent.Record(Guid.CreateVersion7(now), conversation, kind, actorUserId,
-                    kind == ConversationEventKind.MemberRemoved ? userId : null, null, now));
+                    kind == ConversationEventKind.MemberRemoved ? userId : null, reason, now));
+                await ReplaceHostAsync(conversation, userId, actorUserId, cancellationToken).ConfigureAwait(false);
+                if (participant.IsGuest && conversation.OrganizationId is { } organizationId)
+                {
+                    guestOf.Add(organizationId);
+                }
+
                 updated = conversation;
             }, cancellationToken).ConfigureAwait(false);
 
@@ -614,6 +632,11 @@ public sealed partial class ConversationService
             {
                 await EndAccessAsync(updated, userId, cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        foreach (var organizationId in guestOf)
+        {
+            await RefreshGuestAsync(organizationId, userId, cancellationToken).ConfigureAwait(false);
         }
     }
 }

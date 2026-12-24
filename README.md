@@ -59,7 +59,7 @@ Have a use case or a gap to report? [Open an issue](https://github.com/Audorix/K
 - **Private chats:** one-to-one chats that live only in server memory for the initiator's session and
   are never saved.
 - **Organizations:** members with roles, invitations, workspaces, **channels** (public or private),
-  **teams**, **guests** limited to single channels, and organization-specific settings.
+  **teams**, **guests** in **partner rooms**, and organization-specific settings.
 - **Website chat:** embed a chat on any website with one script tag or a React component.
   - Visitors can be anonymous or identified by a token your server signs.
   - Members answer in their normal chat.

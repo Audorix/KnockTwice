@@ -8,13 +8,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Audorix.KnockTwice.Infrastructure.Notifications;
 
 /// <summary>Notification persistence (Phase 15). Ages are compared on <c>created_at_ticks</c>, which works on SQLite too.</summary>
-internal sealed class EfNotificationStore(ChatXDbContext db) : INotificationStore
+internal sealed class EfNotificationStore(ChatXDbContext db, TimeProvider time) : INotificationStore
 {
     public async Task<IReadOnlyList<PendingNotice>> ListPendingEmailAsync(
         DateTimeOffset createdAfter, DateTimeOffset createdBefore, int limit, CancellationToken cancellationToken)
     {
         var after = createdAfter.UtcTicks;
         var before = createdBefore.UtcTicks;
+        var now = time.GetUtcNow();
         var rows = await (
             from e in db.ConversationEvents.AsNoTracking()
             where e.Kind == ConversationEventKind.Message && e.DeletedAtUtc == null
@@ -32,6 +33,11 @@ internal sealed class EfNotificationStore(ChatXDbContext db) : INotificationStor
                   || (mentioned
                       && (mainUnread || (hidden && !db.ThreadFollows.Any(f => f.RootId == e.ThreadRootId && f.UserId == p.UserId && e.Sequence <= f.LastReadSequence))))
             join c in db.Conversations.AsNoTracking() on e.ConversationId equals c.Id
+            // Guests (Phase 76): only while they still have access to the room and the organization allows guests.
+            where !p.IsGuest || ((p.AccessExpiresAtUtc == null || p.AccessExpiresAtUtc > now)
+                && db.OrganizationGuests.Any(g => g.OrganizationId == c.OrganizationId && g.UserId == p.UserId
+                    && g.Status == Domain.Organizations.MembershipStatus.Active && g.AccessExpiresAtUtc > now)
+                && db.Organizations.Any(o => o.Id == c.OrganizationId && o.GuestsEnabled))
             where !c.IsDemo && (c.Type != ConversationType.Website || c.AssignedToUserId == null || c.AssignedToUserId == p.UserId)
             join profile in db.UserProfiles.AsNoTracking() on p.UserId equals profile.UserId
             where profile.EmailNotifications != UserProfile.EmailOff && profile.DeletedAtUtc == null

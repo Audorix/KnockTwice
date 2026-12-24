@@ -18,9 +18,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 - **Interrupted copy jobs resume within minutes.** After the API stopped during a copy, the job
   waited up to 30 minutes before continuing. Leases are now 2 minutes and renewed while a file is
   copied, so a long file is not taken over by another worker.
+- **Removed guests stay out.** Removing a guest from an organization did not end their channel
+  memberships, so a later invitation to one channel gave them back the others. Guests whose access
+  had ended or was switched off could also still get email notifications with message text.
+
+### Changed
+
+- **Guests are invited to partner rooms only (Phase 76).** On upgrade, every channel with a guest or
+  an open guest invitation becomes a partner room, and therefore **private**: its members and guests
+  stay, but other people in the workspace no longer find it. API clients that invite guests to an
+  ordinary channel now get `partner_room_required`.
 
 ### Added
 
+- **Partner rooms (Phase 76).** A private channel for working with clients and suppliers, labelled
+  for everyone in it on the web and in the mobile app. It has a host, and its managers invite, extend
+  and remove guests themselves. Access is given per room for 7, 30, 90 or 365 days and ends on its
+  own; the room's page shows who is in until when, open invitations, and what guests can see. New
+  endpoints under `/api/v1/channels/{id}`: `PUT /host`, `PUT /guests/{userId}`,
+  `GET /guests/invitations`. Database migration `AddPartnerRooms`.
 - **Store builds of the mobile app (Phase 75).** A **Mobile release** workflow, started by hand,
   builds and signs the Android app bundle and the iOS app and can upload them to a Google Play
   testing track and TestFlight. Keys stay in a protected GitHub environment. An app bundle without

@@ -270,6 +270,26 @@ Help organizations bring partners into selected conversations and manage the lif
 
 **Release gate:** Confirm that guest removal takes effect, restores and imports preserve valid access, exports expire, and retried imports or webhook deliveries can be handled without duplicates.
 
+### Implementation sequence and current status
+
+Release 4 started on 2026-12-24. Guests in single channels (Phase 11) and guest expiry (Phase 43)
+were already available. The order after Phase 76 is a proposal and can change.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 76 | Partner rooms: a host, guests let in by the room's managers, an end date per room ([record](docs/releases/phase-76-partner-rooms.md)) | **Done** |
+| 77 | Reversible archive for personal conversations | Planned |
+| 78 | Restore window for deleted records and attachments, with retention and purge | Planned |
+| 79 | Exports by conversation and date range (JSON, HTML) that expire | Planned |
+| 80 | One importer with a dry run, a report on skipped records and safe retries | Planned |
+| 81 | Microsoft 365 drives: link OneDrive and SharePoint documents | Planned |
+| 82 | Google Workspace drives: link Shared Drive documents | Planned |
+| 83 | Managed attachments on company drives | Planned |
+| 84 | Company drive migration | Planned |
+| 85 | Service accounts and signed outbound webhooks | Planned |
+| 86 | Ticketing connector | Planned |
+| 87 | Operator recovery tools; release gate checks | Planned |
+
 ## Release 5: AI for conversations and business teams
 
 Give organizations AI tools for multilingual conversations, meeting follow-up, customer support, and department-specific work. Each organization chooses the capabilities it enables and the providers allowed to process its data.

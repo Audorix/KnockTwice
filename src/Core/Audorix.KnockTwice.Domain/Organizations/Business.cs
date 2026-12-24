@@ -127,7 +127,12 @@ public sealed class ChannelTeam
 /// </summary>
 public sealed class OrganizationGuest
 {
-    public static readonly TimeSpan AccessLifetime = TimeSpan.FromDays(90);
+    public static readonly TimeSpan AccessLifetime = TimeSpan.FromDays(DefaultAccessDays);
+
+    public const int DefaultAccessDays = 90;
+
+    /// <summary>Phase 76: how long a guest may be let into a room, in days.</summary>
+    public static readonly IReadOnlyList<int> AccessDayChoices = [7, 30, DefaultAccessDays, 365];
 
     private OrganizationGuest(Guid id, Guid organizationId, Guid userId, Guid invitedByUserId, DateTimeOffset joinedAtUtc)
     {
@@ -152,6 +157,10 @@ public sealed class OrganizationGuest
 
     public DateTimeOffset JoinedAtUtc { get; private set; }
 
+    /// <summary>
+    /// The latest end date of the guest's rooms (Phase 76). Each room has its own date on the
+    /// participant; both have to be in the future.
+    /// </summary>
     public DateTimeOffset AccessExpiresAtUtc { get; private set; }
 
     public DateTimeOffset? RevokedAtUtc { get; private set; }
@@ -160,12 +169,21 @@ public sealed class OrganizationGuest
 
     public bool IsActiveAt(DateTimeOffset nowUtc) => IsActive && Require.Utc(nowUtc) < AccessExpiresAtUtc;
 
-    public static OrganizationGuest Join(Guid id, Guid organizationId, Guid userId, Guid invitedByUserId, DateTimeOffset nowUtc) =>
-        new(Require.Id(id), Require.Id(organizationId), Require.Id(userId), Require.Id(invitedByUserId), Require.Utc(nowUtc));
+    public static OrganizationGuest Join(
+        Guid id, Guid organizationId, Guid userId, Guid invitedByUserId, DateTimeOffset nowUtc, DateTimeOffset? accessExpiresAtUtc = null) =>
+        new(Require.Id(id), Require.Id(organizationId), Require.Id(userId), Require.Id(invitedByUserId), Require.Utc(nowUtc))
+        {
+            AccessExpiresAtUtc = Require.Utc(accessExpiresAtUtc ?? nowUtc + AccessLifetime),
+        };
 
-    public void Reactivate(Guid invitedByUserId, DateTimeOffset nowUtc)
+    /// <summary>Phase 76: follows the guest's rooms when one of them ends, or gets another date.</summary>
+    public void SetAccessExpiry(DateTimeOffset expiresAtUtc) => AccessExpiresAtUtc = Require.Utc(expiresAtUtc);
+
+    /// <summary>Lets the guest in (again). A later end date they already have is kept.</summary>
+    public void Reactivate(Guid invitedByUserId, DateTimeOffset nowUtc, DateTimeOffset? accessExpiresAtUtc = null)
     {
         var now = Require.Utc(nowUtc);
+        var expires = Require.Utc(accessExpiresAtUtc ?? now + AccessLifetime);
         var wasActive = IsActiveAt(now);
         if (!wasActive)
         {
@@ -175,7 +193,7 @@ public sealed class OrganizationGuest
         }
 
         InvitedByUserId = Require.Id(invitedByUserId);
-        AccessExpiresAtUtc = now + AccessLifetime;
+        AccessExpiresAtUtc = wasActive && AccessExpiresAtUtc > expires ? AccessExpiresAtUtc : expires;
     }
 
     public void Revoke(DateTimeOffset nowUtc)
@@ -230,9 +248,13 @@ public sealed class GuestInvitation
 
     public DateTimeOffset ExpiresAtUtc { get; private set; }
 
+    /// <summary>Phase 76: how many days of access to the room accepting it gives.</summary>
+    public int AccessDays { get; private set; } = OrganizationGuest.DefaultAccessDays;
+
     public DateTimeOffset? RespondedAtUtc { get; private set; }
 
-    public static GuestInvitation Create(Guid id, Guid organizationId, Guid conversationId, string email, Guid invitedByUserId, DateTimeOffset nowUtc)
+    public static GuestInvitation Create(
+        Guid id, Guid organizationId, Guid conversationId, string email, Guid invitedByUserId, DateTimeOffset nowUtc, int accessDays = OrganizationGuest.DefaultAccessDays)
     {
         var trimmed = email?.Trim() ?? string.Empty;
         if (trimmed.Length is 0 or > OrganizationInvitation.EmailMaxLength || !trimmed.Contains('@', StringComparison.Ordinal))
@@ -240,8 +262,16 @@ public sealed class GuestInvitation
             throw new DomainRuleException("email_invalid", "A valid email address is required.");
         }
 
+        if (!OrganizationGuest.AccessDayChoices.Contains(accessDays))
+        {
+            throw new DomainRuleException("access_days_invalid", "Choose one of the offered access periods.");
+        }
+
         return new GuestInvitation(Require.Id(id), Require.Id(organizationId), Require.Id(conversationId), trimmed, OrganizationInvitation.Normalize(trimmed),
-            Require.Id(invitedByUserId), Require.Utc(nowUtc));
+            Require.Id(invitedByUserId), Require.Utc(nowUtc))
+        {
+            AccessDays = accessDays,
+        };
     }
 
     public bool IsOpen(DateTimeOffset nowUtc) => Status == InvitationStatus.Pending && nowUtc < ExpiresAtUtc;

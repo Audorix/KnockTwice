@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from '../../app/router';
 import type { GuestInvitationResponse, GuestResponse, OrganizationResponse, TeamMemberResponse, TeamResponse, WorkspaceMemberResponse } from '../../shared/api/contracts';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
 import { Field, FormAlert } from '../../shared/components/Field';
@@ -93,9 +94,13 @@ export function GuestsSection({ organizationId }: { organizationId: string }) {
           {guests.map((g) => (
             <li key={g.user.id} className="cx-session">
               <span>
-                {g.user.displayName} <span className="cx-meta">· {g.channels.map((c) => `#${c.name}`).join(', ') || t('business.noChannels')}</span>
+                {g.user.displayName} <span className="cx-meta">· {g.channels.length === 0 && t('business.noChannels')}</span>
+                {g.channels.map((c) => (
+                  <span key={c.id} className="cx-meta d-block">
+                    <Link to={`/channel?id=${encodeURIComponent(c.id)}`}>#{c.name}</Link> · {t('business.guestAccessExpires', { date: new Date(c.accessExpiresAtUtc).toLocaleDateString(i18n.language) })}
+                  </span>
+                ))}
               </span>
-              <span className="cx-meta">{t('business.guestAccessExpires', { date: new Date(g.accessExpiresAtUtc).toLocaleDateString(i18n.language) })}</span>
               <button type="button" className="btn btn-sm btn-outline-danger" aria-label={t('business.removeGuestNamed', { name: g.user.displayName })}
                 onClick={() => void confirm({
                   title: t('confirm.removeGuest.title', { name: g.user.displayName }),

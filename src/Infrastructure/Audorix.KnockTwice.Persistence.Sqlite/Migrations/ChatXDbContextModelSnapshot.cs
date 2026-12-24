@@ -626,9 +626,17 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("first_response_at_utc");
 
+                    b.Property<Guid?>("HostUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("host_user_id");
+
                     b.Property<bool>("IsDemo")
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_demo");
+
+                    b.Property<bool>("IsPartnerRoom")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_partner_room");
 
                     b.Property<bool>("IsTest")
                         .HasColumnType("INTEGER")
@@ -904,6 +912,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<DateTime?>("AccessExpiresAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("access_expires_at_utc");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("TEXT")
                         .HasColumnName("conversation_id");
@@ -977,6 +989,9 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                     b.HasAlternateKey("ConversationId", "UserId")
                         .HasName("ak_conversation_participants_conversation_id_user_id");
+
+                    b.HasIndex("IsGuest", "Status")
+                        .HasDatabaseName("ix_conversation_participants_is_guest_status");
 
                     b.HasIndex("UserId", "Status")
                         .HasDatabaseName("ix_conversation_participants_user_id_status");
@@ -1732,6 +1747,12 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
+
+                    b.Property<int>("AccessDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(90)
+                        .HasColumnName("access_days");
 
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("TEXT")

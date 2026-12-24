@@ -587,6 +587,25 @@ The nineteen source ADRs above preserve the supplied draft's direction. The foll
 
 **Consequences:** The database remains required and authoritative. Redis adds an optional operational dependency when selected; it improves cross-instance work distribution but does not change case storage or routing rules. The outbox adds database writes and requires cleanup/retention rules for completed work.
 
+### ADR-040: Partner rooms
+
+**Status:** Accepted — 2026-12-24, by the project owner, for Phase 76. Refines ADR-026 (channel-scoped guests).
+
+**Context:** Guests could be invited to any channel, only by people who manage the organization's members, and every guest had one fixed 90-day end date for the whole organization. Members had no clear sign that outsiders were reading along, and nobody was named as responsible. Removing a guest from the organization left their room memberships in the database, so a later invitation to one channel gave them back the others.
+
+**Decision:**
+
+- *Partner room.* A channel created as a partner room: always private, labelled for everyone in it. Guests can only be invited to partner rooms. A channel cannot be changed into one or back.
+- *Host.* The creator is the host, always one of the room's managers. A manager can make another member the host; when the host leaves, the longest-standing manager takes over, else the longest-standing member. Guests cannot be hosts. A room with only guests left has no host until a manager from the organization takes over.
+- *Who lets guests in.* The room's managers, for their own room, and people who manage the organization's members, for every partner room. The organization switch for guests still suspends all of them.
+- *End date per room.* The inviter chooses 7, 30, 90 (default) or 365 days from acceptance; managers can set a new period from today. The organization guest record lasts as long as the longest room and ends with the last one.
+- *Ending access.* Every request, live event, push and email checks the date. A sweep, once a minute, then ends the participation and records it in the room. Removing a guest ends every room; a new invitation is a new stay with history from then on.
+- *Upgrade.* Channels with an active guest or an open guest invitation become private partner rooms, hosted by their longest-standing manager. Guests keep their end date.
+
+See the [Phase 76 record](releases/phase-76-partner-rooms.md).
+
+**Consequences:** A public channel that had guests becomes private on upgrade: its members stay, but others in the workspace no longer find it. Inviting a guest to an ordinary channel is refused with `partner_room_required`.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

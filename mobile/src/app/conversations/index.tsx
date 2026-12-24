@@ -121,7 +121,7 @@ export default function ConversationsScreen() {
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={item.unreadCount > 0 ? `${item.title}, ${item.unreadCount}` : item.title}
+            accessibilityLabel={[item.title, item.partnerRoom && t.partnerRoom, item.unreadCount > 0 && item.unreadCount].filter(Boolean).join(', ')}
             onPress={() => router.push({ pathname: '/conversations/[id]', params: { id: item.id, title: item.title } })}
             style={({ pressed }) => ({
               flexDirection: 'row',
@@ -137,6 +137,7 @@ export default function ConversationsScreen() {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text numberOfLines={1} style={{ flexShrink: 1, color: palette.text, fontSize: 16, fontWeight: item.unreadCount > 0 ? '700' : '500' }}>
                   {item.title}
+                  {item.partnerRoom && <Text style={{ color: palette.primary, fontSize: 12, fontWeight: '600' }}>{`  ${t.partnerRoom}`}</Text>}
                 </Text>
                 <Text style={{ color: palette.muted, fontSize: 12 }}>{formatTime(item.lastActivityAtUtc)}</Text>
               </View>

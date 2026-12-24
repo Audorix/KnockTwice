@@ -30,6 +30,7 @@ internal static class RealtimeSetup
         services.AddHostedService<OutboxDispatcherService>();
         services.AddHostedService<AttachmentCleanupService>();
         services.AddHostedService<PrivateChatMaintenanceService>();
+        services.AddHostedService<GuestAccessService>();
         return services;
     }
 
@@ -143,6 +144,41 @@ internal sealed class AttachmentCleanupService(
             {
                 // Database or storage unavailable (or not migrated yet): try again on the next tick.
                 logger.LogDebug("Attachment cleanup skipped ({ExceptionType}).", ex.GetType().Name);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Partner rooms (Phase 76): takes guests out of rooms when their access is over. Every request
+/// already checks the date; this also closes live connections, tells the room, and keeps queries
+/// that only look at active participants right. Repeating the work changes nothing, so several
+/// instances may run it.
+/// </summary>
+internal sealed class GuestAccessService(IServiceScopeFactory scopes, TimeProvider time, ILogger<GuestAccessService> logger) : Hosting.QuietBackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+    private const int BatchSize = 100;
+
+    protected override async Task RunAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval, time);
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var ended = await scope.ServiceProvider.GetRequiredService<Application.Conversations.ConversationService>()
+                    .EndExpiredGuestAccessAsync(BatchSize, stoppingToken).ConfigureAwait(false);
+                if (ended > 0)
+                {
+                    logger.LogInformation("Guest access ended for {Count} guest(s) in partner rooms.", ended);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Database unavailable (or not migrated yet): try again on the next tick.
+                logger.LogDebug("Ending expired guest access skipped ({ExceptionType}).", ex.GetType().Name);
             }
         }
     }

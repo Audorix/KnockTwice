@@ -162,5 +162,30 @@ public sealed class BusinessRulesTests
         guest.Reactivate(Guid.NewGuid(), renewedAt);
         Assert.True(guest.IsActiveAt(renewedAt));
         Assert.Equal(renewedAt + OrganizationGuest.AccessLifetime, guest.AccessExpiresAtUtc);
+
+        // A shorter stay in another room does not cut the longer one (Phase 76).
+        guest.Reactivate(Ana, renewedAt, renewedAt.AddDays(7));
+        Assert.Equal(renewedAt + OrganizationGuest.AccessLifetime, guest.AccessExpiresAtUtc);
+    }
+
+    [Fact]
+    public void Partner_rooms_are_private_with_a_host_and_guests_have_an_end_date_per_room()
+    {
+        var room = Conversation.CreateChannel(Guid.NewGuid(), Org, Ws, "Launch", ChannelVisibility.Public, Ana, Now, partnerRoom: true);
+        Assert.Equal((ChannelVisibility.Private, true, (Guid?)Ana), (room.Visibility!.Value, room.IsPartnerRoom, room.HostUserId));
+        Assert.Equal("partner_room_private", Assert.Throws<DomainRuleException>(() => room.SetVisibility(ChannelVisibility.Public)).Code);
+        var channel = Conversation.CreateChannel(Guid.NewGuid(), Org, Ws, "General", ChannelVisibility.Public, Ana, Now);
+        Assert.Equal("partner_room_required", Assert.Throws<DomainRuleException>(() => channel.SetHost(Ana)).Code);
+
+        var guest = ConversationParticipant.JoinGuest(Guid.NewGuid(), room.Id, Guid.NewGuid(), 3, Now, Now.AddDays(7));
+        Assert.True(guest.IsActiveAt(Now.AddDays(7).AddTicks(-1)));
+        Assert.False(guest.IsActiveAt(Now.AddDays(7)));
+        guest.Leave(Now);
+        guest.Rejoin(ParticipantRole.Member, 9, Now);
+        Assert.Null(guest.AccessExpiresAtUtc);
+        Assert.Throws<DomainRuleException>(() => guest.SetGuestAccess(Now.AddDays(7)));
+
+        Assert.Equal("access_days_invalid", Assert.Throws<DomainRuleException>(
+            () => GuestInvitation.Create(Guid.NewGuid(), Org, room.Id, "gina@partner.example", Ana, Now, 8)).Code);
     }
 }

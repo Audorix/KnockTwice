@@ -38,7 +38,7 @@ export async function listChannels(organizationId: string, workspaceId: string):
 export async function createChannel(
   organizationId: string,
   workspaceId: string,
-  body: { name: string; description?: string; visibility: ChannelVisibility; userIds?: string[]; teamIds?: string[] },
+  body: { name: string; description?: string; visibility: ChannelVisibility; userIds?: string[]; teamIds?: string[]; partnerRoom?: boolean },
 ): Promise<ChannelDetailResponse> {
   return (await sendJson<ChannelDetailResponse>('POST', `${ws(organizationId, workspaceId)}/channels`, body))!;
 }
@@ -127,8 +127,22 @@ export async function listGuestInvitations(organizationId: string): Promise<Gues
   return (await getJson<GuestInvitationResponse[]>(`${org(organizationId)}/guests/invitations`)).body ?? [];
 }
 
-export const inviteGuest = (organizationId: string, channelId: string, email: string) =>
-  sendJson('POST', `${org(organizationId)}/guests/invitations`, { channelId, email });
+export const inviteGuest = (organizationId: string, channelId: string, email: string, accessDays: number) =>
+  sendJson('POST', `${org(organizationId)}/guests/invitations`, { channelId, email, accessDays });
+
+/** Phase 76: open invitations to one partner room (its managers). */
+export async function listRoomInvitations(channelId: string): Promise<GuestInvitationResponse[]> {
+  return (await getJson<GuestInvitationResponse[]>(`/api/v1/channels/${id(channelId)}/guests/invitations`)).body ?? [];
+}
+
+/** Phase 76: a new access period for a guest in this room, counted from now. */
+export async function setGuestAccess(channelId: string, userId: string, accessDays: number): Promise<ChannelDetailResponse> {
+  return (await sendJson<ChannelDetailResponse>('PUT', `/api/v1/channels/${id(channelId)}/guests/${id(userId)}`, { accessDays }))!;
+}
+
+export async function setPartnerRoomHost(channelId: string, userId: string): Promise<ChannelDetailResponse> {
+  return (await sendJson<ChannelDetailResponse>('PUT', `/api/v1/channels/${id(channelId)}/host`, { userId }))!;
+}
 
 export const revokeGuestInvitation = (organizationId: string, invitationId: string) =>
   sendJson('DELETE', `${org(organizationId)}/guests/invitations/${id(invitationId)}`);

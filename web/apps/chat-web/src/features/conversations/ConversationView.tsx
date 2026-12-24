@@ -817,12 +817,19 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
             {isWebsite && c.supportStatus && (
               <span className={`badge me-1 ${c.supportStatus === 'open' ? 'text-bg-success' : 'text-bg-light border'}`}>{t(`support.statuses.${c.supportStatus}`)}</span>
             )}
+            {c.partnerRoom && <span className="badge text-bg-info me-1" title={t('channels.partnerRoomNotice')}>{t('channels.partnerRoom')}</span>}
             {isChannel && c.myRole === 'guest' && <span className="badge text-bg-warning me-1">{t('channels.roles.guest')}</span>}
             {c.scope === 'organization' ? c.organizationName : t('conversations.personal')} ·{' '}
             {isGroup || isWebsite || isChannel ? t('conversations.participants', { count: detail.participants.length }) : t('conversations.types.direct')}
           </p>
           {isWebsite && <p className="cx-meta mb-0">{t('conversations.websiteHint')}</p>}
-          {isChannel && c.myRole === 'guest' && <p className="cx-meta mb-0">{t('channels.guestNotice')}</p>}
+          {isChannel && c.myRole === 'guest' && (
+            <p className="cx-meta mb-0">
+              {t('channels.guestNotice')}
+              {c.accessExpiresAtUtc && ` ${t('channels.guestUntil', { date: new Date(c.accessExpiresAtUtc).toLocaleDateString(i18n.language) })}`}
+            </p>
+          )}
+          {c.partnerRoom && c.myRole !== 'guest' && <p className="cx-meta mb-0">{t('channels.partnerRoomNotice')}</p>}
         </div>
         <div className="d-flex gap-2 flex-wrap justify-content-end align-items-center">
           {(isGroup || isChannel || isWebsite) && <ParticipantStack participants={detail.participants.map((p) => p.user)} />}

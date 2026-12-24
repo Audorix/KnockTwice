@@ -140,6 +140,9 @@ export default function ConversationScreen() {
           <ErrorText>{error}</ErrorText>
         </View>
       )}
+      {tools.conversation?.partnerRoom && (
+        <Text style={{ color: palette.muted, fontSize: 12, paddingHorizontal: 12, paddingTop: 6 }}>{t.partnerRoomNotice}</Text>
+      )}
       <FlatList
         ref={list}
         inverted

@@ -9,6 +9,8 @@ namespace Audorix.KnockTwice.Contracts.V1.Conversations;
 /// <param name="MyRole"><c>owner</c>, <c>administrator</c> or <c>member</c> (direct participants are members).</param>
 /// <param name="LastSequence">Position of the newest history entry (ADR-022 per-conversation sequence).</param>
 /// <param name="LastReadSequence">The caller's read position.</param>
+/// <param name="PartnerRoom">Phase 76: a channel shared with guests from outside the organization.</param>
+/// <param name="AccessExpiresAtUtc">Phase 76: when the caller's own access as a guest ends; null for members.</param>
 public sealed record ConversationSummaryResponse(
     Guid Id,
     string Type,
@@ -30,7 +32,9 @@ public sealed record ConversationSummaryResponse(
     string NotificationLevel = "all",
     bool Pinned = false,
     ConversationLastMessageResponse? LastMessage = null,
-    DateTimeOffset? ArchivedAtUtc = null);
+    DateTimeOffset? ArchivedAtUtc = null,
+    bool PartnerRoom = false,
+    DateTimeOffset? AccessExpiresAtUtc = null);
 
 /// <summary>
 /// The newest message of the conversation's main timeline the caller may see (list endpoints only;

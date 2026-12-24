@@ -41,8 +41,17 @@ public interface IConversationStore
     Task<IReadOnlyList<ConversationEvent>> ListHistoryAfterAsync(
         Guid conversationId, long afterSequence, int limit, CancellationToken cancellationToken);
 
-    /// <summary>Active participations of the user in conversations owned by the organization.</summary>
+    /// <summary>
+    /// Every participation of the user in conversations owned by the organization that has not been
+    /// ended, also when a guest's access already ran out (used to end them).
+    /// </summary>
     Task<IReadOnlyList<Guid>> ListActiveConversationIdsInOrganizationAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Phase 76: the user's participations as a guest of the organization that have not been ended.</summary>
+    Task<IReadOnlyList<ConversationParticipant>> ListGuestRoomsAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Phase 76: guests still taking part although their access to the room or the organization is over.</summary>
+    Task<IReadOnlyList<(Guid ConversationId, Guid UserId)>> ListExpiredGuestsAsync(int limit, CancellationToken cancellationToken);
 
     // ---- Messaging (Phase 6) ---------------------------------------------------------------
 
@@ -1065,31 +1074,9 @@ public sealed partial class ConversationService(
     /// </summary>
     public async Task RemoveFromOrganizationAsync(Guid actorUserId, Guid organizationId, Guid userId, CancellationToken cancellationToken)
     {
-        foreach (var conversationId in await store.ListActiveConversationIdsInOrganizationAsync(organizationId, userId, cancellationToken).ConfigureAwait(false))
-        {
-            Conversation? updated = null;
-            await MutateAsync(async () =>
-            {
-                var conversation = await store.FindAsync(conversationId, cancellationToken).ConfigureAwait(false);
-                var participant = await store.FindParticipantAsync(conversationId, userId, cancellationToken).ConfigureAwait(false);
-                if (conversation is null || participant is not { IsActive: true })
-                {
-                    return;
-                }
-
-                var now = time.GetUtcNow();
-                participant.Remove(now);
-                var kind = actorUserId == userId ? ConversationEventKind.MemberLeft : ConversationEventKind.MemberRemoved;
-                store.Add(ConversationEvent.Record(Guid.CreateVersion7(now), conversation, kind, actorUserId,
-                    kind == ConversationEventKind.MemberRemoved ? userId : null, null, now));
-                updated = conversation;
-            }, cancellationToken).ConfigureAwait(false);
-
-            if (updated is not null)
-            {
-                await EndAccessAsync(updated, userId, cancellationToken).ConfigureAwait(false);
-            }
-        }
+        await RemoveFromConversationsAsync(actorUserId,
+            await store.ListActiveConversationIdsInOrganizationAsync(organizationId, userId, cancellationToken).ConfigureAwait(false), userId, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // ---- Helpers ---------------------------------------------------------------------------
@@ -1130,7 +1117,8 @@ public sealed partial class ConversationService(
 
         if (participant.IsGuest)
         {
-            return (await organizations.FindGuestAsync(org, participant.UserId, cancellationToken).ConfigureAwait(false))?.IsActiveAt(time.GetUtcNow()) == true
+            return participant.IsActiveAt(time.GetUtcNow())
+                && (await organizations.FindGuestAsync(org, participant.UserId, cancellationToken).ConfigureAwait(false))?.IsActiveAt(time.GetUtcNow()) == true
                 && await organizations.FindOrganizationAsync(org, cancellationToken).ConfigureAwait(false) is { GuestsEnabled: true };
         }
 
