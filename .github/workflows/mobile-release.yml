@@ -1,0 +1,244 @@
+# Store builds of the mobile app (Phase 75): a signed Android app bundle for Google Play's testing
+# tracks and a signed iOS build for TestFlight. Started by hand (Actions > Mobile release > Run
+# workflow). Setup, secrets and the release checklist: docs/mobile-release.md.
+#
+# The build number of both platforms is this workflow's run number, so it rises with every run.
+# "Re-run failed jobs" keeps the number, which is right when only one platform failed.
+name: Mobile release
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform
+        type: choice
+        options: [both, android, ios]
+        default: both
+      upload:
+        description: Upload to Google Play and TestFlight (otherwise only build and keep the files)
+        type: boolean
+        default: false
+      track:
+        description: Google Play testing track
+        type: choice
+        options: [internal, alpha, beta]
+        default: internal
+      play_status:
+        description: Google Play release status (draft until the app's first review is done)
+        type: choice
+        options: [draft, completed]
+        default: draft
+      notes:
+        description: Release notes for testers, in English (Google Play, 500 characters at most)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+env:
+  KNOCKTWICE_STORE_BUILD: "1"
+  KNOCKTWICE_BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  checks:
+    name: Type-check and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The tests set these themselves.
+      KNOCKTWICE_STORE_BUILD: ""
+      KNOCKTWICE_BUILD_NUMBER: ""
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+  android:
+    name: Android app bundle
+    needs: checks
+    if: inputs.platform != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # The secrets belong to this environment, which can require an approval and limit the branches.
+    environment: mobile-release
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - name: Write the upload key and Firebase configuration
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The secret ANDROID_KEYSTORE_BASE64 is not set. See docs/mobile-release.md."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "KNOCKTWICE_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > "$RUNNER_TEMP/google-services.json"
+            echo "KNOCKTWICE_GOOGLE_SERVICES_FILE=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_GOOGLE_SERVICES_JSON is not set: this build cannot receive push notifications."
+          fi
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build and sign the app bundle
+        working-directory: mobile/android
+        env:
+          KNOCKTWICE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KNOCKTWICE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KNOCKTWICE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v5
+        with:
+          name: knocktwice-android-aab-${{ github.run_number }}
+          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload to Google Play
+        if: inputs.upload
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.track }}
+          STATUS: ${{ inputs.play_status }}
+          NOTES: ${{ inputs.notes }}
+        run: node scripts/publish-play.js android/app/build/outputs/bundle/release/app-release.aab --track "$TRACK" --status "$STATUS" --notes "$NOTES"
+      - name: Remove the keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" "$RUNNER_TEMP/google-services.json"
+
+  ios:
+    name: iOS build for TestFlight
+    needs: checks
+    if: inputs.platform != 'android'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    environment: mobile-release
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: Install the certificate and provisioning profile
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          if [ -z "$CERTIFICATE_BASE64" ] || [ -z "$PROFILE_BASE64" ]; then
+            echo "::error::The secrets IOS_CERTIFICATE_BASE64 and IOS_PROFILE_BASE64 are not set. See docs/mobile-release.md."
+            exit 1
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -t cert -f pkcs12 -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+
+          # The profile says its own name, UUID and team, so they are not separate settings.
+          printf '%s' "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          read_profile() { /usr/libexec/PlistBuddy -c "Print $1" "$RUNNER_TEMP/profile.plist"; }
+          uuid="$(read_profile :UUID)"
+          name="$(read_profile :Name)"
+          team="$(read_profile :TeamIdentifier:0)"
+          if [ "$(read_profile :Entitlements:aps-environment)" != "production" ]; then
+            echo "::error::The provisioning profile has no production push notifications. Turn on Push Notifications for com.audorix.knocktwice and create the profile again."
+            exit 1
+          fi
+          # Xcode 16 and later look in the first folder, earlier versions in the second.
+          for folder in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+            mkdir -p "$folder"
+            cp "$RUNNER_TEMP/profile.mobileprovision" "$folder/$uuid.mobileprovision"
+          done
+          {
+            echo "KNOCKTWICE_IOS_TEAM_ID=$team"
+            echo "KNOCKTWICE_IOS_PROFILE=$name"
+          } >> "$GITHUB_ENV"
+      - run: npx expo prebuild --platform ios
+      - name: Archive
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace KnockTwice.xcworkspace -scheme KnockTwice -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/KnockTwice.xcarchive" archive | tail -n 60
+      - name: Export the signed app
+        run: |
+          write_options() {
+            cat > "$2" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$1</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>teamID</key><string>$KNOCKTWICE_IOS_TEAM_ID</string>
+            <key>provisioningProfiles</key><dict>
+              <key>com.audorix.knocktwice</key><string>$KNOCKTWICE_IOS_PROFILE</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          }
+          write_options export "$RUNNER_TEMP/export.plist"
+          write_options upload "$RUNNER_TEMP/upload.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/KnockTwice.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: knocktwice-ios-ipa-${{ github.run_number }}
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload to TestFlight
+        if: inputs.upload
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/KnockTwice.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/upload.plist" -exportPath "$RUNNER_TEMP/upload" \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Remove the keys
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP"/profile.*
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true

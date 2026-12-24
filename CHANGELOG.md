@@ -21,6 +21,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Store builds of the mobile app (Phase 75).** A **Mobile release** workflow, started by hand,
+  builds and signs the Android app bundle and the iOS app and can upload them to a Google Play
+  testing track and TestFlight. Keys stay in a protected GitHub environment. An app bundle without
+  the upload key, or a store build with development settings, is refused. The Android app no longer
+  asks to draw over other apps and keeps drafts and unsent messages out of Google's backup. Setup,
+  privacy answers and the release checklist: `docs/mobile-release.md`.
 - **Push notifications in the mobile app (Phase 74).** After signing in, the phone registers with
   the server, which sends new messages, mentions, assigned support cases and reminders through
   Firebase Cloud Messaging (Android) or APNs (iOS) while the app is closed, with the same rules as

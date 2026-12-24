@@ -233,7 +233,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 72 | Native app: files (view, download, send photos and files), threads, reactions, pins | **Done** |
 | 73 | Native app: search, Activity (unread, mentions, needs my reply), stored drafts and outbox | **Done** |
 | 74 | Native push notifications: Firebase Cloud Messaging and APNs, device registration on the server, quiet hours | **Done** |
-| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist | Planned |
+| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist ([guide](docs/mobile-release.md)) | **Built**; the first store builds wait for the Google and Apple developer accounts |
 
 **Release gate checks (Phase 71, 2026-12-09).**
 

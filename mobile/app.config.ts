@@ -11,10 +11,26 @@ import type { ExpoConfig } from 'expo/config';
  * as KNOCKTWICE_GOOGLE_SERVICES_FILE (kept out of the repository). Without it the app builds and
  * runs, and says that notifications are not available in this build. iOS uses the production
  * APNs environment unless KNOCKTWICE_APNS_ENV=development (apps installed from Xcode).
+ *
+ * Store releases (Phase 75, docs/mobile-release.md): KNOCKTWICE_BUILD_NUMBER is the Android version
+ * code and the iOS build number; the stores refuse a number they have already seen. Signing comes
+ * from plugins/withStoreSigning.js. KNOCKTWICE_STORE_BUILD=1 refuses settings that are only for
+ * development.
  */
 const allowHttp = process.env.KNOCKTWICE_ALLOW_HTTP === '1';
 const googleServicesFile = process.env.KNOCKTWICE_GOOGLE_SERVICES_FILE || undefined;
 const apnsEnvironment = process.env.KNOCKTWICE_APNS_ENV === 'development' ? 'development' : 'production';
+const buildNumber = Number(process.env.KNOCKTWICE_BUILD_NUMBER || '1');
+
+// 2100000000 is the highest version code Google Play accepts.
+if (!Number.isInteger(buildNumber) || buildNumber < 1 || buildNumber > 2_100_000_000) {
+  throw new Error('KNOCKTWICE_BUILD_NUMBER must be a whole number from 1 to 2100000000.');
+}
+if (process.env.KNOCKTWICE_STORE_BUILD === '1') {
+  if (allowHttp) throw new Error('A store build cannot allow plain http:// servers. Unset KNOCKTWICE_ALLOW_HTTP.');
+  if (apnsEnvironment !== 'production') throw new Error('A store build uses the production APNs environment. Unset KNOCKTWICE_APNS_ENV.');
+  if (!process.env.KNOCKTWICE_BUILD_NUMBER) throw new Error('A store build needs KNOCKTWICE_BUILD_NUMBER.');
+}
 
 const config: ExpoConfig = {
   name: 'Knock Twice',
@@ -26,11 +42,20 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.audorix.knocktwice',
+    buildNumber: String(buildNumber),
     supportsTablet: true,
+    // The App Store wants 1024 px without transparency.
+    icon: './assets/icon-ios.png',
+    // Only HTTPS and the system's own encryption, which are exempt from export paperwork.
+    config: { usesNonExemptEncryption: false },
   },
   android: {
     package: 'com.audorix.knocktwice',
-    versionCode: 1,
+    versionCode: buildNumber,
+    // Drafts and unsent messages are kept in the app's files: they do not go to a Google backup.
+    allowBackup: false,
+    // Added by React Native for its developer menu; the app never draws over other apps.
+    blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW'],
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0f766e' },
     predictiveBackGestureEnabled: false,
     ...(googleServicesFile ? { googleServicesFile } : {}),
@@ -43,6 +68,7 @@ const config: ExpoConfig = {
     // White silhouette for the status bar; notifications open the conversation they are about.
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#0f766e', mode: apnsEnvironment }],
     ['expo-build-properties', { android: { usesCleartextTraffic: allowHttp } }],
+    ['./plugins/withStoreSigning', { teamId: process.env.KNOCKTWICE_IOS_TEAM_ID, profile: process.env.KNOCKTWICE_IOS_PROFILE }],
   ],
 };
 

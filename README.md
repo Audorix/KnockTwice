@@ -150,6 +150,7 @@ A complete example with server-signed identities is in
 | Database migrations | [database-migrations.md](docs/database-migrations.md) |
 | Configuration reference | [development/configuration.md](docs/development/configuration.md) |
 | Mobile app (Android and iOS) | [mobile.md](docs/mobile.md) |
+| Mobile app: signing, Google Play and TestFlight | [mobile-release.md](docs/mobile-release.md) |
 | API (guide + OpenAPI reference) | [api/README.md](docs/api/README.md) · [openapi-v1.json](docs/api/openapi-v1.json) |
 | Architecture | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [solution boundaries](docs/development/architecture-boundaries.md) |
 | Architecture decisions | [ADR.md](docs/ADR.md) |

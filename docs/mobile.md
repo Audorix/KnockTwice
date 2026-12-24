@@ -178,18 +178,21 @@ cd android
 ```
 
 The APK is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Without your own
-signing configuration it is signed with the debug key: fine for testing (install it with
-`adb install` or by opening it on the phone), not for the Play Store. CI builds the same APK and
+upload key it is signed with the debug key: fine for testing (install it with
+`adb install` or by opening it on the phone), not for the Play Store. For a signed store build, see
+[Release the mobile app](mobile-release.md). CI builds the same APK and
 keeps it as the `knocktwice-android-apk` artifact for 14 days.
 
 ## iOS
 
 CI builds the iOS app for the simulator, unsigned, on macOS. To run it on a device or publish it,
-build on a Mac with an Apple developer account (`npx expo run:ios --device`), or use EAS Build.
-Signing and store release are a later phase.
+build on a Mac with an Apple developer account (`npx expo run:ios --device`). The **Mobile
+release** workflow signs it and uploads it to TestFlight: see
+[Release the mobile app](mobile-release.md).
 
 ## Identifiers
 
 - Android package and iOS bundle identifier: `com.audorix.knocktwice`.
 - Deep link scheme: `knocktwice://`.
-- App version: `1.3.0` (`version` and Android `versionCode` in `app.config.ts`).
+- App version: `1.3.0` (`version` in `app.config.ts` and `package.json`). The build number comes from
+  `KNOCKTWICE_BUILD_NUMBER`.
