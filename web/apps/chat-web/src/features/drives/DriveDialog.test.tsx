@@ -11,13 +11,16 @@ import { OrganizationDriveSection } from '../organizations/OrganizationDriveSect
 import { RealtimeProvider } from '../realtime/RealtimeContext';
 import { DriveDialog } from './DriveDialog';
 
-const base = '/api/v1/organizations/o1/drive';
+const drives = '/api/v1/organizations/o1/drives';
+const base = `${drives}/microsoft`;
+const status = (provider: string, connected: boolean, account: string | null) => ({ provider, available: true, connected, account });
+const off = { provider: 'google', available: false, connected: false, account: null };
 const file = (id: string, name: string) => ({ driveId: 'd1', id, kind: 'file', name, contentType: 'x', size: 1, modifiedAtUtc: '2026-12-01T10:00:00Z' });
 const page = (items: unknown[], nextCursor: string | null = null) => json(200, { items, nextCursor });
 const csrf = { 'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }) };
-const connected = { [`GET ${base}`]: () => json(200, { available: true, connected: true, account: 'ana@contoso.com' }) };
+const connected = { [`GET ${drives}`]: () => json(200, [status('microsoft', true, 'ana@contoso.com'), off]) };
 
-describe('OneDrive and SharePoint (Phase 81)', () => {
+describe('Company drives (Phases 81 and 82)', () => {
   beforeAll(async () => {
     await initI18n();
   });
@@ -29,7 +32,7 @@ describe('OneDrive and SharePoint (Phase 81)', () => {
   it('asks to connect first and goes on by itself afterwards', async () => {
     let done = false;
     mockFetch({
-      [`GET ${base}`]: () => json(200, { available: true, connected: done, account: done ? 'ana@contoso.com' : null }),
+      [`GET ${drives}`]: () => json(200, [status('microsoft', done, done ? 'ana@contoso.com' : null), off]),
       [`GET ${base}/items`]: () => page([file('f1', 'Budget.xlsx')]),
     });
     render(<DriveDialog organizationId="o1" chosen={[]} onClose={() => undefined} onChoose={() => undefined} />);
@@ -65,7 +68,39 @@ describe('OneDrive and SharePoint (Phase 81)', () => {
     await user.click(await screen.findByRole('button', { name: 'Documents' }));
     await user.click(await screen.findByRole('checkbox', { name: /Flyer\.pdf/ }));
     await user.click(screen.getByRole('button', { name: 'Add 2 documents' }));
-    expect(choose).toHaveBeenCalledWith([{ driveId: 'd1', itemId: 'f1', name: 'Budget.xlsx' }, { driveId: 'd2', itemId: 'f3', name: 'Flyer.pdf' }]);
+    expect(choose).toHaveBeenCalledWith([{ provider: 'microsoft', driveId: 'd1', itemId: 'f1', name: 'Budget.xlsx' }, { provider: 'microsoft', driveId: 'd2', itemId: 'f3', name: 'Flyer.pdf' }]);
+  });
+
+  it('offers Google next to Microsoft, with its shared drives, and keeps choices from both', async () => {
+    const google = `${drives}/google`;
+    mockFetch({
+      [`GET ${drives}`]: () => json(200, [status('microsoft', true, 'ana@contoso.com'), status('google', true, 'ana@example.com')]),
+      [`GET ${base}/items`]: () => page([file('f1', 'Budget.xlsx')]),
+      [`GET ${google}/items`]: () => page([]),
+      [`GET ${google}/libraries`]: () => page([{ ...file('0A', 'Marketing'), driveId: '0A', kind: 'library' }]),
+      [`GET ${google}/items?driveId=0A`]: () => page([{ ...file('g1', 'Plan'), driveId: '0A', contentType: 'application/vnd.google-apps.document' }]),
+    });
+    const user = userEvent.setup();
+    const choose = vi.fn();
+    render(<DriveDialog organizationId="o1" chosen={[]} onClose={() => undefined} onChoose={choose} />);
+    await user.click(await screen.findByRole('checkbox', { name: /Budget\.xlsx/ }));
+    await user.click(screen.getByRole('button', { name: 'Google Drive' }));
+    expect(await screen.findByText('Connected as ana@example.com.', { exact: false })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Shared drives' }));
+    await user.click(await screen.findByRole('button', { name: 'Marketing' }));
+    await user.click(await screen.findByRole('checkbox', { name: /Plan.*Google Docs/ }));
+    await user.click(screen.getByRole('button', { name: 'Add 2 documents' }));
+    expect(choose).toHaveBeenCalledWith([{ provider: 'microsoft', driveId: 'd1', itemId: 'f1', name: 'Budget.xlsx' }, { provider: 'google', driveId: '0A', itemId: 'g1', name: 'Plan' }]);
+  });
+
+  it('stays with a drive whose connection has ended, although the other one is connected', async () => {
+    mockFetch({
+      [`GET ${drives}`]: () => json(200, [status('microsoft', true, 'ana@contoso.com'), status('google', true, 'ana@example.com')]),
+      [`GET ${base}/items`]: () => json(409, { code: 'drive_not_connected' }),
+    });
+    render(<DriveDialog organizationId="o1" chosen={[]} onClose={() => undefined} onChoose={() => undefined} />);
+    expect(await screen.findByRole('link', { name: 'Connect Microsoft account' })).toHaveAttribute('href', `${base}/connect`);
+    expect(screen.getByRole('button', { name: 'Google Drive' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('sends a message with a document and shows where it opens', async () => {
@@ -100,14 +135,14 @@ describe('OneDrive and SharePoint (Phase 81)', () => {
         </RealtimeProvider>
       </AuthProvider>,
     );
-    await user.click(await screen.findByRole('button', { name: 'Link a OneDrive or SharePoint document' }));
+    await user.click(await screen.findByRole('button', { name: 'Link a document from a company drive' }));
     await user.click(await screen.findByRole('checkbox', { name: /Budget\.xlsx/ }));
     await user.click(screen.getByRole('button', { name: 'Add 1 document' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send' }));
     const link = await screen.findByRole('link', { name: 'Open Budget.xlsx at Microsoft' });
     expect(link).toHaveAttribute('href', 'https://contoso.sharepoint.com/b');
-    expect(sent).toHaveBeenCalledWith([{ driveId: 'd1', itemId: 'f1' }]);
+    expect(sent).toHaveBeenCalledWith([{ provider: 'microsoft', driveId: 'd1', itemId: 'f1' }]);
   });
 
   it('saves the app registration without ever showing the secret again', async () => {
@@ -122,7 +157,7 @@ describe('OneDrive and SharePoint (Phase 81)', () => {
       },
     });
     const user = userEvent.setup();
-    render(<OrganizationDriveSection organizationId="o1" />);
+    render(<OrganizationDriveSection organizationId="o1" provider="microsoft" />);
     expect(await screen.findByLabelText('Redirect URI')).toHaveValue(settings.redirectUri);
     await user.type(screen.getByLabelText('Tenant ID or domain'), 'contoso.com');
     await user.type(screen.getByLabelText('Application (client) ID'), 'app');

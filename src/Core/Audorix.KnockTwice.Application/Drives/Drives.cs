@@ -48,6 +48,12 @@ public enum DriveFailure
     NotFound = 3,
     Busy = 4,
     Unavailable = 5,
+
+    /// <summary>The person did not allow reading the drive.</summary>
+    NotGranted = 6,
+
+    /// <summary>An account from outside the company.</summary>
+    WrongAccount = 7,
 }
 
 public sealed class DriveException(DriveFailure failure, Exception? inner = null) : Exception(failure.ToString(), inner)
@@ -71,7 +77,8 @@ public interface IDriveProvider
 
     Task<DrivePage> SearchSitesAsync(string accessToken, string query, string? pageAddress, CancellationToken cancellationToken);
 
-    Task<DrivePage> ListLibrariesAsync(string accessToken, string siteId, string? pageAddress, CancellationToken cancellationToken);
+    /// <summary>The libraries of a site; Google's shared drives without one.</summary>
+    Task<DrivePage> ListLibrariesAsync(string accessToken, string? siteId, string? pageAddress, CancellationToken cancellationToken);
 
     Task<DriveItem> GetAsync(string accessToken, string driveId, string itemId, CancellationToken cancellationToken);
 }
@@ -129,19 +136,19 @@ public sealed class DriveTokenCache(TimeProvider time)
 }
 
 /// <summary>What waits in the person's browser (protected, HttpOnly) while they sign in at the provider.</summary>
-public sealed record DriveSignIn(Guid OrganizationId, Guid UserId, string State, string Verifier, DateTimeOffset ExpiresAtUtc);
+public sealed record DriveSignIn(string Provider, Guid OrganizationId, Guid UserId, string State, string Verifier, DateTimeOffset ExpiresAtUtc);
 
-public sealed record DriveStatus(bool Available, bool Connected, string? Account);
+public sealed record DriveStatus(string Provider, bool Available, bool Connected, string? Account);
 
-public sealed record DocumentReference(string DriveId, string ItemId);
+public sealed record DocumentReference(string Provider, string DriveId, string ItemId);
 
 /// <summary>
-/// Company drives (Phase 81, ADR-045): the organization's app registration, each member's own
+/// Company drives (Phases 81 and 82, ADR-045): the organization's app registration, each member's own
 /// connection, and reading lists and names as that member. Files never pass through this server.
 /// </summary>
 public sealed class DriveService(
     IDriveStore store,
-    IDriveProvider provider,
+    IEnumerable<IDriveProvider> providers,
     IDriveSecretProtector secrets,
     DriveTokenCache tokens,
     OrganizationService organizations,
@@ -152,15 +159,17 @@ public sealed class DriveService(
 
     // ---- The organization's app registration --------------------------------------------------
 
-    public async Task<OrganizationDrive?> GetSettingsAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
+    public async Task<OrganizationDrive?> GetSettingsAsync(Guid userId, Guid organizationId, string provider, CancellationToken cancellationToken)
     {
+        Find(provider);
         await RequireManagerAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        return await store.FindDriveAsync(organizationId, provider.Name, cancellationToken).ConfigureAwait(false);
+        return await store.FindDriveAsync(organizationId, provider, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<OrganizationDrive> SetSettingsAsync(
-        Guid userId, Guid organizationId, string? tenantId, string? clientId, string? clientSecret, CancellationToken cancellationToken)
+        Guid userId, Guid organizationId, string provider, string? tenantId, string? clientId, string? clientSecret, CancellationToken cancellationToken)
     {
+        Find(provider);
         await RequireManagerAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
         var secret = clientSecret?.Trim();
         if (secret?.Length > 1024)
@@ -168,10 +177,10 @@ public sealed class DriveService(
             throw new RequestValidationException("clientSecret", "drive_secret_required");
         }
 
-        var drive = await store.FindDriveAsync(organizationId, provider.Name, cancellationToken).ConfigureAwait(false);
+        var drive = await store.FindDriveAsync(organizationId, provider, cancellationToken).ConfigureAwait(false);
         if (drive is null)
         {
-            drive = OrganizationDrive.Create(organizationId, provider.Name);
+            drive = OrganizationDrive.Create(organizationId, provider);
             store.Add(drive);
         }
 
@@ -183,59 +192,63 @@ public sealed class DriveService(
 
         if (changed)
         {
-            await store.RemoveConnectionsAsync(organizationId, null, provider.Name, cancellationToken).ConfigureAwait(false);
+            await store.RemoveConnectionsAsync(organizationId, null, provider, cancellationToken).ConfigureAwait(false);
         }
 
-        await RecordAsync(AuditActions.DriveConfigured, userId, organizationId, cancellationToken).ConfigureAwait(false);
+        await RecordAsync(AuditActions.DriveConfigured, userId, organizationId, provider, cancellationToken).ConfigureAwait(false);
         return drive;
     }
 
     /// <summary>Also forgets everyone's connection. Links in messages stay.</summary>
-    public async Task RemoveSettingsAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
+    public async Task RemoveSettingsAsync(Guid userId, Guid organizationId, string provider, CancellationToken cancellationToken)
     {
+        Find(provider);
         await RequireManagerAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        await store.RemoveDriveAsync(organizationId, provider.Name, cancellationToken).ConfigureAwait(false);
-        await store.RemoveConnectionsAsync(organizationId, null, provider.Name, cancellationToken).ConfigureAwait(false);
-        await RecordAsync(AuditActions.DriveRemoved, userId, organizationId, cancellationToken).ConfigureAwait(false);
+        await store.RemoveDriveAsync(organizationId, provider, cancellationToken).ConfigureAwait(false);
+        await store.RemoveConnectionsAsync(organizationId, null, provider, cancellationToken).ConfigureAwait(false);
+        await RecordAsync(AuditActions.DriveRemoved, userId, organizationId, provider, cancellationToken).ConfigureAwait(false);
     }
 
     // ---- A member's own connection ------------------------------------------------------------
 
-    public async Task<DriveStatus> GetStatusAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
+    /// <summary>Every drive this installation knows, whether the organization uses it and whether the person is connected.</summary>
+    public async Task<IReadOnlyList<DriveStatus>> GetStatusAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
     {
         await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        if (await store.FindDriveAsync(organizationId, provider.Name, cancellationToken).ConfigureAwait(false) is null)
+        var all = new List<DriveStatus>();
+        foreach (var provider in providers.Select(p => p.Name))
         {
-            return new DriveStatus(false, false, null);
+            var available = await store.FindDriveAsync(organizationId, provider, cancellationToken).ConfigureAwait(false) is not null;
+            var connection = available ? await store.FindConnectionAsync(organizationId, userId, provider, cancellationToken).ConfigureAwait(false) : null;
+            all.Add(new DriveStatus(provider, available, connection is { IsUsable: true }, connection?.Account));
         }
 
-        var connection = await store.FindConnectionAsync(organizationId, userId, provider.Name, cancellationToken).ConfigureAwait(false);
-        return new DriveStatus(true, connection is { IsUsable: true }, connection?.Account);
+        return all;
     }
 
     /// <summary>Where to send the person's browser, and what it has to bring back.</summary>
-    public async Task<(Uri Url, DriveSignIn SignIn)> BeginSignInAsync(Guid userId, Guid organizationId, Uri redirectUri, CancellationToken cancellationToken)
+    public async Task<(Uri Url, DriveSignIn SignIn)> BeginSignInAsync(Guid userId, Guid organizationId, string provider, Uri redirectUri, CancellationToken cancellationToken)
     {
-        var registration = await RequireRegistrationAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        var signIn = new DriveSignIn(organizationId, userId, Random(), Random(), time.GetUtcNow() + SignInLifetime);
+        var registration = await RequireRegistrationAsync(userId, organizationId, provider, cancellationToken).ConfigureAwait(false);
+        var signIn = new DriveSignIn(provider, organizationId, userId, Random(), Random(), time.GetUtcNow() + SignInLifetime);
         var challenge = Encode(SHA256.HashData(Encoding.ASCII.GetBytes(signIn.Verifier)));
-        return (provider.SignInUrl(registration, redirectUri, signIn.State, challenge), signIn);
+        return (Find(provider).SignInUrl(registration, redirectUri, signIn.State, challenge), signIn);
     }
 
     /// <summary>Accepts only what this person's own browser started, so that nobody connects a foreign account for someone else.</summary>
-    public async Task CompleteSignInAsync(Guid userId, DriveSignIn? signIn, string? state, string? code, Uri redirectUri, CancellationToken cancellationToken)
+    public async Task CompleteSignInAsync(Guid userId, string provider, DriveSignIn? signIn, string? state, string? code, Uri redirectUri, CancellationToken cancellationToken)
     {
-        if (signIn is null || signIn.UserId != userId || signIn.ExpiresAtUtc < time.GetUtcNow() || string.IsNullOrEmpty(code)
+        if (signIn is null || signIn.Provider != provider || signIn.UserId != userId || signIn.ExpiresAtUtc < time.GetUtcNow() || string.IsNullOrEmpty(code)
             || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(signIn.State), Encoding.UTF8.GetBytes(state ?? string.Empty)))
         {
             throw new RequestValidationException("state", "drive_connect_failed");
         }
 
-        var registration = await RequireRegistrationAsync(userId, signIn.OrganizationId, cancellationToken).ConfigureAwait(false);
+        var registration = await RequireRegistrationAsync(userId, signIn.OrganizationId, provider, cancellationToken).ConfigureAwait(false);
         DriveTokens granted;
         try
         {
-            granted = await provider.RedeemAsync(registration, redirectUri, code, signIn.Verifier, cancellationToken).ConfigureAwait(false);
+            granted = await Find(provider).RedeemAsync(registration, redirectUri, code, signIn.Verifier, cancellationToken).ConfigureAwait(false);
         }
         catch (DriveException ex)
         {
@@ -247,10 +260,10 @@ public sealed class DriveService(
             throw new ConflictException("drive_connect_failed");
         }
 
-        var connection = await store.FindConnectionAsync(signIn.OrganizationId, userId, provider.Name, cancellationToken).ConfigureAwait(false);
+        var connection = await store.FindConnectionAsync(signIn.OrganizationId, userId, provider, cancellationToken).ConfigureAwait(false);
         if (connection is null)
         {
-            connection = DriveConnection.Create(signIn.OrganizationId, userId, provider.Name);
+            connection = DriveConnection.Create(signIn.OrganizationId, userId, provider);
             store.Add(connection);
         }
 
@@ -264,29 +277,29 @@ public sealed class DriveService(
         tokens.Set(connection.Stamp, granted);
     }
 
-    public async Task DisconnectAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
+    public async Task DisconnectAsync(Guid userId, Guid organizationId, string provider, CancellationToken cancellationToken)
     {
         await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        if (await store.FindConnectionAsync(organizationId, userId, provider.Name, cancellationToken).ConfigureAwait(false) is { } connection)
+        if (await store.FindConnectionAsync(organizationId, userId, provider, cancellationToken).ConfigureAwait(false) is { } connection)
         {
             tokens.Remove(connection.Stamp);
-            await store.RemoveConnectionsAsync(organizationId, userId, provider.Name, cancellationToken).ConfigureAwait(false);
+            await store.RemoveConnectionsAsync(organizationId, userId, provider, cancellationToken).ConfigureAwait(false);
         }
     }
 
     // ---- Choosing files -----------------------------------------------------------------------
 
-    public Task<DrivePage> ListAsync(Guid userId, Guid organizationId, string? driveId, string? itemId, string? query, string? cursor, CancellationToken cancellationToken) =>
-        PageAsync(userId, organizationId, cursor, (token, next) =>
-            provider.ListAsync(token, CheckId(driveId), CheckId(itemId), CheckQuery(query), next, cancellationToken), cancellationToken);
+    public Task<DrivePage> ListAsync(Guid userId, Guid organizationId, string provider, string? driveId, string? itemId, string? query, string? cursor, CancellationToken cancellationToken) =>
+        PageAsync(userId, organizationId, provider, cursor, (drive, token, next) =>
+            drive.ListAsync(token, CheckId(driveId), CheckId(itemId), CheckQuery(query), next, cancellationToken), cancellationToken);
 
-    public Task<DrivePage> SearchSitesAsync(Guid userId, Guid organizationId, string? query, string? cursor, CancellationToken cancellationToken) =>
-        PageAsync(userId, organizationId, cursor, (token, next) =>
-            provider.SearchSitesAsync(token, CheckQuery(query) ?? throw new RequestValidationException("query", "drive_query_required"), next, cancellationToken), cancellationToken);
+    public Task<DrivePage> SearchSitesAsync(Guid userId, Guid organizationId, string provider, string? query, string? cursor, CancellationToken cancellationToken) =>
+        PageAsync(userId, organizationId, provider, cursor, (drive, token, next) =>
+            drive.SearchSitesAsync(token, CheckQuery(query) ?? throw new RequestValidationException("query", "drive_query_required"), next, cancellationToken), cancellationToken);
 
-    public Task<DrivePage> ListLibrariesAsync(Guid userId, Guid organizationId, string? siteId, string? cursor, CancellationToken cancellationToken) =>
-        PageAsync(userId, organizationId, cursor, (token, next) =>
-            provider.ListLibrariesAsync(token, CheckId(siteId) ?? throw new ResourceNotFoundException("drive_item_not_found"), next, cancellationToken), cancellationToken);
+    public Task<DrivePage> ListLibrariesAsync(Guid userId, Guid organizationId, string provider, string? siteId, string? cursor, CancellationToken cancellationToken) =>
+        PageAsync(userId, organizationId, provider, cursor, (drive, token, next) =>
+            drive.ListLibrariesAsync(token, CheckId(siteId), next, cancellationToken), cancellationToken);
 
     /// <summary>
     /// Reads name and address of the chosen files at the source, as the sender. What the sender's app
@@ -314,23 +327,23 @@ public sealed class DriveService(
                 throw new ResourceNotFoundException("drive_item_not_found");
             }
 
-            var item = await AskAsync(userId, organization, token => provider.GetAsync(token, driveId, itemId, cancellationToken), cancellationToken).ConfigureAwait(false);
+            var item = await AskAsync(userId, organization, reference.Provider, (drive, token) => drive.GetAsync(token, driveId, itemId, cancellationToken), cancellationToken).ConfigureAwait(false);
             if (item.Kind != "file" || !Uri.TryCreate(item.Url, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)
             {
                 throw new RequestValidationException("documents", "document_not_linkable");
             }
 
-            documents.Add(new LinkedDocument(provider.Name, driveId, itemId, item.Name, item.ContentType, item.Size, url.AbsoluteUri));
+            documents.Add(new LinkedDocument(reference.Provider, driveId, itemId, item.Name, item.ContentType, item.Size, url.AbsoluteUri));
         }
 
         return documents;
     }
 
     private async Task<DrivePage> PageAsync(
-        Guid userId, Guid organizationId, string? cursor, Func<string, string?, Task<DrivePage>> ask, CancellationToken cancellationToken)
+        Guid userId, Guid organizationId, string provider, string? cursor, Func<IDriveProvider, string, string?, Task<DrivePage>> ask, CancellationToken cancellationToken)
     {
         // The provider's next page is an address: it leaves this server only protected, and only for this person.
-        var owner = $"{organizationId:N}{userId:N}|";
+        var owner = $"{provider}{organizationId:N}{userId:N}|";
         string? next = null;
         if (!string.IsNullOrEmpty(cursor))
         {
@@ -339,15 +352,15 @@ public sealed class DriveService(
                 : throw new RequestValidationException("cursor", "cursor_invalid");
         }
 
-        var page = await AskAsync(userId, organizationId, token => ask(token, next), cancellationToken).ConfigureAwait(false);
+        var page = await AskAsync(userId, organizationId, provider, (drive, token) => ask(drive, token, next), cancellationToken).ConfigureAwait(false);
         return page with { Next = page.Next is null ? null : secrets.Protect(owner + page.Next) };
     }
 
     /// <summary>Asks with a valid access token. A refused one is renewed once.</summary>
-    private async Task<T> AskAsync<T>(Guid userId, Guid organizationId, Func<string, Task<T>> ask, CancellationToken cancellationToken)
+    private async Task<T> AskAsync<T>(Guid userId, Guid organizationId, string provider, Func<IDriveProvider, string, Task<T>> ask, CancellationToken cancellationToken)
     {
-        var registration = await RequireRegistrationAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        var connection = await store.FindConnectionAsync(organizationId, userId, provider.Name, cancellationToken).ConfigureAwait(false);
+        var registration = await RequireRegistrationAsync(userId, organizationId, provider, cancellationToken).ConfigureAwait(false);
+        var connection = await store.FindConnectionAsync(organizationId, userId, provider, cancellationToken).ConfigureAwait(false);
         if (connection is not { IsUsable: true })
         {
             throw new ConflictException("drive_not_connected");
@@ -359,7 +372,7 @@ public sealed class DriveService(
             {
                 try
                 {
-                    return await ask(known).ConfigureAwait(false);
+                    return await ask(Find(provider), known).ConfigureAwait(false);
                 }
                 catch (DriveException ex) when (ex.Failure == DriveFailure.SignIn)
                 {
@@ -368,14 +381,14 @@ public sealed class DriveService(
             }
 
             var refreshToken = secrets.Unprotect(connection.ProtectedRefreshToken) ?? throw new DriveException(DriveFailure.SignIn);
-            var renewed = await provider.RefreshAsync(registration, refreshToken, cancellationToken).ConfigureAwait(false);
+            var renewed = await Find(provider).RefreshAsync(registration, refreshToken, cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(renewed.RefreshToken))
             {
                 await store.RenewAsync(connection, secrets.Protect(renewed.RefreshToken), cancellationToken).ConfigureAwait(false);
             }
 
             tokens.Set(connection.Stamp, renewed);
-            return await ask(renewed.AccessToken).ConfigureAwait(false);
+            return await ask(Find(provider), renewed.AccessToken).ConfigureAwait(false);
         }
         catch (DriveException ex)
         {
@@ -392,19 +405,24 @@ public sealed class DriveService(
     private static ApplicationRuleException Translate(DriveException ex, string signInCode) => ex.Failure switch
     {
         DriveFailure.SignIn => new ConflictException(signInCode),
+        DriveFailure.NotGranted => new ConflictException("drive_connect_declined"),
+        DriveFailure.WrongAccount => new ConflictException("drive_account_not_allowed"),
         DriveFailure.Registration => new ConflictException("drive_setup_invalid"),
         DriveFailure.NotFound => new ResourceNotFoundException("drive_item_not_found"),
         DriveFailure.Busy => new DependencyUnavailableException("drive_busy"),
         _ => new DependencyUnavailableException("drive_unavailable"),
     };
 
-    private async Task<DriveRegistration> RequireRegistrationAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
+    private async Task<DriveRegistration> RequireRegistrationAsync(Guid userId, Guid organizationId, string provider, CancellationToken cancellationToken)
     {
         await organizations.RequireMembershipAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
-        var drive = await store.FindDriveAsync(organizationId, provider.Name, cancellationToken).ConfigureAwait(false)
+        var drive = await store.FindDriveAsync(organizationId, provider, cancellationToken).ConfigureAwait(false)
             ?? throw new ConflictException("drive_not_configured");
         return new DriveRegistration(drive.TenantId, drive.ClientId, secrets.Unprotect(drive.ProtectedClientSecret) ?? throw new ConflictException("drive_setup_invalid"));
     }
+
+    private IDriveProvider Find(string provider) =>
+        providers.FirstOrDefault(p => p.Name == provider) ?? throw new ResourceNotFoundException("drive_provider_not_found");
 
     private async Task RequireManagerAsync(Guid userId, Guid organizationId, CancellationToken cancellationToken)
     {
@@ -412,8 +430,8 @@ public sealed class DriveService(
         await organizations.RequirePermissionAsync(userId, organizationId, membership, "organization.manage", OrganizationPermission.Manage, cancellationToken).ConfigureAwait(false);
     }
 
-    private Task RecordAsync(string action, Guid userId, Guid organizationId, CancellationToken cancellationToken) =>
-        audit.RecordAsync(action, userId, "organization", organizationId.ToString(), new Dictionary<string, object?> { ["provider"] = provider.Name },
+    private Task RecordAsync(string action, Guid userId, Guid organizationId, string provider, CancellationToken cancellationToken) =>
+        audit.RecordAsync(action, userId, "organization", organizationId.ToString(), new Dictionary<string, object?> { ["provider"] = provider },
             cancellationToken: cancellationToken);
 
     /// <summary>Ids come from the provider through the browser: only their own characters, nothing that changes a path.</summary>

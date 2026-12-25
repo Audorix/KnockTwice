@@ -2360,7 +2360,7 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                     b.Property<string>("ClientId")
                         .IsRequired()
-                        .HasMaxLength(64)
+                        .HasMaxLength(200)
                         .HasColumnType("TEXT")
                         .HasColumnName("client_id");
 

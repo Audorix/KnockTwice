@@ -287,7 +287,8 @@ function Organization() {
             {canManage && <OrganizationSettingsSection organization={organization} onSaved={setOrganization} />}
             {canManage && <OrganizationDomainsSection organizationId={organization.id} />}
             {canManage && <OrganizationSsoSection organizationId={organization.id} />}
-            {canManage && <OrganizationDriveSection organizationId={organization.id} />}
+            {canManage && <OrganizationDriveSection organizationId={organization.id} provider="microsoft" />}
+            {canManage && <OrganizationDriveSection organizationId={organization.id} provider="google" />}
             {isOwner && <OrganizationImportsSection organizationId={organization.id} workspaces={workspaces} />}
             <section className="cx-card cx-org-leave">
               <div className="min-w-0">

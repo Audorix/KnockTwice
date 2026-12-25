@@ -3,12 +3,17 @@ using System.Text.RegularExpressions;
 namespace Audorix.KnockTwice.Domain.Organizations;
 
 /// <summary>
-/// The app registration an organization uses to reach its company drive (Phase 81, ADR-045). The
+/// The app registration an organization uses to reach a company drive (Phases 81 and 82, ADR-045). The
 /// client secret is protected at rest and never returned.
 /// </summary>
 public sealed partial class OrganizationDrive
 {
     public const string Microsoft = "microsoft";
+
+    /// <summary>Phase 82.</summary>
+    public const string Google = "google";
+
+    public const int ClientIdMaxLength = 200;
 
     private OrganizationDrive(Guid organizationId, string provider)
     {
@@ -20,7 +25,7 @@ public sealed partial class OrganizationDrive
 
     public string Provider { get; private set; }
 
-    /// <summary>The Microsoft Entra tenant: its id or a domain name.</summary>
+    /// <summary>The company at the provider: a Microsoft Entra tenant (id or domain), or a Google Workspace domain.</summary>
     public string TenantId { get; private set; } = string.Empty;
 
     public string ClientId { get; private set; } = string.Empty;
@@ -39,12 +44,12 @@ public sealed partial class OrganizationDrive
         var client = clientId?.Trim().ToLowerInvariant() ?? string.Empty;
 
         // Not "common" or "organizations": only accounts of the company's own tenant may connect.
-        if (!Guid.TryParseExact(tenant, "D", out _) && (tenant.Length > 253 || !Domain().IsMatch(tenant)))
+        if (!(Provider == Microsoft && Guid.TryParseExact(tenant, "D", out _)) && (tenant.Length > 253 || !Domain().IsMatch(tenant)))
         {
-            throw new DomainRuleException("drive_tenant_invalid", "The tenant must be its id or a domain name.");
+            throw new DomainRuleException("drive_tenant_invalid", "The company must be a domain name, or a Microsoft tenant id.");
         }
 
-        if (!Guid.TryParseExact(client, "D", out _))
+        if (Provider == Google ? client.Length > ClientIdMaxLength || !GoogleClient().IsMatch(client) : !Guid.TryParseExact(client, "D", out _))
         {
             throw new DomainRuleException("drive_client_invalid", "The client id must be the id of the app registration.");
         }
@@ -63,6 +68,9 @@ public sealed partial class OrganizationDrive
 
     [GeneratedRegex(@"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z", RegexOptions.CultureInvariant)]
     private static partial Regex Domain();
+
+    [GeneratedRegex(@"^[a-z0-9-]+\.apps\.googleusercontent\.com\z", RegexOptions.CultureInvariant)]
+    private static partial Regex GoogleClient();
 }
 
 /// <summary>One person's own sign-in to the organization's drive (Phase 81). The refresh token is protected at rest.</summary>

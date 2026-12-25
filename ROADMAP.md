@@ -283,7 +283,7 @@ were already available. The order after Phase 76 is a proposal and can change.
 | 79 | Exports by conversation and date range (JSON, HTML) that expire: for conversation managers, 7 days ([record](docs/releases/phase-79-conversation-exports.md)) | **Done** |
 | 80 | One importer with a dry run, a report on skipped records and safe retries: Slack exports, for organization owners ([record](docs/releases/phase-80-slack-import.md)) | **Done** |
 | 81 | Microsoft 365 drives: link OneDrive and SharePoint documents from a conversation, with each person's own access; a check with a real tenant is open ([record](docs/releases/phase-81-microsoft-drives.md)) | **Done** |
-| 82 | Google Workspace drives: link Shared Drive documents | Planned |
+| 82 | Google Workspace drives: link documents from shared drives and My Drive, next to Microsoft 365; a check with a real Workspace is open ([record](docs/releases/phase-82-google-drives.md)) | **Done** |
 | 83 | Managed attachments on company drives | Planned |
 | 84 | Company drive migration | Planned |
 | 85 | Service accounts and signed outbound webhooks | Planned |

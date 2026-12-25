@@ -43,6 +43,17 @@ public sealed class DriveRulesTests
     }
 
     [Theory]
+    [InlineData("example.com", "123-abc.apps.googleusercontent.com", null)]
+    [InlineData("AAAAAAAA-2222-3333-4444-555555555555", "123-abc.apps.googleusercontent.com", "drive_tenant_invalid")]
+    [InlineData("example.com", App, "drive_client_invalid")]
+    [InlineData("example.com", "evil.example/.apps.googleusercontent.com", "drive_client_invalid")]
+    public void Google_needs_a_domain_and_its_own_kind_of_client_id(string domain, string client, string? error)
+    {
+        var drive = OrganizationDrive.Create(Guid.NewGuid(), OrganizationDrive.Google);
+        Assert.Equal(error, Record.Exception(() => drive.Configure(domain, client, "secret")) is DomainRuleException ex ? ex.Code : null);
+    }
+
+    [Theory]
     [InlineData("https://graph.microsoft.us", true)]
     [InlineData("http://graph.microsoft.com", false)]
     [InlineData("https://graph.microsoft.com/beta", false)]

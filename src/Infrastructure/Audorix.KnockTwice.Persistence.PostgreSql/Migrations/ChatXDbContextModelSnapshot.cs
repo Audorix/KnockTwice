@@ -2365,8 +2365,8 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
 
                     b.Property<string>("ClientId")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("client_id");
 
                     b.Property<string>("ProtectedClientSecret")

@@ -60,15 +60,19 @@ public static class DependencyInjection
         services.AddScoped<Application.Conversations.IConversationStore, EfConversationStore>();
         services.AddScoped<Application.Exports.IConversationExportStore, EfConversationExportStore>();
         services.AddScoped<Application.Importing.IWorkspaceImportStore, EfWorkspaceImportStore>();
-        // Phase 81: OneDrive and SharePoint. No redirects: the access token goes to Microsoft Graph only.
+        // Phases 81 and 82: OneDrive and SharePoint, Google Drive. No redirects: the access token goes to the provider's API only.
         services.AddScoped<Application.Drives.IDriveStore, EfDriveStore>();
         services.AddSingleton<Application.Drives.IDriveSecretProtector, DataProtectionDriveSecretProtector>();
         services.AddSingleton<Application.Drives.IDriveProvider, Drives.MicrosoftDriveProvider>();
-        services.AddHttpClient(Drives.MicrosoftDriveProvider.HttpClientName, client =>
+        services.AddSingleton<Application.Drives.IDriveProvider, Drives.GoogleDriveProvider>();
+        foreach (var name in new[] { Drives.MicrosoftDriveProvider.HttpClientName, Drives.GoogleDriveProvider.HttpClientName })
         {
-            client.Timeout = TimeSpan.FromSeconds(15);
-            client.MaxResponseContentBufferSize = 8 * 1024 * 1024;
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+            services.AddHttpClient(name, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.MaxResponseContentBufferSize = 8 * 1024 * 1024;
+            }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        }
         services.AddScoped<Application.Planning.IPlanningStore, EfPlanningStore>();
         services.AddScoped<Application.Search.ISavedSearchStore, EfSavedSearchStore>();
         services.AddScoped<Application.Realtime.IChangeFeedStore, EfChangeFeedStore>();

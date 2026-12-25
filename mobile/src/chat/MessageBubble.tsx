@@ -112,13 +112,14 @@ export function MessageBubble({
   );
 }
 
-/** Phase 81: a OneDrive or SharePoint document. It opens at Microsoft, with the reader's own access there. */
+/** Phases 81 and 82: a document on a company drive. It opens there, with the reader's own access. */
 function DocumentItem({ document }: { document: LinkedDocumentResponse }) {
   const palette = usePalette();
+  const drive = document.provider === 'google' ? 'Google Drive' : 'OneDrive / SharePoint';
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={t.openDocument(document.name)}
+      accessibilityLabel={t.openDocument(document.name, drive)}
       disabled={!/^https:\/\//i.test(document.url)}
       onPress={() => void Linking.openURL(document.url).catch(() => undefined)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 8, backgroundColor: palette.bg, borderWidth: 1, borderColor: palette.border }}
@@ -128,7 +129,7 @@ function DocumentItem({ document }: { document: LinkedDocumentResponse }) {
         <Text numberOfLines={1} style={{ color: palette.text, fontWeight: '600' }}>
           {document.name}
         </Text>
-        <Text style={{ color: palette.muted, fontSize: 12 }}>OneDrive / SharePoint</Text>
+        <Text style={{ color: palette.muted, fontSize: 12 }}>{drive}</Text>
       </View>
     </Pressable>
   );

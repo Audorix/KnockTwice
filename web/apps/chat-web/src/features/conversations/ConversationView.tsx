@@ -177,7 +177,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     setCanLinkDocuments(false);
     if (!driveOrganization) return;
     let current = true;
-    getDriveStatus(driveOrganization).then((s) => current && setCanLinkDocuments(s.available), () => undefined);
+    getDriveStatus(driveOrganization).then((s) => current && setCanLinkDocuments(s.length > 0), () => undefined);
     return () => {
       current = false;
     };
@@ -660,7 +660,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
         replyToId: message.replyTo?.id ?? null,
         attachmentIds: message.attachmentIds,
         mentionUserIds: message.mentionUserIds,
-        ...(message.documents?.length ? { documents: message.documents.map(({ driveId, itemId }) => ({ driveId, itemId })) } : {}),
+        ...(message.documents?.length ? { documents: message.documents.map(({ provider, driveId, itemId }) => ({ provider, driveId, itemId })) } : {}),
       });
       setEntries((current) => upsert(current, saved));
       setPending((current) => current.filter((p) => p.clientMessageId !== message.clientMessageId));
@@ -1256,7 +1256,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
         {!editing && documents.length > 0 && (
           <ul className="cx-draft-files list-unstyled" aria-label={t('drives.draftLabel')}>
             {documents.map((d) => (
-              <li key={`${d.driveId}/${d.itemId}`} className="cx-draft-file">
+              <li key={`${d.provider}/${d.driveId}/${d.itemId}`} className="cx-draft-file">
                 <NavIcon name="external" size={14} />
                 <span className="cx-attachment-name">{d.name}</span>
                 <button type="button" className="btn-close btn-sm" aria-label={t('attachments.remove', { name: d.name })} onClick={() => setDocuments((all) => all.filter((x) => x !== d))} />

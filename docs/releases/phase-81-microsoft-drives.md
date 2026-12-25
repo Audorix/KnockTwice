@@ -77,20 +77,20 @@ because the redirect URI is built from it.
 
 ## API
 
-All under `/api/v1/organizations/{id}/drive`:
+Phase 82 put the drive into the addresses. All under `/api/v1/organizations/{id}/drives/microsoft`:
 
 | Endpoint | What it does |
 | --- | --- |
 | `GET`, `PUT`, `DELETE /settings` | The app registration (owners and administrators); the secret is never returned |
-| `GET /` | `available`, `connected` and `account` for the caller |
 | `GET /connect` | Opens the sign-in; for a browser window, not for a script |
 | `DELETE /connection` | Forgets the caller's connection |
 | `GET /items?driveId=&itemId=&query=&cursor=` | A folder or search results; without `driveId` the caller's OneDrive |
 | `GET /sites?query=&cursor=` | Sites by name |
 | `GET /libraries?siteId=&cursor=` | The libraries of a site |
 
+`GET /api/v1/organizations/{id}/drives` has `available`, `connected` and `account` for the caller.
 `GET /api/v1/drives/microsoft/callback` receives the browser from Microsoft. Sending a message takes
-`documents: [{ driveId, itemId }]`; messages have a new field `documents` with `provider`, `name`,
+`documents: [{ provider, driveId, itemId }]`; messages have a new field `documents` with `provider`, `name`,
 `contentType`, `size` and `url`.
 
 A failed sign-in ends on the page `/drive-connected` with `error` in its address, for example

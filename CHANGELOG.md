@@ -34,6 +34,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Link Google Drive documents (Phase 82).** Organizations can also enter an OAuth client of their Google
+  Workspace. Members then link documents from shared drives and My Drive, with their own account and
+  the same rules as for OneDrive and SharePoint. Both drives can be used side by side. Not yet checked with
+  a real Google Workspace.
 - **Link OneDrive and SharePoint documents (Phase 81).** Once an organization has entered its Microsoft
   app registration, members connect their own Microsoft account and choose documents to link in its
   conversations. The message shows name and type. The document stays at Microsoft, and linking gives

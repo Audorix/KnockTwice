@@ -109,7 +109,7 @@ public sealed record ConversationEntryResponse(
     IReadOnlyList<LinkedDocumentResponse>? Documents = null);
 
 /// <summary>A document on a company drive (Phase 81): name and type as they were when it was linked. Opening it needs the reader's own access there.</summary>
-/// <param name="Provider"><c>microsoft</c>.</param>
+/// <param name="Provider"><c>microsoft</c> or <c>google</c>.</param>
 public sealed record LinkedDocumentResponse(string Provider, string Name, string? ContentType, long? Size, string Url);
 
 /// <summary>A pinned message (Phase 18).</summary>
@@ -186,8 +186,9 @@ public sealed record SendMessageRequest(
     string? ClientMessageId, string? Body, Guid? ReplyToId, IReadOnlyList<Guid>? AttachmentIds = null, Guid? ThreadRootId = null, bool AlsoInConversation = false,
     IReadOnlyList<Guid>? MentionUserIds = null, IReadOnlyList<DocumentReferenceRequest>? Documents = null);
 
-/// <summary>A OneDrive or SharePoint file to link (Phase 81). The server reads its name and address at Microsoft, as the sender.</summary>
-public sealed record DocumentReferenceRequest(string DriveId, string ItemId);
+/// <summary>A file on a company drive to link (Phases 81 and 82). The server reads its name and address there, as the sender.</summary>
+/// <param name="Provider"><c>microsoft</c> or <c>google</c>.</param>
+public sealed record DocumentReferenceRequest(string Provider, string DriveId, string ItemId);
 
 public sealed record EditMessageRequest(string? Body);
 

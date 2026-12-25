@@ -138,7 +138,7 @@ internal static class ConversationEndpoints
             var (message, created) = await messaging.SendAsync(
                 http.User.RequireUserId(), conversationId, request.ClientMessageId, request.Body, request.ReplyToId, ct, request.AttachmentIds,
                 request.ThreadRootId, request.AlsoInConversation, request.MentionUserIds,
-                documents: request.Documents?.Select(d => new Application.Drives.DocumentReference(d.DriveId, d.ItemId)).ToList());
+                documents: request.Documents?.Select(d => new Application.Drives.DocumentReference(d.Provider, d.DriveId, d.ItemId)).ToList());
             var response = ToEntry(message);
             return created
                 ? TypedResults.Created($"/api/v1/conversations/{conversationId}/messages/{response.Id}", response)

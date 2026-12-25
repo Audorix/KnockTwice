@@ -63,7 +63,7 @@ internal sealed class OrganizationDriveConfiguration : IEntityTypeConfiguration<
         builder.HasKey(d => new { d.OrganizationId, d.Provider });
         builder.Property(d => d.Provider).HasMaxLength(16);
         builder.Property(d => d.TenantId).HasMaxLength(253);
-        builder.Property(d => d.ClientId).HasMaxLength(64);
+        builder.Property(d => d.ClientId).HasMaxLength(OrganizationDrive.ClientIdMaxLength);
         builder.HasOne<Organization>().WithMany().HasForeignKey(d => d.OrganizationId).OnDelete(DeleteBehavior.Cascade);
     }
 }

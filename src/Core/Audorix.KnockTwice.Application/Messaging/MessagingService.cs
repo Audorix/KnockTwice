@@ -169,7 +169,7 @@ public sealed partial class MessagingService(
                 var originalFiles = (await attachmentStore.ListForMessageAsync(original.Id, cancellationToken).ConfigureAwait(false)).Select(a => a.Id).ToHashSet();
                 return original.IsSameSend(body ?? string.Empty, replyToId, options.MaxLength, files.Count > 0 || documents is { Count: > 0 })
                     && originalFiles.SetEquals(files)
-                    && (documents is null || original.Documents.Select(d => new Drives.DocumentReference(d.DriveId, d.ItemId)).ToHashSet().SetEquals(documents))
+                    && (documents is null || original.Documents.Select(d => new Drives.DocumentReference(d.Provider, d.DriveId, d.ItemId)).ToHashSet().SetEquals(documents))
                     ? (await ViewAsync(original, cancellationToken).ConfigureAwait(false), false)
                     : throw new ConflictException("idempotency_conflict");
             }

@@ -381,11 +381,14 @@ export interface ConversationEntryResponse {
   saved?: boolean | null;
   /** Phase 80: the product the message was imported from ("slack"). */
   importedFrom?: string | null;
-  /** Phase 81: OneDrive and SharePoint documents the message links to. */
+  /** Phase 81: documents on company drives the message links to. */
   documents?: LinkedDocumentResponse[] | null;
 }
 
-/** Phase 81: name and type as they were when linked. Opening it needs the reader's own access at Microsoft. */
+/** Phases 81 and 82: the company drives. */
+export type DriveProvider = 'microsoft' | 'google';
+
+/** Phase 81: name and type as they were when linked. Opening it needs the reader's own access there. */
 export interface LinkedDocumentResponse {
   provider: string;
   name: string;
@@ -394,15 +397,17 @@ export interface LinkedDocumentResponse {
   url: string;
 }
 
-/** Phase 81: the organization's app registration at Microsoft; the secret is never returned. */
+/** Phase 81: the organization's app registration at Microsoft or Google; the secret is never returned. */
 export interface DriveSettingsResponse {
   configured: boolean;
+  /** A Microsoft tenant, or a Google Workspace domain. */
   tenantId: string | null;
   clientId: string | null;
   redirectUri: string;
 }
 
 export interface DriveStatusResponse {
+  provider: DriveProvider;
   /** The organization has set up its drive. */
   available: boolean;
   /** False also when the account has to be connected again. */

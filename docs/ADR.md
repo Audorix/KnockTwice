@@ -705,6 +705,25 @@ See the [Phase 81 record](releases/phase-81-microsoft-drives.md).
 
 **Consequences:** Names do not follow later changes at Microsoft, and a link can lead to a document that was moved or deleted. Client secrets expire and have to be renewed by the organization. `Files.Read.All` and `Sites.Read.All` cover everything the person can read, because a narrower delegated permission cannot list SharePoint sites.
 
+### ADR-046: Google Drive next to Microsoft 365
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 82. A check with a real Google Workspace is open.
+
+**Context:** Companies with Google Workspace want the same as ADR-045: link a document without copying it or changing who may read it.
+
+**Decision:**
+
+- *The same rules as ADR-045.* Each organization enters its own OAuth client, each person connects their own account, and a message keeps a link, not a copy.
+- *My Drive as well as shared drives.* The dialog offers both, like OneDrive and SharePoint.
+- *Both drives at once.* An organization can set up Microsoft and Google, and one message can link documents from both. The API names the drive in its addresses and with each document.
+- *Only the company's accounts.* The organization enters its Workspace domain, and the server compares it with the domain Google confirms in the sign-in.
+- *The permission `drive.readonly`.* Google does not accept the narrower metadata permission for listing shared drives.
+- *Shortcuts lead to their target.* The message links the document itself.
+
+See the [Phase 82 record](releases/phase-82-google-drives.md).
+
+**Consequences:** `drive.readonly` is a restricted scope, so a Workspace administrator may have to allow the app. Search covers a whole drive, because Google cannot search in a folder and everything below it. The addresses of the unreleased Phase 81 API changed.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

@@ -1,11 +1,16 @@
 import { useTranslation } from 'react-i18next';
-import type { LinkedDocumentResponse } from '../../shared/api/contracts';
+import type { DriveProvider, LinkedDocumentResponse } from '../../shared/api/contracts';
 import { NavIcon } from '../../shared/components/NavIcon';
 
-/** The file's kind for people: its extension ("XLSX"); Microsoft's content types are unreadable. */
-export const documentKind = (name: string) => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase() ?? null;
+const googleKinds: Record<string, string> = { document: 'Google Docs', spreadsheet: 'Google Sheets', presentation: 'Google Slides', form: 'Google Forms', drawing: 'Google Drawings' };
 
-/** Phase 81: documents a message links to. They open at Microsoft, with the reader's own access there. */
+/** The file's kind for people: Google's own types by product, others by extension ("XLSX"); content types are unreadable. */
+export const documentKind = (name: string, contentType: string | null) =>
+  googleKinds[/^application\/vnd\.google-apps\.(\w+)$/.exec(contentType ?? '')?.[1] ?? ''] ?? /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase() ?? null;
+
+export const driveProvider = (provider: string): DriveProvider => (provider === 'google' ? 'google' : 'microsoft');
+
+/** Phase 81: documents a message links to. They open at Microsoft or Google, with the reader's own access there. */
 export function LinkedDocuments({ items }: { items: readonly LinkedDocumentResponse[] | null | undefined }) {
   const { t } = useTranslation();
   if (!items?.length) return null;
@@ -16,11 +21,11 @@ export function LinkedDocuments({ items }: { items: readonly LinkedDocumentRespo
           <span className="cx-attachment-glyph"><NavIcon name="file" size={20} /></span>
           <span className="cx-attachment-text">
             <span className="cx-attachment-name" title={d.name}>{d.name}</span>
-            <span className="cx-meta">{[documentKind(d.name), t('drives.name')].filter(Boolean).join(' · ')}</span>
+            <span className="cx-meta">{[documentKind(d.name, d.contentType), t(`drives.${driveProvider(d.provider)}.name`)].filter(Boolean).join(' · ')}</span>
           </span>
           {/^https:\/\//i.test(d.url) && (
             <a className="btn btn-sm btn-outline-primary" href={d.url} target="_blank" rel="noopener noreferrer" title={t('drives.openHint')}
-              aria-label={t('drives.openNamed', { name: d.name })}>
+              aria-label={t(`drives.${driveProvider(d.provider)}.openNamed`, { name: d.name })}>
               {t('drives.open')}
             </a>
           )}

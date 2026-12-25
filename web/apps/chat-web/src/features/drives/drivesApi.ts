@@ -1,29 +1,32 @@
-import type { DrivePageResponse, DriveSettingsResponse, DriveStatusResponse } from '../../shared/api/contracts';
+import type { DrivePageResponse, DriveProvider, DriveSettingsResponse, DriveStatusResponse } from '../../shared/api/contracts';
 import { getJson, sendJson } from '../../shared/api/httpClient';
 
-const base = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/drive`;
+const drives = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/drives`;
+const base = (organizationId: string, provider: DriveProvider) => `${drives(organizationId)}/${provider}`;
 
 const page = async (url: string, values: Record<string, string | null | undefined>) => {
   const query = new URLSearchParams(Object.entries(values).filter((v): v is [string, string] => Boolean(v[1])));
   return (await getJson<DrivePageResponse>(query.size > 0 ? `${url}?${query}` : url)).body!;
 };
 
-export const getSettings = async (organizationId: string) => (await getJson<DriveSettingsResponse>(`${base(organizationId)}/settings`)).body!;
-export const saveSettings = async (organizationId: string, values: { tenantId: string; clientId: string; clientSecret?: string }) =>
-  (await sendJson<DriveSettingsResponse>('PUT', `${base(organizationId)}/settings`, values))!;
-export const removeSettings = (organizationId: string) => sendJson('DELETE', `${base(organizationId)}/settings`);
+export const getSettings = async (organizationId: string, provider: DriveProvider) => (await getJson<DriveSettingsResponse>(`${base(organizationId, provider)}/settings`)).body!;
+export const saveSettings = async (organizationId: string, provider: DriveProvider, values: { tenantId: string; clientId: string; clientSecret?: string }) =>
+  (await sendJson<DriveSettingsResponse>('PUT', `${base(organizationId, provider)}/settings`, values))!;
+export const removeSettings = (organizationId: string, provider: DriveProvider) => sendJson('DELETE', `${base(organizationId, provider)}/settings`);
 
-export const getStatus = async (organizationId: string) => (await getJson<DriveStatusResponse>(base(organizationId))).body!;
-/** Opened in its own window: Microsoft's sign-in, then back to /drive-connected. */
-export const connectUrl = (organizationId: string) => `${base(organizationId)}/connect`;
-export const disconnect = (organizationId: string) => sendJson('DELETE', `${base(organizationId)}/connection`);
+/** The drives the organization has set up. */
+export const getStatus = async (organizationId: string) => (await getJson<DriveStatusResponse[]>(drives(organizationId))).body!.filter((d) => d.available);
+/** Opened in its own window: the provider's sign-in, then back to /drive-connected. */
+export const connectUrl = (organizationId: string, provider: DriveProvider) => `${base(organizationId, provider)}/connect`;
+export const disconnect = (organizationId: string, provider: DriveProvider) => sendJson('DELETE', `${base(organizationId, provider)}/connection`);
 
-export const listItems = (organizationId: string, at: { driveId?: string | null; itemId?: string | null; query?: string }, cursor?: string | null) =>
-  page(`${base(organizationId)}/items`, { ...at, cursor });
-export const searchSites = (organizationId: string, query: string, cursor?: string | null) => page(`${base(organizationId)}/sites`, { query, cursor });
-export const listLibraries = (organizationId: string, siteId: string, cursor?: string | null) => page(`${base(organizationId)}/libraries`, { siteId, cursor });
+export const listItems = (organizationId: string, provider: DriveProvider, at: { driveId?: string | null; itemId?: string | null; query?: string }, cursor?: string | null) =>
+  page(`${base(organizationId, provider)}/items`, { ...at, cursor });
+export const searchSites = (organizationId: string, provider: DriveProvider, query: string, cursor?: string | null) => page(`${base(organizationId, provider)}/sites`, { query, cursor });
+/** The libraries of a SharePoint site, or all shared drives at Google. */
+export const listLibraries = (organizationId: string, provider: DriveProvider, siteId: string | null, cursor?: string | null) => page(`${base(organizationId, provider)}/libraries`, { siteId, cursor });
 
-/** The sign-in window tells the page that opened it; Microsoft's pages cut the usual link between the two. */
+/** The sign-in window tells the page that opened it; the provider's pages cut the usual link between the two. */
 const channelName = 'chatx.drive';
 export function announceConnected() {
   if (typeof BroadcastChannel === 'undefined') return;

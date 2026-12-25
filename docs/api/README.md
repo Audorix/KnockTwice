@@ -105,11 +105,12 @@ has the `status` (`checking`, `checked`, `importing`, `completed` or `failed`), 
 continues a failed import and `DELETE …/imports/{importId}` removes one. Imported messages have
 `importedFrom: "slack"`.
 
-Members can link OneDrive and SharePoint documents once the organization has set it up (Phase 81).
-`/api/v1/organizations/{id}/drive` has the status, `/settings` for owners and administrators, and
-`/items`, `/sites` and `/libraries` to choose from, as the caller sees them at Microsoft. Send
-`documents: [{ driveId, itemId }]` with a message; its `documents` then have `name`, `contentType`, `size`
-and `url`. Opening one needs the reader's own access at Microsoft.
+Members can link documents from OneDrive and SharePoint (`microsoft`, Phase 81) and Google Drive (`google`,
+Phase 82) once the organization has set it up. `/api/v1/organizations/{id}/drives` has the status of each
+drive. `/drives/{provider}` below it has `/settings` for owners and administrators, and `/items`, `/sites` (only
+`microsoft`) and `/libraries` to choose from, as the caller sees them there. Send
+`documents: [{ provider, driveId, itemId }]` with a message; its `documents` then have `provider`, `name`,
+`contentType`, `size` and `url`. Opening one needs the reader's own access at the provider.
 
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
