@@ -34,6 +34,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Export a conversation (Phase 79).** Owners and administrators of groups and channels, either person
+  in a direct chat, and support staff who manage a website conversation can export it as a ZIP with a
+  readable page, JSON and, if chosen, the files. They can choose a period. Everyone in the
+  conversation sees that it was exported. Only the person who made the export can download it, for 7
+  days. See the [Phase 79 record](docs/releases/phase-79-conversation-exports.md).
 - **Restore deleted messages (Phase 78).** Whoever deleted a message can bring it back for 30 days,
   with its files: **Restore** on the deleted message, or **Recently deleted** in the conversation's
   menu. **Delete for good** erases it at once. Administrators set the window from 0 to 365 days.

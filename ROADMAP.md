@@ -280,7 +280,7 @@ were already available. The order after Phase 76 is a proposal and can change.
 | 76 | Partner rooms: a host, guests let in by the room's managers, an end date per room ([record](docs/releases/phase-76-partner-rooms.md)) | **Done** |
 | 77 | Reversible archive for personal conversations: per person, a new message brings a chat back unless muted ([record](docs/releases/phase-77-personal-archive.md)) | **Done** |
 | 78 | Restore window for deleted records and attachments, with retention and purge: 30 days, for whoever deleted the message ([record](docs/releases/phase-78-restore-window.md)) | **Done** |
-| 79 | Exports by conversation and date range (JSON, HTML) that expire | Planned |
+| 79 | Exports by conversation and date range (JSON, HTML) that expire: for conversation managers, 7 days ([record](docs/releases/phase-79-conversation-exports.md)) | **Done** |
 | 80 | One importer with a dry run, a report on skipped records and safe retries | Planned |
 | 81 | Microsoft 365 drives: link OneDrive and SharePoint documents | Planned |
 | 82 | Google Workspace drives: link Shared Drive documents | Planned |

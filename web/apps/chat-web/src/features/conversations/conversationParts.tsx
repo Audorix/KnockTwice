@@ -236,6 +236,8 @@ export function describeEntry(entry: ConversationEntryResponse, type: 'direct' |
       return entry.text === 'access_expired' ? t('conversations.entries.accessExpired', { actor }) : t('conversations.entries.memberLeft', { actor });
     case 'host_changed':
       return t('conversations.entries.hostChanged', { actor, subject });
+    case 'exported':
+      return t('conversations.entries.exported', { actor });
     case 'renamed':
       return t('conversations.entries.renamed', { actor, title: entry.text ?? '' });
     case 'description_changed':

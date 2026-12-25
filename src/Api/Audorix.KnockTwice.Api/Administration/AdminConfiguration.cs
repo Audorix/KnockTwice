@@ -190,6 +190,7 @@ internal sealed class RuntimeSettingsManager(
         failures.AddRange(Bind<PrivateChatSettings>(candidate, PrivateChatSettings.SectionName).Validate());
         failures.AddRange(Bind<AccountSettings>(candidate, AccountSettings.SectionName).Validate());
         failures.AddRange(Bind<AuditSettings>(candidate, AuditSettings.SectionName).Validate());
+        failures.AddRange(Bind<Application.Exports.ExportSettings>(candidate, Application.Exports.ExportSettings.SectionName).Validate());
         failures.AddRange(Bind<RetentionSettings>(candidate, RetentionSettings.SectionName).Validate());
         failures.AddRange(Bind<Application.Notifications.NotificationSettings>(candidate, Application.Notifications.NotificationSettings.SectionName).Validate());
         var localization = new LocalizationSettings();

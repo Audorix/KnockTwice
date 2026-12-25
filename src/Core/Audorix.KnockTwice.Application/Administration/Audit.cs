@@ -87,6 +87,7 @@ public static class AuditActions
     // Phase 13: account deletion and data retention.
     public const string AccountDeleted = "auth.account_deleted";
     public const string UserDeleted = "admin.user.deleted";
+    public const string ConversationExported = "conversation.exported";
     public const string RetentionApplied = "retention.applied";
     public const string OrganizationDeleted = "organization.deleted";
     public const string AdminOrganizationDeleted = "admin.organization.deleted";

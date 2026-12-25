@@ -462,6 +462,7 @@ internal static class ConversationEndpoints
         ConversationEventKind.Pinned => "pinned",
         ConversationEventKind.Archived => "archived",
         ConversationEventKind.HostChanged => "host_changed",
+        ConversationEventKind.Exported => "exported",
         _ => "unknown",
     };
 

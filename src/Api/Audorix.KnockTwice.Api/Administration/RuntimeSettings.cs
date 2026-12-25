@@ -161,6 +161,7 @@ internal static class RuntimeSettingsCatalog
         new("Attachments:MaxFileSize", "limits", SettingKind.Bytes, 1024, 5L * 1024 * 1024 * 1024),
         new("Attachments:MaxPerMessage", "limits", SettingKind.Integer, 1, 50),
         new("Attachments:UserQuota", "limits", SettingKind.Bytes, 0, long.MaxValue),
+        new("Exports:MaxFileBytes", "limits", SettingKind.Bytes, 0, 4L * 1024 * 1024 * 1024),
         new("Attachments:AllowedExtensions", "limits", SettingKind.Extensions),
         new("Messaging:MaxLength", "limits", SettingKind.Integer, 1, 20000),
         new("Messaging:EditWindow", "limits", SettingKind.Duration, 0, (long)TimeSpan.FromDays(7).TotalSeconds),
@@ -175,6 +176,7 @@ internal static class RuntimeSettingsCatalog
         new("Retention:MessageDays", "retention", SettingKind.Integer, 0, 36500),
         new("Retention:ClosedSessionDays", "retention", SettingKind.Integer, 0, 3650),
         new("Retention:DeletedMessageDays", "retention", SettingKind.Integer, 0, 365),
+        new("Exports:AvailableDays", "retention", SettingKind.Integer, 1, 90),
     ];
 
     public static SettingDefinition? Find(string key) => All.FirstOrDefault(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -275,6 +277,8 @@ internal static class RuntimeSettingDefaults
         "Retention:UnconfirmedAccountDays" => (long)new RetentionSettings().UnconfirmedAccountDays,
         "Retention:MessageDays" => (long)new RetentionSettings().MessageDays,
         "Retention:ClosedSessionDays" => (long)new RetentionSettings().ClosedSessionDays,
+        "Exports:AvailableDays" => (long)new Application.Exports.ExportSettings().AvailableDays,
+        "Exports:MaxFileBytes" => new Application.Exports.ExportSettings().MaxFileBytes,
         "Retention:DeletedMessageDays" => (long)new RetentionSettings().DeletedMessageDays,
         _ => null,
     };

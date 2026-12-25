@@ -278,6 +278,8 @@
         "Retention_UnconfirmedAccountDays": "Eliminar cuentas nunca confirmadas después de (días, 0 = nunca)",
         "Retention_MessageDays": "Eliminar mensajes y sus archivos con más de (días, 0 = conservar siempre)",
         "Retention_DeletedMessageDays": "Los mensajes eliminados se pueden restaurar durante (días, 0 = borrar al momento)",
+        "Exports_AvailableDays": "Las exportaciones se pueden descargar durante (días)",
+        "Exports_MaxFileBytes": "Archivos adjuntos en una exportación",
         "Retention_ClosedSessionDays": "Eliminar sesiones cerradas o caducadas tras (días, 0 = conservar)",
         "Search_Enabled": "Búsqueda de mensajes",
         "Notifications_EmailEnabled": "Notificaciones por correo",
@@ -578,6 +580,7 @@
         "all": "Acción: todas",
         "auth": "Acceso y cuentas",
         "contacts": "Contactos",
+        "conversation": "Conversaciones",
         "admin_user": "Administración de usuarios",
         "admin_organization": "Administración de organizaciones",
         "organization": "Organizaciones",
@@ -620,6 +623,7 @@
         "admin_demo_data_populated": "Datos de demostración cargados",
         "admin_demo_data_cleared": "Datos de demostración borrados",
         "retention_applied": "Retención aplicada",
+        "conversation_exported": "Conversación exportada",
         "admin_branding_key_added": "Clave de marca añadida",
         "admin_branding_key_removed": "Clave de marca quitada"
       }

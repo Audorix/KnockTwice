@@ -642,6 +642,26 @@ See the [Phase 78 record](releases/phase-78-restore-window.md).
 
 **Consequences:** "Deleted" now means hidden from everyone at once and erased after the window. Privacy notices should say so. Kept files take up storage and count towards their owner's quota until they are erased; "Delete for good" frees the space at once. Storage migrations copy kept files too.
 
+### ADR-043: Conversation exports that expire
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 79.
+
+**Context:** People need a copy of a conversation for their records or to hand over. An export takes messages out of the reach of permissions, deletion and retention, so it needs its own limits.
+
+**Decision:**
+
+- *Who.* Whoever manages the conversation: owners and administrators of a group or channel, either person in a direct chat, and support staff who take part in a website conversation and may manage it. Never guests or website visitors.
+- *What.* A ZIP with JSON, a readable HTML page and, if chosen, the attached files up to a total size. It holds what that person can read themselves; deleted messages appear only as deleted.
+- *Visible.* Everyone in the conversation sees an entry in the history, and the audit log records it. Both are written when the export is requested, so a failed export is visible too.
+- *Expiry.* 7 days from when it is ready; installation administrators choose 1 to 90 days. There is no "for ever". The end is worked out from the current setting. After it the download is refused, and a job erases the content.
+- *Private to its creator.* Nobody else can download it, not even other managers. Each download checks access to the conversation again.
+- *Built in the background.* A worker claims a request with a lease, reads the history in pages and writes through temporary files. The result goes to the attachment storage, but is not an attachment: it has its own table and never appears in galleries, search or quotas.
+- *Safe to open.* Text is encoded, the page has no scripts and blocks outside content, and file names are cleaned so that unpacking cannot write outside the folder.
+
+See the [Phase 79 record](releases/phase-79-conversation-exports.md).
+
+**Consequences:** A message deleted after an export was made stays in that export until it expires, and in downloaded copies for good. Privacy notices should mention exports. Exports need storage and temporary disk space beyond the quotas. The JSON format has a version number; the importer planned for Phase 80 can build on it.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

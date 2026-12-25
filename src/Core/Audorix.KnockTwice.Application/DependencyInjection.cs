@@ -46,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<Messaging.MessagingService>();
         services.AddScoped<Attachments.AttachmentService>();
         services.AddScoped<Attachments.StorageMigrationService>();
+        services.AddScoped<Exports.ConversationExportService>();
+        services.AddScoped<Exports.ConversationExportBuilder>();
         services.AddScoped<Translation.MessageTranslationService>();
         services.AddSingleton<PrivateChats.PrivateChatRegistry>();
         services.AddScoped<PrivateChats.PrivateChatService>();

@@ -78,6 +78,8 @@ internal sealed class EfAccountErasure(ChatXDbContext db, Application.Attachment
             await db.TeamMembers.Where(t => t.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.WidgetResponders.Where(r => r.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.DeletedMessages.Where(d => d.DeletedByUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            // Phase 79: nobody can download the person's exports any more; the export job erases them.
+            await db.ConversationExports.Where(e => e.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(e => e.KeptFromTicks, 0L), cancellationToken).ConfigureAwait(false);
             await db.SavedMessages.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.SavedSearches.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.MessageDrafts.Where(d => d.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
@@ -171,11 +173,18 @@ internal sealed class EfOrganizationRemoval(ChatXDbContext db) : Application.Org
             c.Id, c.LastSequence, participants.Where(p => p.ConversationId == c.Id).Select(p => p.UserId).ToList())).ToList();
     }
 
-    public async Task<IReadOnlyList<string>> ListAttachmentKeysAsync(Guid organizationId, CancellationToken cancellationToken) =>
-        await (from a in db.Attachments.AsNoTracking()
-               join c in db.Conversations.AsNoTracking() on a.ConversationId equals c.Id
-               where c.OrganizationId == organizationId && !a.ContentRemoved
-               select a.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+    public async Task<IReadOnlyList<string>> ListAttachmentKeysAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var files = await (from a in db.Attachments.AsNoTracking()
+                           join c in db.Conversations.AsNoTracking() on a.ConversationId equals c.Id
+                           where c.OrganizationId == organizationId && !a.ContentRemoved
+                           select a.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var exports = await (from e in db.ConversationExports.AsNoTracking()
+                             join c in db.Conversations.AsNoTracking() on e.ConversationId equals c.Id
+                             where c.OrganizationId == organizationId && e.StorageProvider != null
+                             select e.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. files, .. exports];
+    }
 
     public async Task<IReadOnlyList<Guid>> ListVisitorUserIdsAsync(Guid organizationId, CancellationToken cancellationToken) =>
         await (from v in db.Visitors.AsNoTracking()

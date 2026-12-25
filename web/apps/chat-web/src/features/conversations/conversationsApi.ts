@@ -3,6 +3,9 @@ import type {
   ConversationDetailResponse,
   ConversationEntryResponse,
   ConversationHistoryResponse,
+  ConversationExportResponse,
+  ConversationExportsResponse,
+  CreateExportRequest,
   DeletedMessagesResponse,
   ConversationListPageResponse,
   ConversationReadResponse,
@@ -17,7 +20,7 @@ import type {
   ReactionResponse,
   ThreadResponse,
 } from '../../shared/api/contracts';
-import { getJson, sendJson } from '../../shared/api/httpClient';
+import { apiUrl, getJson, sendJson } from '../../shared/api/httpClient';
 
 /** Typed calls to /api/v1/conversations. */
 
@@ -230,6 +233,22 @@ export async function restoreMessage(conversationId: string, messageId: string):
 /** Erases a deleted message before its restore window ends. */
 export const eraseDeletedMessage = (conversationId: string, messageId: string) =>
   sendJson('DELETE', `${base(conversationId)}/deleted-messages/${encodeURIComponent(messageId)}`);
+
+// ---- Exports (Phase 79) ----
+
+const exportsPath = (conversationId: string) => `${base(conversationId)}/exports`;
+
+export async function listExports(conversationId: string): Promise<ConversationExportsResponse> {
+  return (await getJson<ConversationExportsResponse>(exportsPath(conversationId))).body!;
+}
+
+export const requestExport = (conversationId: string, request: CreateExportRequest) =>
+  sendJson<ConversationExportResponse>('POST', exportsPath(conversationId), request);
+
+export const deleteExport = (conversationId: string, exportId: string) => sendJson('DELETE', `${exportsPath(conversationId)}/${encodeURIComponent(exportId)}`);
+
+/** The browser downloads it with the session cookie. */
+export const exportUrl = (conversationId: string, exportId: string) => apiUrl(`${exportsPath(conversationId)}/${encodeURIComponent(exportId)}/content`);
 
 /** ADR-023 delivery acknowledgement for this device. */
 export const markDelivered = (conversationId: string, sequence: number) => sendJson('POST', `${base(conversationId)}/delivered`, { sequence });

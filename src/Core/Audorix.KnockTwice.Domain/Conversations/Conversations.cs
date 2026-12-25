@@ -103,6 +103,9 @@ public enum ConversationEventKind
 
     /// <summary>Phase 76: a partner room has a new host (the subject).</summary>
     HostChanged = 14,
+
+    /// <summary>Phase 79: someone exported the conversation.</summary>
+    Exported = 15,
 }
 
 #pragma warning disable CA1711 // "Permission" is the domain term, as for OrganizationPermission.

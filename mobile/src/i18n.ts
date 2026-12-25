@@ -334,6 +334,8 @@ export function describeEntry(entry: EntryForText, type: ConversationSummaryResp
       return fill(entry.text === 'access_expired' ? 'accessExpired' : 'memberLeft', { actor });
     case 'host_changed':
       return fill('hostChanged', { actor, subject });
+    case 'exported':
+      return fill('exported', { actor });
     case 'renamed':
       return fill('renamed', { actor, title });
     case 'description_changed':

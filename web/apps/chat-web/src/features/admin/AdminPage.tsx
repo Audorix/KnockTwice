@@ -1189,14 +1189,14 @@ const settingSections: Record<SettingGroup, { key: string; icon: NavIconName; se
     {
       key: 'attachments',
       icon: 'clip',
-      settings: ['Attachments:MaxFileSize', 'Attachments:MaxPerMessage', 'Attachments:UserQuota', 'Conversations:MaxGroupParticipants', 'Attachments:AllowedExtensions'],
+      settings: ['Attachments:MaxFileSize', 'Attachments:MaxPerMessage', 'Attachments:UserQuota', 'Exports:MaxFileBytes', 'Conversations:MaxGroupParticipants', 'Attachments:AllowedExtensions'],
     },
     { key: 'privateChats', icon: 'lock', settings: ['PrivateChats:MaxFileSize', 'PrivateChats:MaxBytesPerChat'] },
   ],
   localization: [{ key: 'languages', icon: 'globe', settings: ['Localization:DefaultLanguage', 'Localization:SupportedLanguages'] }],
   audit: [{ key: 'audit', icon: 'list', settings: ['Audit:RetentionDays'] }],
   retention: [
-    { key: 'retention', icon: 'clock', settings: ['Retention:MessageDays', 'Retention:DeletedMessageDays', 'Retention:ClosedSessionDays', 'Retention:UnconfirmedAccountDays', 'Retention:VisitorInactiveDays'] },
+    { key: 'retention', icon: 'clock', settings: ['Retention:MessageDays', 'Retention:DeletedMessageDays', 'Exports:AvailableDays', 'Retention:ClosedSessionDays', 'Retention:UnconfirmedAccountDays', 'Retention:VisitorInactiveDays'] },
   ],
 };
 
@@ -2118,7 +2118,7 @@ function ProviderForm({ group, canManage, lastTest, onTested, onSaved }: {
 
 // ---- Audit -----------------------------------------------------------------------------------
 
-const auditCategories = ['', 'auth.', 'contacts.', 'admin.user.', 'admin.organization.', 'organization.', 'admin.settings.', 'admin.provider.', 'admin.demo_data.', 'admin.search.', 'retention.'] as const;
+const auditCategories = ['', 'auth.', 'contacts.', 'conversation.', 'admin.user.', 'admin.organization.', 'organization.', 'admin.settings.', 'admin.provider.', 'admin.demo_data.', 'admin.search.', 'retention.'] as const;
 
 /** "admin.user.disabled" → "User disabled"; translated where a text exists. */
 function auditTitle(action: string, t: TFunction): string {

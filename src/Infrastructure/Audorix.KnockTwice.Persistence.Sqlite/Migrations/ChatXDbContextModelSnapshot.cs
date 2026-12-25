@@ -906,6 +906,119 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ConversationExport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<long>("AvailableTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("available_ticks");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<int>("FileCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("file_count");
+
+                    b.Property<long?>("FromTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("from_ticks");
+
+                    b.Property<bool>("IncludeFiles")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("include_files");
+
+                    b.Property<long>("KeptFromTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("kept_from_ticks");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("language");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lease_token");
+
+                    b.Property<int>("MessageCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("message_count");
+
+                    b.Property<long>("RequestedTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("requested_ticks");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("size");
+
+                    b.Property<int>("SkippedFileCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("skipped_file_count");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("storage_key");
+
+                    b.Property<string>("StorageProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("storage_provider");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("time_zone");
+
+                    b.Property<long?>("ToTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("to_ticks");
+
+                    b.Property<long>("UpToSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("up_to_sequence");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conversation_exports");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_conversation_exports_conversation_id");
+
+                    b.HasIndex("KeptFromTicks")
+                        .HasDatabaseName("ix_conversation_exports_kept_from_ticks");
+
+                    b.HasIndex("Status", "AvailableTicks")
+                        .HasDatabaseName("ix_conversation_exports_status_available_ticks");
+
+                    b.HasIndex("UserId", "RequestedTicks")
+                        .HasDatabaseName("ix_conversation_exports_user_id_requested_ticks");
+
+                    b.ToTable("conversation_exports", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ConversationParticipant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3855,6 +3968,23 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasPrincipalKey("ConversationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_conversation_events_conversation_events_conversation_id_reply_to_entry_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ConversationExport", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversation_exports_conversations_conversation_id");
+
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversation_exports_users_user_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ConversationParticipant", b =>

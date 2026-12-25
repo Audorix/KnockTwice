@@ -16,6 +16,7 @@ import type {
   UserSummary,
 } from '../../shared/api/contracts';
 import { mentionCandidates, useMentionAutocomplete } from './mentions';
+import { ExportDialog } from './ExportDialog';
 import { ForwardDialog, MessageMenu, DeletedMessagesDialog, PinsPanel, type MessageTools } from './messageTools';
 import { SharedFiles } from './SharedFiles';
 import { useFormatting } from './formatting';
@@ -226,6 +227,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   // Phase 78: what this person deleted here and can still restore.
   const [deletedMessages, setDeletedMessages] = useState<DeletedMessagesResponse | null>(null);
   const [showDeleted, setShowDeleted] = useState(false);
+  const [showExports, setShowExports] = useState(false);
   const loadDeleted = useCallback(() => {
     api.listDeletedMessages(conversationId).then(setDeletedMessages, () => undefined);
   }, [conversationId]);
@@ -799,6 +801,8 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   // Phase 16: reactions and threads everywhere except website chats.
   const canReact = !isWebsite;
   // Phase 18 (owner decision): either person pins in direct conversations, managers in groups and channels.
+  // Website conversations: the server knows who may manage them, and the dialog says so.
+  const canExport = c.type === 'direct' || isWebsite || canModerate;
   const canPin = !isWebsite && (c.type === 'direct' || canModerate);
   const toolsFor = (entry: ConversationEntryResponse) => ({
     canPin,
@@ -851,6 +855,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   return (
     <section className="cx-card cx-conversation-view" aria-labelledby="conversation-title">
       {confirmDialog}
+      {showExports && <ExportDialog conversationId={conversationId} onClose={() => setShowExports(false)} />}
       {showDeleted && deletedMessages && (
         <DeletedMessagesDialog
           items={deletedMessages.items}
@@ -942,6 +947,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
             archived={!!c.personallyArchived}
             deletedCount={deletedMessages?.items.length ?? 0}
             onShowDeleted={() => setShowDeleted(true)}
+            onExport={canExport ? () => setShowExports(true) : undefined}
             isChannel={isChannel}
             onToggleArchived={isWebsite ? undefined : () => void setArchived(!c.personallyArchived)}
             privateWith={
@@ -1364,12 +1370,14 @@ function ParticipantStack({ participants }: { participants: UserSummary[] }) {
  * The conversation's "…" menu: pin or unpin it in your list, and start a private chat. A private
  * chat is always between two people, so in a group or channel it first asks with whom.
  */
-function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
+function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, onExport, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
   pinned: boolean;
   onTogglePin: () => void;
   /** Messages this person deleted and can still restore (Phase 78). */
   deletedCount: number;
   onShowDeleted: () => void;
+  /** Phase 79: left out for people who may not export. */
+  onExport: (() => void) | undefined;
   archived: boolean;
   isChannel: boolean;
   /** Left out for website conversations, which are closed in the support inbox. */
@@ -1415,6 +1423,12 @@ function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, ar
             <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onShowDeleted(); }}>
               <NavIcon name="trash" size={18} />
               {t('restore.menu', { count: deletedCount })}
+            </button>
+          )}
+          {onExport && (
+            <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onExport(); }}>
+              <NavIcon name="download" size={18} />
+              {t('exports.menu')}
             </button>
           )}
           {privateWith.length > 0 && (

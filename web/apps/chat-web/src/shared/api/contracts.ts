@@ -341,7 +341,8 @@ export type ConversationEntryKind =
   | 'visibility_changed'
   | 'archived'
   | 'pinned'
-  | 'host_changed';
+  | 'host_changed'
+  | 'exported';
 
 export interface ConversationEntryResponse {
   id: string;
@@ -590,6 +591,38 @@ export interface DeletedMessageResponse {
   createdAtUtc: string;
   deletedAtUtc: string;
   restorableUntilUtc: string;
+}
+
+/** Phase 79: one of your exports of a conversation. */
+export interface ConversationExportResponse {
+  id: string;
+  status: 'pending' | 'running' | 'ready' | 'failed';
+  from: string | null;
+  /** First moment no longer included. */
+  to: string | null;
+  includeFiles: boolean;
+  size: number;
+  messages: number;
+  files: number;
+  /** Files left out: over the size limit or no longer available. */
+  skippedFiles: number;
+  requestedAtUtc: string;
+  expiresAtUtc: string | null;
+}
+
+export interface ConversationExportsResponse {
+  canExport: boolean;
+  availableDays: number;
+  maxFileBytes: number;
+  items: ConversationExportResponse[];
+}
+
+export interface CreateExportRequest {
+  from: string | null;
+  to: string | null;
+  includeFiles: boolean;
+  timeZone: string;
+  language: string;
 }
 
 export interface DeletedMessagesResponse {

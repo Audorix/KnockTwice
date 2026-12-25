@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IUserDirectory, EfUserDirectory>();
         services.AddScoped<Application.Realtime.IPresenceAudience, EfPresenceAudience>();
         services.AddScoped<Application.Conversations.IConversationStore, EfConversationStore>();
+        services.AddScoped<Application.Exports.IConversationExportStore, EfConversationExportStore>();
         services.AddScoped<Application.Planning.IPlanningStore, EfPlanningStore>();
         services.AddScoped<Application.Search.ISavedSearchStore, EfSavedSearchStore>();
         services.AddScoped<Application.Realtime.IChangeFeedStore, EfChangeFeedStore>();

@@ -181,6 +181,24 @@ public sealed record SendMessageRequest(
 
 public sealed record EditMessageRequest(string? Body);
 
+/// <summary>Phase 79: asks for a copy of a conversation.</summary>
+/// <param name="From">First moment included; null = from the start (or the caller's join).</param>
+/// <param name="To">First moment no longer included; null = up to now.</param>
+/// <param name="TimeZone">IANA name for the times on the readable page; default UTC.</param>
+/// <param name="Language">Language of the readable page, <c>en</c> or <c>es</c>.</param>
+public sealed record CreateExportRequest(DateTimeOffset? From, DateTimeOffset? To, bool IncludeFiles, string? TimeZone, string? Language);
+
+/// <param name="CanExport">Whether the caller may export this conversation.</param>
+/// <param name="Items">The caller's own exports of this conversation, newest first.</param>
+public sealed record ConversationExportsResponse(bool CanExport, int AvailableDays, long MaxFileBytes, IReadOnlyList<ConversationExportResponse> Items);
+
+/// <param name="Status"><c>pending</c>, <c>running</c>, <c>ready</c> or <c>failed</c>.</param>
+/// <param name="SkippedFiles">Files left out: over the size limit or no longer available.</param>
+/// <param name="ExpiresAtUtc">When it is erased; null until it is finished.</param>
+public sealed record ConversationExportResponse(
+    Guid Id, string Status, DateTimeOffset? From, DateTimeOffset? To, bool IncludeFiles, long Size, int Messages, int Files, int SkippedFiles,
+    DateTimeOffset RequestedAtUtc, DateTimeOffset? ExpiresAtUtc);
+
 /// <summary>Phase 78: what the caller deleted in a conversation and can still restore, newest first.</summary>
 /// <param name="WindowDays">How long deleted messages can be restored; 0 when they are erased at once.</param>
 public sealed record DeletedMessagesResponse(int WindowDays, IReadOnlyList<DeletedMessageResponse> Items);

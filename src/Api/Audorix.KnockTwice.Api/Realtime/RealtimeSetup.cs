@@ -29,6 +29,7 @@ internal static class RealtimeSetup
         services.AddHostedService<RealtimeMaintenanceService>();
         services.AddHostedService<OutboxDispatcherService>();
         services.AddHostedService<AttachmentCleanupService>();
+        services.AddHostedService<Exports.ConversationExportWorker>();
         services.AddHostedService<PrivateChatMaintenanceService>();
         services.AddHostedService<GuestAccessService>();
         return services;

@@ -398,6 +398,8 @@ settings.
 | `Retention:MessageDays` | `0` (off) | Messages older than this many days are deleted with their attachment files (file content first; a message whose file cannot be removed waits for the next run). Replies keep their own text and lose the quote. Other history entries (joins, renames) stay. 0–36500. |
 | `Retention:ClosedSessionDays` | `30` | Phase 21: sign-in sessions that expired or were signed out more than this many days ago are deleted, with the push subscriptions of those browsers. 0 = keep. 0–3650. |
 | `Retention:DeletedMessageDays` | `30` | Phase 78: a deleted message can be restored by the person who deleted it for this many days; its text and files are kept until then and erased within minutes afterwards. 0 erases at once. A lower value also applies to messages already deleted. 0–365. |
+| `Exports:AvailableDays` | `7` | Phase 79: a finished conversation export can be downloaded for this many days (1–90), then it is erased. A lower value also applies to existing exports. |
+| `Exports:MaxFileBytes` | `1073741824` | Phase 79: total size of the attached files in one export, at most 4 GB; files beyond it are listed but left out. |
 
 ## Several API instances (Phase 21)
 

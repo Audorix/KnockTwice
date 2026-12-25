@@ -144,6 +144,12 @@ public static class ChatXApiComposition
         services.AddSingleton<IValidateOptions<Application.Administration.RetentionSettings>, Identity.DelegatingValidator<Application.Administration.RetentionSettings>>(
             _ => new Identity.DelegatingValidator<Application.Administration.RetentionSettings>(s => s.Validate()));
 
+        services.AddOptions<Application.Exports.ExportSettings>()
+            .BindConfiguration(Application.Exports.ExportSettings.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<Application.Exports.ExportSettings>, Identity.DelegatingValidator<Application.Exports.ExportSettings>>(
+            _ => new Identity.DelegatingValidator<Application.Exports.ExportSettings>(s => s.Validate()));
+
         services.AddOptions<Application.Search.SearchSettings>()
             .BindConfiguration(Application.Search.SearchSettings.SectionName)
             .ValidateOnStart();

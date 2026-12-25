@@ -278,6 +278,8 @@
         "Retention_UnconfirmedAccountDays": "Delete accounts never confirmed after (days, 0 = never)",
         "Retention_MessageDays": "Delete messages and their files older than (days, 0 = keep for ever)",
         "Retention_DeletedMessageDays": "Deleted messages can be restored for (days, 0 = erase at once)",
+        "Exports_AvailableDays": "Exports can be downloaded for (days)",
+        "Exports_MaxFileBytes": "Attached files in one export",
         "Retention_ClosedSessionDays": "Delete signed-out and expired sign-in sessions after (days, 0 = keep)",
         "Search_Enabled": "Message search",
         "Notifications_EmailEnabled": "Email notifications",
@@ -578,6 +580,7 @@
         "all": "Action: All",
         "auth": "Sign-in & accounts",
         "contacts": "Contacts",
+        "conversation": "Conversations",
         "admin_user": "User administration",
         "admin_organization": "Organization administration",
         "organization": "Organizations",
@@ -620,6 +623,7 @@
         "admin_demo_data_populated": "Demo data populated",
         "admin_demo_data_cleared": "Demo data cleared",
         "retention_applied": "Retention applied",
+        "conversation_exported": "Conversation exported",
         "admin_branding_key_added": "Branding key added",
         "admin_branding_key_removed": "Branding key removed"
       }

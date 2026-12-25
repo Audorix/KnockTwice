@@ -23,5 +23,6 @@ describe('describeEntry', () => {
     expect(describeEntry({ kind: 'member_left', actor: null, subject: null, text: null, replyTo: null }, 'group', 'es')).toMatch(/^Alguien /);
     expect(describeEntry({ kind: 'member_left', actor: ana, subject: null, text: 'access_expired', replyTo: null }, 'channel', 'en')).toBe('Ana’s access as a guest ended');
     expect(describeEntry({ kind: 'host_changed', actor: ana, subject: { id: 'u2', displayName: 'Ben' } as never, text: null, replyTo: null }, 'channel', 'en')).toBe('Ana made Ben the host of this room');
+    expect(describeEntry({ kind: 'exported', actor: ana, subject: null, text: null, replyTo: null }, 'group', 'es')).toBe('Ana exportó esta conversación');
   });
 });

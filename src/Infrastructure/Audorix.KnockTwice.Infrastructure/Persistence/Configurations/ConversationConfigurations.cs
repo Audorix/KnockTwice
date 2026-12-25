@@ -194,6 +194,28 @@ internal sealed class MessageMentionConfiguration : IEntityTypeConfiguration<Mes
     }
 }
 
+/// <summary>Phase 79: exports. Their content is erased before the conversation goes (organization and demo data removal list the keys).</summary>
+internal sealed class ConversationExportConfiguration : IEntityTypeConfiguration<ConversationExport>
+{
+    public void Configure(EntityTypeBuilder<ConversationExport> builder)
+    {
+        builder.ToTable("conversation_exports");
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Property(e => e.TimeZone).HasMaxLength(ConversationExport.TimeZoneMaxLength);
+        builder.Property(e => e.Language).HasMaxLength(8);
+        builder.Property(e => e.StorageKey).HasMaxLength(200);
+        builder.Property(e => e.StorageProvider).HasMaxLength(32);
+        builder.Ignore(e => e.RequestedAtUtc);
+        builder.Ignore(e => e.IsUnfinished);
+        builder.HasIndex(e => new { e.UserId, e.RequestedTicks });
+        builder.HasIndex(e => new { e.Status, e.AvailableTicks });
+        builder.HasIndex(e => e.KeptFromTicks);
+        builder.HasOne<Conversation>().WithMany().HasForeignKey(e => e.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ChatXUser>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>Phase 78: the kept text goes with its message, including when that is purged.</summary>
 internal sealed class DeletedMessageConfiguration : IEntityTypeConfiguration<DeletedMessage>
 {

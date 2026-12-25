@@ -37,6 +37,7 @@ internal static class V1Endpoints
         group.MapOrganizationEndpoints();
         group.MapConversationEndpoints();
         group.MapAttachmentEndpoints();
+        group.MapExportEndpoints();
         group.MapPrivateChatEndpoints();
         group.MapAdminEndpoints();
         group.MapBusinessEndpoints();

@@ -90,6 +90,14 @@ brings one back and publishes `MessageUpdated`; `DELETE
 /api/v1/conversations/{id}/deleted-messages/{messageId}` erases it for good. All other cases answer
 `404 message_not_restorable`. `windowDays` is 0 when deleted messages are erased at once.
 
+People who manage a conversation can export it (Phase 79). `POST /api/v1/conversations/{id}/exports`
+with `{ from?, to?, includeFiles, timeZone?, language? }` (`to` is not included in the period) answers
+`202` and adds an `exported` entry to the history. `GET /api/v1/conversations/{id}/exports` lists the
+caller's own exports: `{ canExport, availableDays, maxFileBytes, items: [{ id, status, from, to,
+includeFiles, size, messages, files, skippedFiles, requestedAtUtc, expiresAtUtc }] }`, with `status`
+`pending`, `running`, `ready` or `failed`. `GET …/exports/{exportId}/content` downloads the ZIP
+(`409 export_not_ready` before that) and `DELETE …/exports/{exportId}` erases it.
+
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
 nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before

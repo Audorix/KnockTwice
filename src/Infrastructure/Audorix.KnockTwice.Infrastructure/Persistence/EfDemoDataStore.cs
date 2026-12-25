@@ -582,13 +582,16 @@ internal sealed partial class EfDemoDataStore(ChatXDbContext db, Application.Wid
         var files = await db.Attachments
             .Where(a => !a.ContentRemoved && (conversations.Contains(a.ConversationId) || users.Contains(a.OwnerUserId)))
             .Select(a => a.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var exports = await db.ConversationExports
+            .Where(e => e.StorageProvider != null && (conversations.Contains(e.ConversationId) || users.Contains(e.UserId)))
+            .Select(e => e.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
         // Demo people's profile photos go with them, and so do the pictures of removed organizations.
         var photos = await db.UserProfiles.Where(p => p.PhotoKey != null && users.Contains(p.UserId))
             .Select(p => p.PhotoKey!).ToListAsync(cancellationToken).ConfigureAwait(false);
         var (_, organizations, _) = Scope();
         var organizationImages = await db.Organizations.Where(o => organizations.Contains(o.Id) && (o.PhotoKey != null || o.BannerKey != null))
             .Select(o => new { o.PhotoKey, o.BannerKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. files, .. photos, .. organizationImages.SelectMany(o => new[] { o.PhotoKey, o.BannerKey }).OfType<string>()];
+        return [.. files, .. exports, .. photos, .. organizationImages.SelectMany(o => new[] { o.PhotoKey, o.BannerKey }).OfType<string>()];
     }
 
     /// <summary>
