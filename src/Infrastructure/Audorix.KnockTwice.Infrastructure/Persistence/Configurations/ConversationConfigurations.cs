@@ -277,6 +277,8 @@ internal sealed class DeletedMessageConfiguration : IEntityTypeConfiguration<Del
         builder.HasKey(d => d.EntryId);
         builder.Property(d => d.EntryId).ValueGeneratedNever();
         builder.Ignore(d => d.DeletedAtUtc);
+        builder.Property(d => d.DocumentsJson).HasColumnName("documents");
+        builder.Ignore(d => d.Documents);
         builder.HasIndex(d => d.DeletedTicks).HasDatabaseName("ix_deleted_messages_ticks");
         builder.HasIndex(d => new { d.ConversationId, d.DeletedByUserId, d.DeletedTicks }).HasDatabaseName("ix_deleted_messages_person");
         builder.HasOne<ConversationEvent>().WithMany()
@@ -438,6 +440,8 @@ internal sealed class ConversationEventConfiguration : IEntityTypeConfiguration<
         builder.Property(e => e.ClientMessageId).HasMaxLength(ConversationEvent.ClientMessageIdMaxLength);
         builder.Property(e => e.Version).HasDefaultValue(1);
         builder.Property(e => e.ImportedFrom).HasMaxLength(ConversationEvent.ImportedFromMaxLength);
+        builder.Property(e => e.DocumentsJson).HasColumnName("documents");
+        builder.Ignore(e => e.Documents);
         builder.Ignore(e => e.IsMessage);
         builder.Ignore(e => e.IsDeleted);
         builder.Ignore(e => e.IsThreadReply);

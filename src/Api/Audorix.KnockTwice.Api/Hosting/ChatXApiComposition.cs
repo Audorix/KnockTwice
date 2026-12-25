@@ -150,6 +150,12 @@ public static class ChatXApiComposition
         services.AddSingleton<IValidateOptions<Application.Exports.ExportSettings>, Identity.DelegatingValidator<Application.Exports.ExportSettings>>(
             _ => new Identity.DelegatingValidator<Application.Exports.ExportSettings>(s => s.Validate()));
 
+        services.AddOptions<Application.Drives.MicrosoftDriveSettings>()
+            .BindConfiguration(Application.Drives.MicrosoftDriveSettings.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<Application.Drives.MicrosoftDriveSettings>, Identity.DelegatingValidator<Application.Drives.MicrosoftDriveSettings>>(
+            _ => new Identity.DelegatingValidator<Application.Drives.MicrosoftDriveSettings>(s => s.Validate()));
+
         services.AddOptions<Application.Importing.ImportSettings>()
             .BindConfiguration(Application.Importing.ImportSettings.SectionName)
             .ValidateOnStart();

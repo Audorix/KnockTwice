@@ -175,7 +175,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const title = mentioned
           ? t('notifications.mentionedBy', { name: author })
           : conversation?.type === 'group' ? t('notifications.inGroup', { name: author, group: conversation.title }) : author;
-        const text = toPlainText(event.entry.body) || t('notifications.sentFiles', { count: event.entry.attachments?.length ?? 1 });
+        const text = toPlainText(event.entry.body) || t('notifications.sentFiles', { count: (event.entry.attachments?.length ?? 0) + (event.entry.documents?.length ?? 0) || 1 });
         notify(
           { id: event.eventId, title, body: text, href: `/conversations?id=${encodeURIComponent(event.conversationId)}`, isPrivate: false },
           prefs.current?.notificationPreviews === false ? t('notifications.newMessage') : text,

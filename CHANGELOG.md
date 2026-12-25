@@ -34,6 +34,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Link OneDrive and SharePoint documents (Phase 81).** Once an organization has entered its Microsoft
+  app registration, members connect their own Microsoft account and choose documents to link in its
+  conversations. The message shows name and type. The document stays at Microsoft, and linking gives
+  nobody access to it. Not yet checked with a real Microsoft tenant.
 - **Import from Slack (Phase 80).** Organization owners upload the ZIP file of a Slack workspace, read a
   report of what would be imported and what is left out, and bring in the chosen channels as new
   channels. Authors are matched to members by email address; others keep their old name. Every imported

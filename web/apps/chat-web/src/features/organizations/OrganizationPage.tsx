@@ -20,6 +20,7 @@ import { ImageCropDialog, type ImageCropOptions } from '../media/ImageCropDialog
 import * as api from './organizationsApi';
 import { OrganizationMark, organizationInitials } from './OrganizationMark';
 import { OrganizationDomainsSection } from './OrganizationDomainsSection';
+import { OrganizationDriveSection } from './OrganizationDriveSection';
 import { OrganizationImportsSection } from './OrganizationImportsSection';
 import { OrganizationSsoSection } from './OrganizationSsoSection';
 import { OrganizationAccessSection } from './OrganizationAccessSection';
@@ -286,6 +287,7 @@ function Organization() {
             {canManage && <OrganizationSettingsSection organization={organization} onSaved={setOrganization} />}
             {canManage && <OrganizationDomainsSection organizationId={organization.id} />}
             {canManage && <OrganizationSsoSection organizationId={organization.id} />}
+            {canManage && <OrganizationDriveSection organizationId={organization.id} />}
             {isOwner && <OrganizationImportsSection organizationId={organization.id} workspaces={workspaces} />}
             <section className="cx-card cx-org-leave">
               <div className="min-w-0">

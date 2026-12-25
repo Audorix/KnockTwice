@@ -204,6 +204,7 @@ public sealed class ConversationExportBuilder(
             replyTo = view.ReplyTo is { } r ? new { r.Id, author = r.Author?.DisplayName, r.Excerpt, r.Deleted } : null,
             forwardedFrom = view.ForwardedFrom?.DisplayName,
             e.ImportedFrom,
+            documents = e.DocumentsJson is null ? null : e.Documents.Select(d => new { d.Provider, d.Name, d.ContentType, d.Url }),
             mentions = view.Mentions is { } m ? new { m.UserIds, m.Everyone, m.Here } : null,
             reactions = view.Reactions?.Select(x => new { x.Emoji, people = x.UserIds.Select(id => Person(people.GetValueOrDefault(id), id)) }),
             files = files.Count == 0 ? null : files,

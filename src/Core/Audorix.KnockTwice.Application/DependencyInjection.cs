@@ -50,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<Exports.ConversationExportBuilder>();
         services.AddScoped<Importing.WorkspaceImportService>();
         services.AddScoped<Importing.WorkspaceImporter>();
+        services.AddScoped<Drives.DriveService>();
+        services.AddSingleton<Drives.DriveTokenCache>();
         services.AddScoped<Translation.MessageTranslationService>();
         services.AddSingleton<PrivateChats.PrivateChatRegistry>();
         services.AddScoped<PrivateChats.PrivateChatService>();

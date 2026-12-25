@@ -80,6 +80,7 @@ internal sealed class EfAccountErasure(ChatXDbContext db, Application.Attachment
             await db.DeletedMessages.Where(d => d.DeletedByUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             // Phase 79: nobody can download the person's exports any more; the export job erases them.
             await db.ConversationExports.Where(e => e.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(e => e.KeptFromTicks, 0L), cancellationToken).ConfigureAwait(false);
+            await db.DriveConnections.Where(c => c.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.SavedMessages.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.SavedSearches.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.MessageDrafts.Where(d => d.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

@@ -82,6 +82,10 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Conversations.ConversationExport> ConversationExports => Set<Domain.Conversations.ConversationExport>();
 
+    public DbSet<Domain.Organizations.OrganizationDrive> OrganizationDrives => Set<Domain.Organizations.OrganizationDrive>();
+
+    public DbSet<Domain.Organizations.DriveConnection> DriveConnections => Set<Domain.Organizations.DriveConnection>();
+
     public DbSet<Domain.Conversations.WorkspaceImport> WorkspaceImports => Set<Domain.Conversations.WorkspaceImport>();
 
     public DbSet<Domain.Conversations.ImportedChannel> ImportedChannels => Set<Domain.Conversations.ImportedChannel>();

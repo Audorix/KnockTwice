@@ -87,6 +87,9 @@ public interface IOrganizationStore
 
     Task<TeamMember?> FindTeamMemberAsync(Guid teamId, Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Forgets the person's sign-in to the organization's drive (Phase 81), at once.</summary>
+    Task RemoveDriveConnectionsAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken);
+
     /// <summary>The user's team rows in a workspace (removed when they leave it).</summary>
     Task<IReadOnlyList<TeamMember>> ListTeamMembershipsAsync(Guid workspaceId, Guid userId, CancellationToken cancellationToken);
 
@@ -406,6 +409,7 @@ public sealed class OrganizationService(
 
         var now = time.GetUtcNow();
         target.Revoke(now);
+        await store.RemoveDriveConnectionsAsync(organizationId, targetUserId, cancellationToken).ConfigureAwait(false);
         foreach (var workspaceMembership in await store.ListWorkspaceMembershipsAsync(organizationId, targetUserId, cancellationToken).ConfigureAwait(false))
         {
             workspaceMembership.Revoke(now);
@@ -450,6 +454,7 @@ public sealed class OrganizationService(
 
         var now = time.GetUtcNow();
         target.Revoke(now);
+        await store.RemoveDriveConnectionsAsync(organizationId, targetUserId, cancellationToken).ConfigureAwait(false);
         foreach (var workspaceMembership in await store.ListWorkspaceMembershipsAsync(organizationId, targetUserId, cancellationToken).ConfigureAwait(false))
         {
             workspaceMembership.Revoke(now);

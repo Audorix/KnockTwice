@@ -991,6 +991,25 @@ public sealed class ConversationEvent
         EditedAtUtc = editedAtUtc is { } edited ? Require.Utc(edited) : null;
     }
 
+    // ---- Linked documents (Phase 81) ---------------------------------------------------------
+
+    /// <summary>The documents the message links to, as stored; see <see cref="Documents"/>.</summary>
+    public string? DocumentsJson { get; private set; }
+
+    public IReadOnlyList<LinkedDocument> Documents => LinkedDocument.Read(DocumentsJson);
+
+    public void LinkDocuments(IReadOnlyList<LinkedDocument> documents)
+    {
+        ArgumentNullException.ThrowIfNull(documents);
+        RequireLiveMessage();
+        if (documents.Count > LinkedDocument.MaxPerMessage)
+        {
+            throw new DomainRuleException("too_many_documents", $"A message can link to at most {LinkedDocument.MaxPerMessage} documents.");
+        }
+
+        DocumentsJson = LinkedDocument.Write(documents);
+    }
+
     // ---- Message tools (Phase 18) ------------------------------------------------------------
 
     /// <summary>A forwarded copy: who wrote the original (owner decision: credit, no link back).</summary>
@@ -1121,6 +1140,7 @@ public sealed class ConversationEvent
     {
         RequireLiveMessage();
         Body = null;
+        DocumentsJson = null;
         DeletedAtUtc = Require.Utc(nowUtc);
         DeletedByUserId = Require.Id(byUserId);
         Version++;
@@ -1139,6 +1159,7 @@ public sealed class ConversationEvent
         }
 
         Body = kept.Body;
+        DocumentsJson = kept.DocumentsJson;
         DeletedAtUtc = null;
         DeletedByUserId = null;
         Version++;

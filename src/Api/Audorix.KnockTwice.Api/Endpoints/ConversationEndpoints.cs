@@ -137,7 +137,8 @@ internal static class ConversationEndpoints
         {
             var (message, created) = await messaging.SendAsync(
                 http.User.RequireUserId(), conversationId, request.ClientMessageId, request.Body, request.ReplyToId, ct, request.AttachmentIds,
-                request.ThreadRootId, request.AlsoInConversation, request.MentionUserIds);
+                request.ThreadRootId, request.AlsoInConversation, request.MentionUserIds,
+                documents: request.Documents?.Select(d => new Application.Drives.DocumentReference(d.DriveId, d.ItemId)).ToList());
             var response = ToEntry(message);
             return created
                 ? TypedResults.Created($"/api/v1/conversations/{conversationId}/messages/{response.Id}", response)
@@ -163,7 +164,7 @@ internal static class ConversationEndpoints
                 (await messaging.ListDeletedAsync(http.User.RequireUserId(), conversationId, ct)).Select(d => new DeletedMessageResponse(
                     d.Entry.Entry.Id, d.Entry.Entry.Sequence, d.Entry.Actor is null ? null : ToUser(d.Entry.Actor), d.Body,
                     d.Files.Select(AttachmentEndpoints.ToMessageAttachment).ToList(), d.Entry.Entry.ThreadRootId,
-                    d.Entry.Entry.CreatedAtUtc, d.DeletedAtUtc, d.RestorableUntilUtc)).ToList())))
+                    d.Entry.Entry.CreatedAtUtc, d.DeletedAtUtc, d.RestorableUntilUtc, ToDocuments(d.Documents))).ToList())))
             .WithSummary("What the caller deleted in the conversation and can still restore, newest first (at most 100). Nobody else sees it.");
         conversations.MapDelete("/{conversationId:guid}/deleted-messages/{messageId:guid}", async (
             Guid conversationId, Guid messageId, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
@@ -428,7 +429,11 @@ internal static class ConversationEndpoints
         view.Pinned,
         view.ForwardedFrom is null ? null : ToUser(view.ForwardedFrom),
         view.Saved,
-        view.Entry.ImportedFrom);
+        view.Entry.ImportedFrom,
+        ToDocuments(view.Entry.Documents));
+
+    private static List<LinkedDocumentResponse>? ToDocuments(IReadOnlyList<Domain.Conversations.LinkedDocument> documents) =>
+        documents.Count == 0 ? null : documents.Select(d => new LinkedDocumentResponse(d.Provider, d.Name, d.ContentType, d.Size, d.Url)).ToList();
 
     internal static ReactionResponse ToReaction(ReactionView view) => new(view.Emoji, view.UserIds.Count, view.UserIds);
 

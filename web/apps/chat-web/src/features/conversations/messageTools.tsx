@@ -407,7 +407,7 @@ export function DeletedMessagesDialog({ items, language, onRestore, onErase, onC
                   {item.author?.displayName ?? t('conversations.someone')} · {new Date(item.createdAtUtc).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
                 </p>
                 {item.body && <p className="cx-deleted-text mb-1">{toPlainText(item.body)}</p>}
-                {item.attachments.length > 0 && <p className="cx-meta mb-1">{item.attachments.map((f) => f.fileName).join(', ')}</p>}
+                {(item.attachments.length > 0 || !!item.documents?.length) && <p className="cx-meta mb-1">{[...item.attachments.map((f) => f.fileName), ...(item.documents ?? []).map((d) => d.name)].join(', ')}</p>}
                 <div className="d-flex flex-wrap gap-2 align-items-center">
                   <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy} onClick={() => void run(() => onRestore(item.id))}>
                     {t('restore.action')}

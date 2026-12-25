@@ -105,7 +105,12 @@ public sealed record ConversationEntryResponse(
     bool Pinned = false,
     UserSummaryResponse? ForwardedFrom = null,
     bool? Saved = null,
-    string? ImportedFrom = null);
+    string? ImportedFrom = null,
+    IReadOnlyList<LinkedDocumentResponse>? Documents = null);
+
+/// <summary>A document on a company drive (Phase 81): name and type as they were when it was linked. Opening it needs the reader's own access there.</summary>
+/// <param name="Provider"><c>microsoft</c>.</param>
+public sealed record LinkedDocumentResponse(string Provider, string Name, string? ContentType, long? Size, string Url);
 
 /// <summary>A pinned message (Phase 18).</summary>
 public sealed record PinnedMessageResponse(ConversationEntryResponse Entry, UserSummaryResponse? PinnedBy, DateTimeOffset PinnedAtUtc);
@@ -179,7 +184,10 @@ public sealed record ReplyPreviewResponse(Guid Id, long Sequence, UserSummaryRes
 /// <param name="MentionUserIds">Phase 17: participants the message mentions by name (the text should contain their <c>@Name</c>). <c>@everyone</c> and <c>@here</c> are read from the text.</param>
 public sealed record SendMessageRequest(
     string? ClientMessageId, string? Body, Guid? ReplyToId, IReadOnlyList<Guid>? AttachmentIds = null, Guid? ThreadRootId = null, bool AlsoInConversation = false,
-    IReadOnlyList<Guid>? MentionUserIds = null);
+    IReadOnlyList<Guid>? MentionUserIds = null, IReadOnlyList<DocumentReferenceRequest>? Documents = null);
+
+/// <summary>A OneDrive or SharePoint file to link (Phase 81). The server reads its name and address at Microsoft, as the sender.</summary>
+public sealed record DocumentReferenceRequest(string DriveId, string ItemId);
 
 public sealed record EditMessageRequest(string? Body);
 
@@ -208,7 +216,7 @@ public sealed record DeletedMessagesResponse(int WindowDays, IReadOnlyList<Delet
 /// <param name="Attachments">Names only; the files cannot be opened until the message is restored.</param>
 public sealed record DeletedMessageResponse(
     Guid Id, long Sequence, UserSummaryResponse? Author, string Body, IReadOnlyList<Attachments.MessageAttachmentResponse> Attachments, Guid? ThreadRootId,
-    DateTimeOffset CreatedAtUtc, DateTimeOffset DeletedAtUtc, DateTimeOffset RestorableUntilUtc);
+    DateTimeOffset CreatedAtUtc, DateTimeOffset DeletedAtUtc, DateTimeOffset RestorableUntilUtc, IReadOnlyList<LinkedDocumentResponse>? Documents = null);
 
 public sealed record MarkConversationDeliveredRequest(long Sequence);
 

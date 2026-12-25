@@ -1,0 +1,298 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Audorix.KnockTwice.Infrastructure.Persistence;
+using Audorix.KnockTwice.IntegrationTests.Support;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using static Audorix.KnockTwice.IntegrationTests.Support.ApiSession;
+using static Audorix.KnockTwice.IntegrationTests.Support.TestUsers;
+
+namespace Audorix.KnockTwice.IntegrationTests;
+
+/// <summary>Phase 81: linking OneDrive and SharePoint documents, against a simulated Microsoft.</summary>
+public sealed class DriveTests
+{
+    private const string App = "11111111-2222-3333-4444-555555555555";
+
+    public static TheoryData<string> Providers => ["Sqlite", "PostgreSql"];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Members_link_documents_they_can_see_and_nobody_can_forge_one(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        var microsoft = new FakeMicrosoft();
+        await using var api = await StartAsync(db, services: microsoft.Use);
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (eve, eveId) = await SignedInAsync(api, "eve@example.org", "Eve");
+        using var _1 = ana;
+        using var _2 = ben;
+        using var _3 = eve;
+        var organization = await CreateOrganizationAsync(ana, (ben, "ben@example.org"));
+        var drive = $"/api/v1/organizations/{organization}/drive";
+        var group = await GroupAsync(ana, organization, benId);
+
+        // Owners set it up; the secret never comes back and is not stored in the clear.
+        Assert.False((await JsonAsync(await ben.GetAsync(drive))).GetProperty("available").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await SetupAsync(ben, drive)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await eve.GetAsync(drive)).StatusCode);
+        Assert.Equal("drive_tenant_invalid", await ErrorCodeAsync(await SetupAsync(ana, drive, tenant: "common")));
+        var saved = await SetupAsync(ana, drive);
+        var text = await saved.Content.ReadAsStringAsync(Ct);
+        AssertStatus(HttpStatusCode.OK, saved, text);
+        Assert.DoesNotContain("app-secret", text, StringComparison.Ordinal);
+        Assert.EndsWith("/api/v1/drives/microsoft/callback", JsonDocument.Parse(text).RootElement.GetProperty("redirectUri").GetString(), StringComparison.Ordinal);
+
+        Assert.Equal("drive_not_connected", await ErrorCodeAsync(await ana.GetAsync($"{drive}/items")));
+        await ConnectAsync(ana, drive, microsoft);
+        var status = await JsonAsync(await ana.GetAsync(drive));
+        Assert.Equal((true, "ana@contoso.com"), (status.GetProperty("connected").GetBoolean(), status.GetProperty("account").GetString()));
+        Assert.False((await JsonAsync(await ben.GetAsync(drive))).GetProperty("connected").GetBoolean());
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var data = scope.ServiceProvider.GetRequiredService<ChatXDbContext>();
+            Assert.DoesNotContain("app-secret", (await data.OrganizationDrives.SingleAsync(Ct)).ProtectedClientSecret, StringComparison.Ordinal);
+            Assert.DoesNotContain("refresh", (await data.DriveConnections.SingleAsync(Ct)).ProtectedRefreshToken, StringComparison.Ordinal);
+        }
+
+        // Browsing: own files with pages, sites, libraries, search.
+        var first = await JsonAsync(await ana.GetAsync($"{drive}/items"));
+        Assert.Equal(["Plans", "Budget.xlsx"], first.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()));
+        var cursor = first.GetProperty("nextCursor").GetString()!;
+        Assert.DoesNotContain("graph", cursor, StringComparison.OrdinalIgnoreCase);
+        var second = await JsonAsync(await ana.GetAsync($"{drive}/items?cursor={Uri.EscapeDataString(cursor)}"));
+        Assert.Equal("Later.docx", second.GetProperty("items")[0].GetProperty("name").GetString());
+        await ConnectAsync(ben, drive, microsoft);
+        Assert.Contains("cursor_invalid", await (await ben.GetAsync($"{drive}/items?cursor={Uri.EscapeDataString(cursor)}")).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Equal("Marketing", (await JsonAsync(await ana.GetAsync($"{drive}/sites?query=mark"))).GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal("library", (await JsonAsync(await ana.GetAsync($"{drive}/libraries?siteId=contoso.sharepoint.com,1,2"))).GetProperty("items")[0].GetProperty("kind").GetString());
+        await ana.GetAsync($"{drive}/items?driveId=b!lib&query={Uri.EscapeDataString("it's / here")}");
+        Assert.Contains(microsoft.Requests, r => r.Contains("/drives/b%21lib/root/search(q='it%27%27s%20%2F%20here')", StringComparison.Ordinal));
+        Assert.Equal(HttpStatusCode.NotFound, (await ana.GetAsync($"{drive}/items?driveId=..%2F..%2Fme")).StatusCode);
+
+        // Linking: name and address come from Microsoft, not from the request.
+        var path = $"/api/v1/conversations/{group}/messages";
+        var message = await JsonAsync(await ana.PostAsync(path, new { clientMessageId = "d1", body = "", documents = new[] { new { driveId = "b!me", itemId = "F1", name = "Forged", url = "https://evil.example" } } }));
+        var document = message.GetProperty("documents")[0];
+        Assert.Equal(("microsoft", "Budget.xlsx", "https://contoso-my.sharepoint.com/budget"),
+            (document.GetProperty("provider").GetString(), document.GetProperty("name").GetString(), document.GetProperty("url").GetString()));
+        var again = await ana.PostAsync(path, new { clientMessageId = "d1", body = "", documents = new[] { new { driveId = "b!me", itemId = "F1" } } });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal("idempotency_conflict", await ErrorCodeAsync(await ana.PostAsync(path, new { clientMessageId = "d1", body = "", documents = new[] { new { driveId = "b!me", itemId = "F2" } } })));
+        Assert.Equal("drive_item_not_found", await ErrorCodeAsync(await ana.PostAsync(path, new { clientMessageId = "d2", body = "x", documents = new[] { new { driveId = "b!me", itemId = "HIDDEN" } } })));
+        Assert.Contains("document_not_linkable", await (await ana.PostAsync(path, new { clientMessageId = "d3", body = "x", documents = new[] { new { driveId = "b!me", itemId = "D1" } } })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Contains("too_many_documents", await (await ana.PostAsync(path, new { clientMessageId = "d4", body = "x", documents = Enumerable.Range(0, 11).Select(i => new { driveId = "b!me", itemId = $"F{i}" }) })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+
+        // Everyone in the conversation sees it, connected or not. Nothing at Microsoft was changed.
+        Assert.Equal("Budget.xlsx", Documents(await HistoryAsync(ben, group), "d1")!.Value[0].GetProperty("name").GetString());
+        Assert.DoesNotContain(microsoft.Requests, r => r.StartsWith("POST", StringComparison.Ordinal) && !r.Contains("/oauth2/v2.0/token", StringComparison.Ordinal));
+
+        // Company names stay in the company.
+        await BecomeContactsAsync(ana, (await JsonAsync(await ana.GetAsync("/api/v1/users/me"))).GetProperty("id").GetGuid(), eve, eveId);
+        var personal = (await JsonAsync(await ana.PostAsync("/api/v1/conversations/groups", new { title = "Friends", userIds = new[] { eveId } }))).GetProperty("id").GetGuid();
+        Assert.Contains("documents_unavailable", await (await ana.PostAsync($"/api/v1/conversations/{personal}/messages",
+            new { clientMessageId = "p1", body = "x", documents = new[] { new { driveId = "b!me", itemId = "F1" } } })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        var id = message.GetProperty("id").GetGuid();
+        Assert.Contains("forward_documents_unavailable", await (await ana.PostAsync($"{path}/{id}/forward", new { targetConversationId = personal, clientMessageId = "f1" })).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        var other = await GroupAsync(ana, organization, benId);
+        AssertStatus(HttpStatusCode.Created, await ana.PostAsync($"{path}/{id}/forward", new { targetConversationId = other, clientMessageId = "f2" }));
+        Assert.NotNull(Documents(await HistoryAsync(ben, other), "f2"));
+
+        // Deleted and restored with the message.
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"{path}/{id}"));
+        Assert.DoesNotContain("Budget", (await HistoryAsync(ben, group)).GetRawText(), StringComparison.Ordinal);
+        Assert.Contains("Budget.xlsx", await (await ana.GetAsync($"/api/v1/conversations/{group}/deleted-messages")).Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        AssertStatus(HttpStatusCode.OK, await ana.PostAsync($"{path}/{id}/restore"));
+        Assert.NotNull(Documents(await HistoryAsync(ben, group), "d1"));
+
+        // Leaving ends the connection; removing the setup ends all, but links stay.
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"/api/v1/organizations/{organization}/members/{benId}"));
+        Assert.Equal(1, await ConnectionsAsync(api));
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"{drive}/settings"));
+        Assert.Equal(0, await ConnectionsAsync(api));
+        Assert.Equal("drive_not_configured", await ErrorCodeAsync(await ana.GetAsync($"{drive}/items")));
+        Assert.NotNull(Documents(await HistoryAsync(ana, group), "d1"));
+    }
+
+    [Fact]
+    public async Task A_sign_in_counts_only_for_the_browser_and_person_that_started_it()
+    {
+        await using var db = await TestDatabase.CreateAsync("Sqlite");
+        var microsoft = new FakeMicrosoft();
+        await using var api = await StartAsync(db, services: microsoft.Use);
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, _) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana;
+        using var _2 = ben;
+        var organization = await CreateOrganizationAsync(ana, (ben, "ben@example.org"));
+        var drive = $"/api/v1/organizations/{organization}/drive";
+        AssertStatus(HttpStatusCode.OK, await SetupAsync(ana, drive));
+
+        var start = await ana.GetAsync($"{drive}/connect");
+        Assert.Equal(HttpStatusCode.Redirect, start.StatusCode);
+        var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query);
+        Assert.Equal("login.microsoftonline.com", start.Headers.Location.Host);
+        Assert.StartsWith("/contoso.com/", start.Headers.Location.AbsolutePath, StringComparison.Ordinal);
+        Assert.Equal(("S256", App), (query["code_challenge_method"].ToString(), query["client_id"].ToString()));
+        Assert.DoesNotContain("Write", query["scope"].ToString(), StringComparison.Ordinal);
+
+        // Someone else's answer, or one with a wrong state, connects nothing.
+        var callback = $"/api/v1/drives/microsoft/callback?code=c&state={Uri.EscapeDataString(query["state"].ToString())}";
+        Assert.Contains("error=drive_connect_failed", (await ben.GetAsync(callback)).Headers.Location!.Query, StringComparison.Ordinal);
+        Assert.Contains("error=drive_connect_failed", (await ana.GetAsync("/api/v1/drives/microsoft/callback?code=c&state=x")).Headers.Location!.Query, StringComparison.Ordinal);
+        Assert.Contains("error=drive_connect_failed", (await ana.GetAsync(callback)).Headers.Location!.Query, StringComparison.Ordinal); // used up
+        Assert.Contains("error=drive_connect_declined", (await ana.GetAsync("/api/v1/drives/microsoft/callback?error=access_denied")).Headers.Location!.Query, StringComparison.Ordinal);
+        Assert.Equal(0, await ConnectionsAsync(api));
+        await ConnectAsync(ana, drive, microsoft);
+
+        // An expired access token is renewed quietly, with the new refresh token kept.
+        microsoft.Expire();
+        AssertStatus(HttpStatusCode.OK, await ana.GetAsync($"{drive}/items"));
+        microsoft.Expire();
+        AssertStatus(HttpStatusCode.OK, await ana.GetAsync($"{drive}/items"));
+
+        // Busy for a moment: tried again. For long: said so.
+        microsoft.Busy = 1;
+        AssertStatus(HttpStatusCode.OK, await ana.GetAsync($"{drive}/items"));
+        microsoft.Busy = 2;
+        Assert.Equal("drive_busy", await ErrorCodeAsync(await ana.GetAsync($"{drive}/items")));
+        microsoft.Busy = 0;
+
+        // Access withdrawn at Microsoft: connect again.
+        microsoft.Revoked = true;
+        microsoft.Expire();
+        Assert.Equal("drive_not_connected", await ErrorCodeAsync(await ana.GetAsync($"{drive}/items")));
+        Assert.False((await JsonAsync(await ana.GetAsync(drive))).GetProperty("connected").GetBoolean());
+        microsoft.Revoked = false;
+        await ConnectAsync(ana, drive, microsoft);
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"{drive}/connection"));
+        Assert.Equal(0, await ConnectionsAsync(api));
+
+        // Another app: the old connections are useless.
+        await ConnectAsync(ana, drive, microsoft);
+        AssertStatus(HttpStatusCode.OK, await SetupAsync(ana, drive, tenant: "fabrikam.com"));
+        Assert.Equal(0, await ConnectionsAsync(api));
+    }
+
+    private static Task<HttpResponseMessage> SetupAsync(ApiSession session, string drive, string tenant = "contoso.com") =>
+        session.SendAsync(HttpMethod.Put, $"{drive}/settings", new { tenantId = tenant, clientId = App, clientSecret = "app-secret" });
+
+    private static async Task ConnectAsync(ApiSession session, string drive, FakeMicrosoft microsoft)
+    {
+        var start = await session.GetAsync($"{drive}/connect");
+        var query = QueryHelpers.ParseQuery(start.Headers.Location!.Query);
+        microsoft.Challenge = query["code_challenge"].ToString();
+        var done = await session.GetAsync($"/api/v1/drives/microsoft/callback?code=c&state={Uri.EscapeDataString(query["state"].ToString())}");
+        Assert.EndsWith("/drive-connected", done.Headers.Location!.AbsoluteUri, StringComparison.Ordinal);
+    }
+
+    private static async Task<Guid> GroupAsync(ApiSession owner, Guid organization, Guid member) =>
+        (await JsonAsync(await owner.PostAsync("/api/v1/conversations/groups", new { title = "Work", userIds = new[] { member }, organizationId = organization }))).GetProperty("id").GetGuid();
+
+    private static async Task<JsonElement> HistoryAsync(ApiSession session, Guid conversation) =>
+        (await JsonAsync(await session.GetAsync($"/api/v1/conversations/{conversation}/history"))).GetProperty("items");
+
+    private static JsonElement? Documents(JsonElement history, string clientMessageId) =>
+        history.EnumerateArray().Single(e => e.TryGetProperty("clientMessageId", out var c) && c.GetString() == clientMessageId).TryGetProperty("documents", out var d)
+        && d.ValueKind == JsonValueKind.Array ? d : null;
+
+    private static async Task<int> ConnectionsAsync(ChatXApiFactory api)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ChatXDbContext>().DriveConnections.CountAsync(Ct);
+    }
+
+    /// <summary>Answers like Microsoft's sign-in and Graph, as far as the connector uses them.</summary>
+    private sealed class FakeMicrosoft : HttpMessageHandler
+    {
+        private const string Graph = "https://graph.microsoft.com/v1.0";
+        private int _issued;
+        private volatile string _refresh = string.Empty;
+        private volatile string _access = string.Empty;
+
+        public ConcurrentQueue<string> Requests { get; } = new();
+
+        public string Challenge { get; set; } = string.Empty;
+
+        public bool Revoked { get; set; }
+
+        public int Busy { get; set; }
+
+        public void Expire() => _access = "expired";
+
+        public void Use(IServiceCollection services) => services.AddHttpClient("microsoft-drive").ConfigurePrimaryHttpMessageHandler(() => new Shared(this));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            Requests.Enqueue($"{request.Method} {url}");
+            if (url.EndsWith("/oauth2/v2.0/token", StringComparison.Ordinal))
+            {
+                var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
+                var valid = form["client_secret"] == "app-secret" && !Revoked && (form["grant_type"] == "authorization_code"
+                    ? Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"].ToString()))).TrimEnd('=').Replace('+', '-').Replace('/', '_') == Challenge
+                    : form["refresh_token"].ToString().Length > 0);
+                if (!valid)
+                {
+                    return Json(HttpStatusCode.BadRequest, new { error = "invalid_grant" });
+                }
+
+                var number = Interlocked.Increment(ref _issued);
+                (_access, _refresh) = ($"access-{number}", $"refresh-{number}");
+                var claims = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"preferred_username":"ana@contoso.com"}""")).TrimEnd('=');
+                return Json(HttpStatusCode.OK, new { access_token = _access, refresh_token = _refresh, expires_in = 3600, id_token = $"h.{claims}.s" });
+            }
+
+            if (request.Headers.Authorization is not { Scheme: "Bearer" } bearer || (bearer.Parameter != _access && _access == "expired"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            }
+
+            if (Busy > 0)
+            {
+                Busy--;
+                var busy = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                busy.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.Zero);
+                return busy;
+            }
+
+            object File(string id, string name, string address) => new
+            {
+                id, name, size = 10, file = new { mimeType = "application/x-test" }, webUrl = $"https://contoso-my.sharepoint.com/{address}", parentReference = new { driveId = "b!me" },
+            };
+            var folder = new { id = "D1", name = "Plans", folder = new { childCount = 1 }, webUrl = "https://contoso-my.sharepoint.com/plans", parentReference = new { driveId = "b!me" } };
+            var path = request.RequestUri.AbsolutePath;
+            return path switch
+            {
+                _ when url.Contains("skip=2", StringComparison.Ordinal) => Json(HttpStatusCode.OK, new { value = new[] { File("F2", "Later.docx", "later") } }),
+                "/v1.0/me/drive/root/children" => Json(HttpStatusCode.OK, new Dictionary<string, object>
+                {
+                    ["value"] = new[] { folder, File("F1", "Budget.xlsx", "budget") },
+                    ["@odata.nextLink"] = $"{Graph}/me/drive/root/children?skip=2",
+                }),
+                "/v1.0/sites" => Json(HttpStatusCode.OK, new { value = new[] { new { id = "contoso.sharepoint.com,1,2", displayName = "Marketing" } } }),
+                _ when path.EndsWith("/drives", StringComparison.Ordinal) => Json(HttpStatusCode.OK, new { value = new[] { new { id = "b!lib", name = "Documents" } } }),
+                _ when path.Contains("/search(", StringComparison.Ordinal) => Json(HttpStatusCode.OK, new { value = Array.Empty<object>() }),
+                _ when path.EndsWith("/items/F1", StringComparison.Ordinal) => Json(HttpStatusCode.OK, File("F1", "Budget.xlsx", "budget")),
+                _ when path.EndsWith("/items/D1", StringComparison.Ordinal) => Json(HttpStatusCode.OK, folder),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            };
+        }
+
+        private static HttpResponseMessage Json(HttpStatusCode status, object value) => new(status) { Content = JsonContent.Create(value, value.GetType()) };
+
+        /// <summary>The client factory disposes its handlers; this one lives as long as the test.</summary>
+        private sealed class Shared(FakeMicrosoft microsoft) : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => microsoft.SendAsync(request, cancellationToken);
+        }
+    }
+}

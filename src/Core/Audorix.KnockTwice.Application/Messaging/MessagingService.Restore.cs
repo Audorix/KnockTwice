@@ -7,7 +7,8 @@ namespace Audorix.KnockTwice.Application.Messaging;
 
 /// <summary>A deleted message the caller can still restore.</summary>
 public sealed record DeletedMessageView(
-    HistoryEntryView Entry, string Body, IReadOnlyList<AttachmentView> Files, DateTimeOffset DeletedAtUtc, DateTimeOffset RestorableUntilUtc);
+    HistoryEntryView Entry, string Body, IReadOnlyList<AttachmentView> Files, DateTimeOffset DeletedAtUtc, DateTimeOffset RestorableUntilUtc,
+    IReadOnlyList<LinkedDocument> Documents);
 
 /// <summary>
 /// Restoring deleted messages (Phase 78, ADR-042, owner decisions of 2026-12-25): whoever deleted a
@@ -38,7 +39,7 @@ public sealed partial class MessagingService
         var files = await attachments.ListRetainedAsync(kept.Keys, cancellationToken).ConfigureAwait(false);
         return (await ViewsAsync(entries, cancellationToken).ConfigureAwait(false))
             .Select(v => new DeletedMessageView(v, kept[v.Entry.Id].Body, files[v.Entry.Id].ToList(), kept[v.Entry.Id].DeletedAtUtc,
-                kept[v.Entry.Id].DeletedAtUtc.AddDays(RestoreWindowDays)))
+                kept[v.Entry.Id].DeletedAtUtc.AddDays(RestoreWindowDays), kept[v.Entry.Id].Documents))
             .ToList();
     }
 

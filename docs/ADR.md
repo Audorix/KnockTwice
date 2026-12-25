@@ -684,6 +684,27 @@ See the [Phase 80 record](releases/phase-80-slack-import.md).
 
 **Consequences:** People who join the organization after the import are not linked to their old messages. New messages written in Slack after the import cannot be added to a complete channel. Another source needs its own reader; the rest can be used again.
 
+### ADR-045: Linking Microsoft 365 documents
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 81. A check with a real Microsoft tenant is open.
+
+**Context:** Teams keep their documents in OneDrive and SharePoint. They want to point to them from a conversation without copying them and without changing who may read them.
+
+**Decision:**
+
+- *Each organization sets it up.* Its owners and administrators enter their own Microsoft Entra app registration, limited to one tenant. The installation has no shared app.
+- *Each person connects their own account.* The server asks Microsoft Graph as that person, with delegated read-only permissions. It has no access of its own to the drive.
+- *A link, not a copy.* A message keeps the name, type, size and address as they were when it was sent. Linking never changes permissions at Microsoft.
+- *Names are visible.* Everyone in the conversation sees the name, and the sender is told. Therefore these messages can be forwarded only within the organization.
+- *Read by the server.* The client sends only the ids of a document. Name and address come from Microsoft.
+- *Our own dialog.* Microsoft's file picker needs access tokens in the browser; here they stay on the server.
+- *Stored with the message.* The documents are a JSON column of the message, so deletion, restore, retention and exports treat them like its text.
+- *Provider as a field.* Settings, connections and documents name their provider, so that Google Drive (Phase 82) can use the same tables.
+
+See the [Phase 81 record](releases/phase-81-microsoft-drives.md).
+
+**Consequences:** Names do not follow later changes at Microsoft, and a link can lead to a document that was moved or deleted. Client secrets expire and have to be renewed by the organization. `Files.Read.All` and `Sites.Read.All` cover everything the person can read, because a narrower delegated permission cannot list SharePoint sites.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

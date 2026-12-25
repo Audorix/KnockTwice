@@ -121,6 +121,12 @@ internal sealed class ExportHtmlWriter(Stream target, ConversationExport export,
             await _out.WriteLineAsync("</ul>").ConfigureAwait(false);
         }
 
+        foreach (var document in e.Documents)
+        {
+            // Only https addresses are stored; the page itself loads nothing from them.
+            await _out.WriteLineAsync($"<p class=\"text\">🔗 <a href=\"{E(document.Url)}\" rel=\"noreferrer noopener\">{E(document.Name)}</a></p>").ConfigureAwait(false);
+        }
+
         if (view.Reactions is { Count: > 0 } reactions)
         {
             await _out.WriteLineAsync($"<div class=\"meta\">{E(string.Join("  ", reactions.Select(r => $"{r.Emoji} {r.UserIds.Count}")))}</div>").ConfigureAwait(false);

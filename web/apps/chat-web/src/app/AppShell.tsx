@@ -44,6 +44,7 @@ const ChannelsPage = page(() => import('../features/business/ChannelsPage'), 'Ch
 const ChannelPage = page(() => import('../features/business/ChannelPage'), 'ChannelPage');
 const SupportPage = page(() => import('../features/business/SupportPage'), 'SupportPage');
 const SearchPage = page(() => import('../features/search/SearchPage'), 'SearchPage');
+const DriveConnectedPage = page(() => import('../features/drives/DriveConnectedPage'), 'DriveConnectedPage');
 const MentionsPage = page(() => import('../features/mentions/MentionsPage'), 'MentionsPage');
 
 const routes: Record<string, ComponentType> = {
@@ -67,6 +68,7 @@ const routes: Record<string, ComponentType> = {
   '/support': SupportPage,
   '/search': SearchPage,
   '/mentions': MentionsPage,
+  '/drive-connected': DriveConnectedPage,
 };
 
 /**

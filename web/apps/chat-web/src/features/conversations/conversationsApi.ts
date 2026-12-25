@@ -180,6 +180,7 @@ export async function sendMessage(
     threadRootId?: string | null;
     alsoInConversation?: boolean;
     mentionUserIds?: string[];
+    documents?: { driveId: string; itemId: string }[];
   },
 ): Promise<ConversationEntryResponse> {
   return (await sendJson<ConversationEntryResponse>('POST', `${base(conversationId)}/messages`, {

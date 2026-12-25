@@ -41,6 +41,9 @@ internal static class SaveHelper
 
 internal sealed class EfOrganizationStore(ChatXDbContext db, TimeProvider time) : IOrganizationStore
 {
+    public Task RemoveDriveConnectionsAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken) =>
+        db.DriveConnections.Where(c => c.OrganizationId == organizationId && c.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+
     public void Add(Organization organization) => db.Organizations.Add(organization);
 
     public void Add(VerifiedOrganizationDomain domain) => db.OrganizationDomains.Add(domain);

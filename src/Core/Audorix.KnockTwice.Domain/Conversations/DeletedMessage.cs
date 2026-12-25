@@ -34,6 +34,11 @@ public sealed class DeletedMessage
     /// <summary>Who the message mentioned: <c>user id:kind</c>, separated by commas.</summary>
     public string Mentions { get; private set; }
 
+    /// <summary>The documents the message linked to (Phase 81).</summary>
+    public string? DocumentsJson { get; private set; }
+
+    public IReadOnlyList<LinkedDocument> Documents => LinkedDocument.Read(DocumentsJson);
+
     public DateTimeOffset DeletedAtUtc => new(DeletedTicks, TimeSpan.Zero);
 
     /// <summary>Call it before <see cref="ConversationEvent.Delete"/> removes the text.</summary>
@@ -41,7 +46,10 @@ public sealed class DeletedMessage
     {
         ArgumentNullException.ThrowIfNull(message);
         return new(message.Id, message.ConversationId, deletedByUserId, nowUtc.UtcTicks, message.Body ?? string.Empty,
-            string.Join(',', mentions.Select(m => string.Create(CultureInfo.InvariantCulture, $"{m.UserId:N}:{(int)m.Kind}"))));
+            string.Join(',', mentions.Select(m => string.Create(CultureInfo.InvariantCulture, $"{m.UserId:N}:{(int)m.Kind}"))))
+        {
+            DocumentsJson = message.DocumentsJson,
+        };
     }
 
     public IReadOnlyList<(Guid UserId, MentionKind Kind)> ReadMentions() =>

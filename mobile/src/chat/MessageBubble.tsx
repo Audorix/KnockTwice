@@ -1,5 +1,5 @@
-import { Image, Pressable, Text, View } from 'react-native';
-import type { ConversationEntryResponse, MessageAttachmentResponse } from '@contracts';
+import { Image, Linking, Pressable, Text, View } from 'react-native';
+import type { ConversationEntryResponse, LinkedDocumentResponse, MessageAttachmentResponse } from '@contracts';
 import { formatSize, isImage } from '@/files';
 import { describeEntry, formatTime, t } from '@/i18n';
 import { usePalette } from '@/theme';
@@ -38,6 +38,7 @@ export function MessageBubble({
   }
   const deleted = !!entry.deletedAtUtc;
   const files = deleted ? [] : (entry.attachments ?? []);
+  const documents = deleted ? [] : (entry.documents ?? []);
   const reactions = deleted ? [] : (entry.reactions ?? []);
   const thread = entry.thread;
   return (
@@ -69,6 +70,9 @@ export function MessageBubble({
         )}
         {files.map((file) => (
           <FileItem key={file.id} file={file} url={actions.contentUrl(file.id)} onOpen={() => actions.openFile(file)} />
+        ))}
+        {documents.map((document) => (
+          <DocumentItem key={document.url} document={document} />
         ))}
         <Text style={{ color: palette.muted, fontSize: 11, alignSelf: 'flex-end' }}>
           {formatTime(entry.createdAtUtc)}
@@ -105,6 +109,28 @@ export function MessageBubble({
         </Pressable>
       )}
     </View>
+  );
+}
+
+/** Phase 81: a OneDrive or SharePoint document. It opens at Microsoft, with the reader's own access there. */
+function DocumentItem({ document }: { document: LinkedDocumentResponse }) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={t.openDocument(document.name)}
+      disabled={!/^https:\/\//i.test(document.url)}
+      onPress={() => void Linking.openURL(document.url).catch(() => undefined)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, borderRadius: 8, backgroundColor: palette.bg, borderWidth: 1, borderColor: palette.border }}
+    >
+      <Text style={{ fontSize: 20 }}>🔗</Text>
+      <View style={{ flexShrink: 1 }}>
+        <Text numberOfLines={1} style={{ color: palette.text, fontWeight: '600' }}>
+          {document.name}
+        </Text>
+        <Text style={{ color: palette.muted, fontSize: 12 }}>OneDrive / SharePoint</Text>
+      </View>
+    </Pressable>
   );
 }
 

@@ -5,6 +5,7 @@ import { Avatar } from '../../shared/components/Avatar';
 import { FormAlert } from '../../shared/components/Field';
 import { formatDateTime } from '../../shared/format';
 import { AttachmentList } from '../attachments/Attachments';
+import { LinkedDocuments } from '../drives/LinkedDocuments';
 import * as files from '../attachments/attachmentsApi';
 import { errorMessage } from '../auth/errors';
 import type { RealtimeClient } from '../realtime/realtimeClient';
@@ -437,6 +438,7 @@ export function ThreadPanel({
                 />
               )}
               <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
+              <LinkedDocuments items={entry.documents} />
               <ReactionBar entry={entry} me={me} names={names} canReact={canReact} onToggle={(emoji, reacted) => void react(entry.id, emoji, reacted)} />
               {canReact && (
                 <div className="cx-message-meta">

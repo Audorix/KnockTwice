@@ -401,6 +401,8 @@ settings.
 | `Exports:AvailableDays` | `7` | Phase 79: a finished conversation export can be downloaded for this many days (1–90), then it is erased. A lower value also applies to existing exports. |
 | `Exports:MaxFileBytes` | `1073741824` | Phase 79: total size of the attached files in one export, at most 4 GB; files beyond it are listed but left out. |
 | `Imports:MaxFileBytes` | `1073741824` | Phase 80: largest Slack export that organization owners can upload, at most 10 GB; 0 turns importing off. |
+| `Drives:Microsoft:LoginUrl` | `https://login.microsoftonline.com` | Phase 81: Microsoft sign-in address; change it only for a national cloud. |
+| `Drives:Microsoft:GraphUrl` | `https://graph.microsoft.com` | Phase 81: Microsoft Graph address; change it together with `LoginUrl`. |
 
 ## Several API instances (Phase 21)
 

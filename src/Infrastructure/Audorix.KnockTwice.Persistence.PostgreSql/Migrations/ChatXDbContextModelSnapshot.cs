@@ -816,6 +816,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by_user_id");
 
+                    b.Property<string>("DocumentsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("documents");
+
                     b.Property<DateTimeOffset?>("EditedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("edited_at_utc");
@@ -1155,6 +1159,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.Property<long>("DeletedTicks")
                         .HasColumnType("bigint")
                         .HasColumnName("deleted_ticks");
+
+                    b.Property<string>("DocumentsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("documents");
 
                     b.Property<string>("Mentions")
                         .IsRequired()
@@ -2095,6 +2103,49 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.ToTable("channel_teams", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.DriveConnection", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("account");
+
+                    b.Property<long>("ConnectedTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("connected_ticks");
+
+                    b.Property<string>("ProtectedRefreshToken")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_refresh_token");
+
+                    b.Property<Guid>("Stamp")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stamp");
+
+                    b.HasKey("OrganizationId", "UserId", "Provider")
+                        .HasName("pk_drive_connections");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_drive_connections_user_id");
+
+                    b.ToTable("drive_connections", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.GuestInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2299,6 +2350,40 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasDatabaseName("ix_organizations_created_by_user_id");
 
                     b.ToTable("organizations", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationDrive", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("ProtectedClientSecret")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_client_secret");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("OrganizationId", "Provider")
+                        .HasName("pk_organization_drives");
+
+                    b.ToTable("organization_drives", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationGuest", b =>
@@ -4539,6 +4624,23 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasConstraintName("fk_channel_teams_teams_team_id");
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.DriveConnection", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_drive_connections_organizations_organization_id");
+
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_drive_connections_users_user_id");
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.GuestInvitation", b =>
                 {
                     b.HasOne("Audorix.KnockTwice.Domain.Conversations.Conversation", null)
@@ -4571,6 +4673,16 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_organizations_users_created_by_user_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationDrive", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_drives_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationGuest", b =>

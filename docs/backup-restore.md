@@ -4,7 +4,7 @@ An installation keeps its state in three places. Back them up **together**, from
 
 | What | Where (defaults) | Contains |
 | --- | --- | --- |
-| Database | SQLite file `App_Data/chatx.db`, or the PostgreSQL database | Accounts, organizations, conversations, messages, settings changed in the administration, audit log, **Data Protection keys** (they protect sign-in cookies and widget signing secrets) |
+| Database | SQLite file `App_Data/chatx.db`, or the PostgreSQL database | Accounts, organizations, conversations, messages, settings changed in the administration, audit log, **Data Protection keys** (they protect sign-in cookies, widget signing secrets and connections to Microsoft 365) |
 | Attachment files | `App_Data/attachments` (`Storage:Local:Path`), or your S3 bucket | File contents; the database only holds their records |
 | Settings file | `App_Data/chatx.settings.json` (`Setup:SettingsPath`) | What the setup wizard and **Admin → Providers** saved, including database and email passwords. Keep this backup private |
 

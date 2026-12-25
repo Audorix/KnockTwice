@@ -46,6 +46,9 @@ import { formatDateTime } from '../../shared/format';
 import { acceptFor, AttachButton, AttachmentList, DraftFileList, formatBytes, useDraftFiles } from '../attachments/Attachments';
 import { useVoiceNote, VoiceNoteNotReady } from '../attachments/VoiceNote';
 import * as files from '../attachments/attachmentsApi';
+import { DriveDialog, type ChosenDocument } from '../drives/DriveDialog';
+import { getStatus as getDriveStatus } from '../drives/drivesApi';
+import { LinkedDocuments } from '../drives/LinkedDocuments';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
 import { useRealtime } from '../realtime/RealtimeContext';
@@ -72,6 +75,8 @@ interface PendingMessage {
   replyTo: ConversationEntryResponse | null;
   attachmentIds: string[];
   attachmentNames: string[];
+  /** Phase 81; absent in messages kept from an earlier version. */
+  documents?: ChosenDocument[];
   mentionUserIds: string[];
   failed: boolean;
   /** Phase 64: the server refused it; it is not sent again on its own. */
@@ -163,6 +168,20 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   const countedReplies = useRef(new Set<string>());
   const upload = useCallback((file: File) => files.uploadAttachment(conversationId, file), [conversationId]);
   const drafts = useDraftFiles(upload, files.deleteAttachment, files.getAttachment);
+  // Phase 81: documents from the organization's drive. Guests and other conversations have none.
+  const [documents, setDocuments] = useState<ChosenDocument[]>([]);
+  const [choosingDocuments, setChoosingDocuments] = useState(false);
+  const [canLinkDocuments, setCanLinkDocuments] = useState(false);
+  const driveOrganization = detail && detail.conversation.type !== 'website' ? (detail.conversation.organizationId ?? null) : null;
+  useEffect(() => {
+    setCanLinkDocuments(false);
+    if (!driveOrganization) return;
+    let current = true;
+    getDriveStatus(driveOrganization).then((s) => current && setCanLinkDocuments(s.available), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [driveOrganization]);
   const readUpTo = useRef(0);
   const lastTypingSent = useRef(0);
   const logEnd = useRef<HTMLDivElement>(null);
@@ -641,6 +660,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
         replyToId: message.replyTo?.id ?? null,
         attachmentIds: message.attachmentIds,
         mentionUserIds: message.mentionUserIds,
+        ...(message.documents?.length ? { documents: message.documents.map(({ driveId, itemId }) => ({ driveId, itemId })) } : {}),
       });
       setEntries((current) => upsert(current, saved));
       setPending((current) => current.filter((p) => p.clientMessageId !== message.clientMessageId));
@@ -663,7 +683,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const body = draft.trim();
-    if (editing ? !body : (!body && drafts.readyIds.length === 0) || drafts.busy) return;
+    if (editing ? !body : (!body && drafts.readyIds.length === 0 && documents.length === 0) || drafts.busy) return;
     setError(null);
     if (editing) {
       try {
@@ -684,6 +704,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
       replyTo,
       attachmentIds: ready.map((f) => f.id!),
       attachmentNames: ready.map((f) => f.file.name),
+      documents,
       mentionUserIds: mention.mentionIds(body),
       failed: false,
     };
@@ -692,6 +713,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     mention.reset();
     setReplyTo(null);
     drafts.clear();
+    setDocuments([]);
     lastTypingSent.current = 0;
     void client?.sendTyping(conversationId, false).catch(() => undefined);
     await deliver(message);
@@ -1231,6 +1253,17 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
           </div>
         )}
         <DraftFileList files={drafts.files} onRemove={drafts.remove} />
+        {!editing && documents.length > 0 && (
+          <ul className="cx-draft-files list-unstyled" aria-label={t('drives.draftLabel')}>
+            {documents.map((d) => (
+              <li key={`${d.driveId}/${d.itemId}`} className="cx-draft-file">
+                <NavIcon name="external" size={14} />
+                <span className="cx-attachment-name">{d.name}</span>
+                <button type="button" className="btn-close btn-sm" aria-label={t('attachments.remove', { name: d.name })} onClick={() => setDocuments((all) => all.filter((x) => x !== d))} />
+              </li>
+            ))}
+          </ul>
+        )}
         {!editing && voice.panel}
         <label htmlFor="composer" className="visually-hidden">
           {t('messages.compose')}
@@ -1269,6 +1302,11 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 }}
               />
             )}
+            {!editing && canLinkDocuments && (
+              <button type="button" className="btn btn-outline-secondary cx-attach-button" title={t('drives.title')} aria-label={t('drives.title')} onClick={() => setChoosingDocuments(true)}>
+                <NavIcon name="folder" size={18} />
+              </button>
+            )}
             {!editing && voice.button}
             <ReactionPicker compact label={t('messages.insertEmoji')} onPick={insertAtCursor} />
             {formatting.richTextButton}
@@ -1278,12 +1316,13 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
               <button
                 type="submit"
                 className="btn btn-primary cx-icon-button"
-                disabled={editing ? !draft.trim() : drafts.busy || (!draft.trim() && drafts.readyIds.length === 0)}
+                disabled={editing ? !draft.trim() : drafts.busy || (!draft.trim() && drafts.readyIds.length === 0 && documents.length === 0)}
               >
                 {!editing && <NavIcon name="send" size={17} />}
                 {t(editing ? 'messages.save' : 'messages.send')}
               </button>
-              {!editing && (
+              {/* A scheduled message has no documents: they are read at Microsoft when it is sent. */}
+              {!editing && documents.length === 0 && (
                 <TimeMenu
                   label={t('planning.sendLater')}
                   buttonClassName="btn btn-primary cx-send-more"
@@ -1301,6 +1340,18 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
       </form>
       )}
       </>
+      )}
+      {choosingDocuments && driveOrganization && (
+        <DriveDialog
+          organizationId={driveOrganization}
+          chosen={documents}
+          onClose={() => setChoosingDocuments(false)}
+          onChoose={(chosen) => {
+            setDocuments(chosen);
+            setChoosingDocuments(false);
+            composer.current?.focus();
+          }}
+        />
       )}
       {threadRoot && (
         <ThreadPanel
@@ -1633,6 +1684,7 @@ function MessageItem({
                 </div>
               )}
               <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
+              <LinkedDocuments items={entry.documents} />
             </>
           )}
         </div>

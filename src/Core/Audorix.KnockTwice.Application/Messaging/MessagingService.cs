@@ -141,7 +141,8 @@ public sealed partial class MessagingService(
     Attachments.AttachmentService attachments,
     Attachments.IAttachmentStore attachmentStore,
     Users.IUserDirectory directory,
-    PresenceDirectory presence)
+    PresenceDirectory presence,
+    Drives.DriveService drives)
 {
     /// <summary>Phase 23: more tries (was 3) with a random back-off, so busy groups rarely see a 409.</summary>
     internal const int SaveAttempts = 8;
@@ -154,9 +155,10 @@ public sealed partial class MessagingService(
     public async Task<(HistoryEntryView Message, bool Created)> SendAsync(
         Guid userId, Guid conversationId, string? clientMessageId, string? body, Guid? replyToId, CancellationToken cancellationToken,
         IReadOnlyList<Guid>? attachmentIds = null, Guid? threadRootId = null, bool alsoInConversation = false, IReadOnlyList<Guid>? mentionUserIds = null,
-        Guid? forwardedFromUserId = null)
+        Guid? forwardedFromUserId = null, IReadOnlyList<Drives.DocumentReference>? documents = null, IReadOnlyList<LinkedDocument>? copiedDocuments = null)
     {
         var options = settings.Value;
+        var linked = copiedDocuments;
         var key = clientMessageId?.Trim() ?? string.Empty;
         var files = attachmentIds ?? [];
         for (var attempt = 1; ; attempt++)
@@ -165,7 +167,9 @@ public sealed partial class MessagingService(
             if (key.Length > 0 && await store.FindMessageByClientIdAsync(conversationId, userId, key, cancellationToken).ConfigureAwait(false) is { } original)
             {
                 var originalFiles = (await attachmentStore.ListForMessageAsync(original.Id, cancellationToken).ConfigureAwait(false)).Select(a => a.Id).ToHashSet();
-                return original.IsSameSend(body ?? string.Empty, replyToId, options.MaxLength, files.Count > 0) && originalFiles.SetEquals(files)
+                return original.IsSameSend(body ?? string.Empty, replyToId, options.MaxLength, files.Count > 0 || documents is { Count: > 0 })
+                    && originalFiles.SetEquals(files)
+                    && (documents is null || original.Documents.Select(d => new Drives.DocumentReference(d.DriveId, d.ItemId)).ToHashSet().SetEquals(documents))
                     ? (await ViewAsync(original, cancellationToken).ConfigureAwait(false), false)
                     : throw new ConflictException("idempotency_conflict");
             }
@@ -176,6 +180,17 @@ public sealed partial class MessagingService(
             if (files.Count > 0)
             {
                 await attachments.RequireLinkableAsync(userId, conversationId, files, cancellationToken).ConfigureAwait(false);
+            }
+
+            // Phase 81: names and addresses come from the drive, before the conversation's row is held.
+            if (linked is null && documents is { Count: > 0 })
+            {
+                if (conversation.Type == ConversationType.Website || me.IsGuest || me.IsVisitor)
+                {
+                    throw new RequestValidationException("documents", "documents_unavailable");
+                }
+
+                linked = await drives.ResolveAsync(userId, conversation.OrganizationId, documents, cancellationToken).ConfigureAwait(false);
             }
 
             // Threads (Phase 16): not in website conversations (the visitor's chat has no threads).
@@ -201,7 +216,12 @@ public sealed partial class MessagingService(
             {
                 var now = time.GetUtcNow();
                 entry = ConversationEvent.Post(Guid.CreateVersion7(now), conversation, userId, key, body ?? string.Empty, replyTo, options.MaxLength, now,
-                    allowEmptyBody: files.Count > 0);
+                    allowEmptyBody: files.Count > 0 || linked is { Count: > 0 });
+                if (linked is { Count: > 0 })
+                {
+                    entry.LinkDocuments(linked);
+                }
+
                 mentions = await ResolveMentionsAsync(conversation, me, entry, mentionUserIds, cancellationToken).ConfigureAwait(false);
                 if (!me.IsVisitor)
                 {
@@ -334,6 +354,13 @@ public sealed partial class MessagingService(
             return (await ViewAsync(done, cancellationToken).ConfigureAwait(false), false);
         }
 
+        // Phase 81: names of company documents do not leave the organization.
+        var documents = message.Documents;
+        if (documents.Count > 0 && source.OrganizationId != target.OrganizationId)
+        {
+            throw new RequestValidationException("targetConversationId", "forward_documents_unavailable");
+        }
+
         if (!string.IsNullOrWhiteSpace(comment))
         {
             await SendAsync(userId, targetConversationId, key + ":c", comment, null, cancellationToken).ConfigureAwait(false);
@@ -341,7 +368,7 @@ public sealed partial class MessagingService(
 
         var files = await attachments.CopyForForwardAsync(userId, message.Id, targetConversationId, cancellationToken).ConfigureAwait(false);
         return await SendAsync(userId, targetConversationId, key, message.Body ?? string.Empty, null, cancellationToken, files,
-            forwardedFromUserId: message.ActorUserId).ConfigureAwait(false);
+            forwardedFromUserId: message.ActorUserId, copiedDocuments: documents).ConfigureAwait(false);
     }
 
     public async Task<HistoryEntryView> EditAsync(Guid userId, Guid conversationId, Guid messageId, string? body, CancellationToken cancellationToken)
@@ -351,7 +378,8 @@ public sealed partial class MessagingService(
         var entry = await RequireMessageAsync(userId, conversationId, messageId, cancellationToken).ConfigureAwait(false);
         var before = entry.Version;
         var now = time.GetUtcNow();
-        var hasFiles = (await attachmentStore.ListForMessageAsync(entry.Id, cancellationToken).ConfigureAwait(false)).Count > 0;
+        var hasFiles = (await attachmentStore.ListForMessageAsync(entry.Id, cancellationToken).ConfigureAwait(false)).Count > 0
+            || entry.DocumentsJson is not null;
         entry.Edit(userId, body ?? string.Empty, settings.Value.EditWindow, settings.Value.MaxLength, now, allowEmptyBody: hasFiles);
         if (entry.Version != before)
         {
