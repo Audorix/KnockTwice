@@ -84,6 +84,7 @@ internal sealed class ExportHtmlWriter(Stream target, ConversationExport export,
 
         await _out.WriteLineAsync(e.IsThreadReply ? "<article class=\"reply\">" : "<article>").ConfigureAwait(false);
         var marks = (e.IsThreadReply ? " · " + T("reply in a thread", "respuesta en un hilo") : string.Empty)
+            + (e.ImportedFrom is not null ? " · " + T("imported", "importado") : string.Empty)
             + (e.EditedAtUtc is not null && !e.IsDeleted ? " · " + T("edited", "editado") : string.Empty);
         await _out.WriteLineAsync($"<div class=\"meta\"><strong>{E(Name(view.Actor?.DisplayName))}</strong> · {clock}{E(marks)}</div>").ConfigureAwait(false);
         if (view.ForwardedFrom is { } from)
@@ -164,6 +165,7 @@ internal sealed class ExportHtmlWriter(Stream target, ConversationExport export,
             ConversationEventKind.Pinned => T($"{a} pinned a message", $"{a} fijó un mensaje"),
             ConversationEventKind.Archived => text == "restored" ? T($"{a} restored the channel", $"{a} restauró el canal") : T($"{a} archived the channel", $"{a} archivó el canal"),
             ConversationEventKind.HostChanged => T($"{s} is now the host", $"{s} es ahora responsable"),
+            ConversationEventKind.Imported => T($"{a} imported this channel", $"{a} importó este canal"),
             ConversationEventKind.Exported => T($"{a} exported this conversation", $"{a} exportó esta conversación"),
             _ => view.Entry.Kind.ToString(),
         };

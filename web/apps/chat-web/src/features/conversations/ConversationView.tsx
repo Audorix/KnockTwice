@@ -1589,6 +1589,7 @@ function MessageItem({
             {new Date(entry.createdAtUtc).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}
           </time>
           {entry.editedAtUtc && !deleted && <span>· {t('messages.edited')}</span>}
+          {entry.importedFrom && !deleted && <span title={t('messages.importedHint')}>· {t('messages.imported')}</span>}
           {entry.pinned && !deleted && <span>· {t('tools.pinnedLabel')}</span>}
           {entry.saved && !deleted && <span>· {t('tools.savedLabel')}</span>}
         </div>

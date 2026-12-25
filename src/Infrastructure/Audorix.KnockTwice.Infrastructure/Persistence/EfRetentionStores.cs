@@ -183,14 +183,18 @@ internal sealed class EfOrganizationRemoval(ChatXDbContext db) : Application.Org
                              join c in db.Conversations.AsNoTracking() on e.ConversationId equals c.Id
                              where c.OrganizationId == organizationId && e.StorageProvider != null
                              select e.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. files, .. exports];
+        var imports = await db.WorkspaceImports.AsNoTracking().Where(i => i.OrganizationId == organizationId && i.StorageKey != null)
+            .Select(i => i.StorageKey!).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. files, .. exports, .. imports];
     }
 
     public async Task<IReadOnlyList<Guid>> ListVisitorUserIdsAsync(Guid organizationId, CancellationToken cancellationToken) =>
         await (from v in db.Visitors.AsNoTracking()
                join w in db.Widgets.AsNoTracking() on v.WidgetId equals w.Id
                where w.OrganizationId == organizationId
-               select v.UserId).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false);
+               select v.UserId)
+            // Phase 80: the stand-ins of imported authors only exist for this organization too.
+            .Union(db.ImportedPeople.AsNoTracking().Where(p => p.OrganizationId == organizationId).Select(p => p.UserId)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task DeleteAsync(Guid organizationId, CancellationToken cancellationToken)
     {

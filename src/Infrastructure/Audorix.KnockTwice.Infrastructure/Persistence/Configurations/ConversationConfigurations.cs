@@ -194,6 +194,58 @@ internal sealed class MessageMentionConfiguration : IEntityTypeConfiguration<Mes
     }
 }
 
+/// <summary>Phase 80: imports into an organization.</summary>
+internal sealed class WorkspaceImportConfiguration : IEntityTypeConfiguration<WorkspaceImport>
+{
+    public void Configure(EntityTypeBuilder<WorkspaceImport> builder)
+    {
+        builder.ToTable("workspace_imports");
+        builder.Property(i => i.Id).ValueGeneratedNever();
+        builder.Property(i => i.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Property(i => i.FileName).HasMaxLength(200);
+        builder.Property(i => i.StorageKey).HasMaxLength(200);
+        builder.Property(i => i.StorageProvider).HasMaxLength(32);
+        builder.Property(i => i.ErrorCode).HasMaxLength(64);
+        builder.Ignore(i => i.IsRunning);
+        builder.HasIndex(i => new { i.OrganizationId, i.CreatedTicks });
+        builder.HasIndex(i => new { i.Status, i.AvailableTicks });
+        builder.HasOne<Domain.Organizations.Organization>().WithMany().HasForeignKey(i => i.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ChatXUser>().WithMany().HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>Phase 80: one row per source channel and organization, so that nothing is imported twice.</summary>
+internal sealed class ImportedChannelConfiguration : IEntityTypeConfiguration<ImportedChannel>
+{
+    public void Configure(EntityTypeBuilder<ImportedChannel> builder)
+    {
+        builder.ToTable("imported_channels");
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.SourceKey).HasMaxLength(64);
+
+        // Two workers can never both write after the same position.
+        builder.Property(c => c.Position).IsConcurrencyToken();
+        builder.HasIndex(c => new { c.OrganizationId, c.SourceKey }).IsUnique();
+        builder.HasOne<Domain.Organizations.Organization>().WithMany().HasForeignKey(c => c.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Conversation>().WithMany().HasForeignKey(c => c.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<WorkspaceImport>().WithMany().HasForeignKey(c => c.ImportId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+/// <summary>Phase 80: stand-ins for authors who are not members.</summary>
+internal sealed class ImportedPersonConfiguration : IEntityTypeConfiguration<ImportedPerson>
+{
+    public void Configure(EntityTypeBuilder<ImportedPerson> builder)
+    {
+        builder.ToTable("imported_people");
+        builder.HasKey(p => p.UserId);
+        builder.Property(p => p.SourceKey).HasMaxLength(128);
+        builder.HasIndex(p => new { p.OrganizationId, p.SourceKey }).IsUnique();
+        builder.HasOne<Domain.Organizations.Organization>().WithMany().HasForeignKey(p => p.OrganizationId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ChatXUser>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>Phase 79: exports. Their content is erased before the conversation goes (organization and demo data removal list the keys).</summary>
 internal sealed class ConversationExportConfiguration : IEntityTypeConfiguration<ConversationExport>
 {
@@ -385,6 +437,7 @@ internal sealed class ConversationEventConfiguration : IEntityTypeConfiguration<
         builder.Property(e => e.Body).HasMaxLength(20000);
         builder.Property(e => e.ClientMessageId).HasMaxLength(ConversationEvent.ClientMessageIdMaxLength);
         builder.Property(e => e.Version).HasDefaultValue(1);
+        builder.Property(e => e.ImportedFrom).HasMaxLength(ConversationEvent.ImportedFromMaxLength);
         builder.Ignore(e => e.IsMessage);
         builder.Ignore(e => e.IsDeleted);
         builder.Ignore(e => e.IsThreadReply);

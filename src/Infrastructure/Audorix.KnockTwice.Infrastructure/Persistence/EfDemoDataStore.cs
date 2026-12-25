@@ -591,7 +591,9 @@ internal sealed partial class EfDemoDataStore(ChatXDbContext db, Application.Wid
         var (_, organizations, _) = Scope();
         var organizationImages = await db.Organizations.Where(o => organizations.Contains(o.Id) && (o.PhotoKey != null || o.BannerKey != null))
             .Select(o => new { o.PhotoKey, o.BannerKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. files, .. exports, .. photos, .. organizationImages.SelectMany(o => new[] { o.PhotoKey, o.BannerKey }).OfType<string>()];
+        var imports = await db.WorkspaceImports.Where(i => i.StorageKey != null && (organizations.Contains(i.OrganizationId) || users.Contains(i.UserId)))
+            .Select(i => i.StorageKey!).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. files, .. exports, .. imports, .. photos, .. organizationImages.SelectMany(o => new[] { o.PhotoKey, o.BannerKey }).OfType<string>()];
     }
 
     /// <summary>

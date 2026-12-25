@@ -106,6 +106,9 @@ public enum ConversationEventKind
 
     /// <summary>Phase 79: someone exported the conversation.</summary>
     Exported = 15,
+
+    /// <summary>Phase 80: the channel was brought in from another product; the text says which.</summary>
+    Imported = 16,
 }
 
 #pragma warning disable CA1711 // "Permission" is the domain term, as for OrganizationPermission.
@@ -966,6 +969,27 @@ public sealed class ConversationEvent
 
     /// <summary>Whether the entry belongs in the main timeline (everything except thread replies that are not echoed).</summary>
     public bool InMainTimeline => ThreadRootId is null || ShownInConversation;
+
+    // ---- Imports (Phase 80) ------------------------------------------------------------------
+
+    public const int ImportedFromMaxLength = 16;
+
+    /// <summary>
+    /// The product a message was imported from (for example <c>slack</c>); null for messages written
+    /// here. Shown with the message: an export file can be edited, so it proves nothing about its author.
+    /// </summary>
+    public string? ImportedFrom { get; private set; }
+
+    public void MarkImported(string source, DateTimeOffset? editedAtUtc)
+    {
+        if (!IsMessage || string.IsNullOrWhiteSpace(source) || source.Length > ImportedFromMaxLength)
+        {
+            throw new DomainRuleException("value_invalid", "Only messages are marked as imported, with a short source name.");
+        }
+
+        ImportedFrom = source;
+        EditedAtUtc = editedAtUtc is { } edited ? Require.Utc(edited) : null;
+    }
 
     // ---- Message tools (Phase 18) ------------------------------------------------------------
 

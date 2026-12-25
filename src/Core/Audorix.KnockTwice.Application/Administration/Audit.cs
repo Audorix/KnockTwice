@@ -88,6 +88,9 @@ public static class AuditActions
     public const string AccountDeleted = "auth.account_deleted";
     public const string UserDeleted = "admin.user.deleted";
     public const string ConversationExported = "conversation.exported";
+    public const string ImportStarted = "organization.import_started";
+    public const string ImportCompleted = "organization.import_completed";
+    public const string ImportDeleted = "organization.import_deleted";
     public const string RetentionApplied = "retention.applied";
     public const string OrganizationDeleted = "organization.deleted";
     public const string AdminOrganizationDeleted = "admin.organization.deleted";

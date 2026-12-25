@@ -98,6 +98,13 @@ includeFiles, size, messages, files, skippedFiles, requestedAtUtc, expiresAtUtc 
 `pending`, `running`, `ready` or `failed`. `GET …/exports/{exportId}/content` downloads the ZIP
 (`409 export_not_ready` before that) and `DELETE …/exports/{exportId}` erases it.
 
+Organization owners can import a Slack export (Phase 80). `POST /api/v1/organizations/{id}/imports`
+(multipart, field `file`) stores and checks the ZIP; nothing is imported yet. `GET …/imports/{importId}`
+has the `status` (`checking`, `checked`, `importing`, `completed` or `failed`), the progress and the
+`report`. `POST …/start` with `{ workspaceId, channelIds }` imports the chosen channels, `POST …/retry`
+continues a failed import and `DELETE …/imports/{importId}` removes one. Imported messages have
+`importedFrom: "slack"`.
+
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
 nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before

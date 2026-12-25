@@ -819,6 +819,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("forwarded_from_user_id");
 
+                    b.Property<string>("ImportedFrom")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("imported_from");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1215,6 +1220,85 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasDatabaseName("ix_file_pins_conversation_id_pinned_ticks");
 
                     b.ToTable("file_pins", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ImportedChannel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("completed");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<Guid?>("ImportId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("import_id");
+
+                    b.Property<int>("Messages")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("messages");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<long>("Position")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("position");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_imported_channels");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_imported_channels_conversation_id");
+
+                    b.HasIndex("ImportId")
+                        .HasDatabaseName("ix_imported_channels_import_id");
+
+                    b.HasIndex("OrganizationId", "SourceKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_imported_channels_organization_id_source_key");
+
+                    b.ToTable("imported_channels", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ImportedPerson", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source_key");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_imported_people");
+
+                    b.HasIndex("OrganizationId", "SourceKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_imported_people_organization_id_source_key");
+
+                    b.ToTable("imported_people", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.MessageDraft", b =>
@@ -1732,6 +1816,107 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasDatabaseName("ux_thread_follows");
 
                     b.ToTable("thread_follows", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.WorkspaceImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<long>("AvailableTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("available_ticks");
+
+                    b.Property<long?>("CompletedTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("completed_ticks");
+
+                    b.Property<long>("CreatedTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_ticks");
+
+                    b.Property<int>("DoneMessages")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("done_messages");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("file_name");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lease_token");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Report")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("report");
+
+                    b.Property<string>("Selection")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("selection");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("storage_key");
+
+                    b.Property<string>("StorageProvider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("storage_provider");
+
+                    b.Property<int>("TotalMessages")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("total_messages");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_workspace_imports");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_workspace_imports_user_id");
+
+                    b.HasIndex("OrganizationId", "CreatedTicks")
+                        .HasDatabaseName("ix_workspace_imports_organization_id_created_ticks");
+
+                    b.HasIndex("Status", "AvailableTicks")
+                        .HasDatabaseName("ix_workspace_imports_status_available_ticks");
+
+                    b.ToTable("workspace_imports", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Installations.Installation", b =>
@@ -4047,6 +4232,46 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasConstraintName("fk_file_pins_conversation_events_conversation_id_entry_id");
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ImportedChannel", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_imported_channels_conversations_conversation_id");
+
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.WorkspaceImport", null)
+                        .WithMany()
+                        .HasForeignKey("ImportId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_imported_channels_workspace_imports_import_id");
+
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_imported_channels_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.ImportedPerson", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_imported_people_organizations_organization_id");
+
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_imported_people_users_user_id");
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.MessageDraft", b =>
                 {
                     b.HasOne("Audorix.KnockTwice.Domain.Conversations.Conversation", null)
@@ -4241,6 +4466,23 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_thread_follows_conversation_events_conversation_id_root_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.WorkspaceImport", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workspace_imports_organizations_organization_id");
+
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_workspace_imports_users_user_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Notifications.NativePushDevice", b =>

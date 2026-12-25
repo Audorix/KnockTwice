@@ -662,6 +662,28 @@ See the [Phase 79 record](releases/phase-79-conversation-exports.md).
 
 **Consequences:** A message deleted after an export was made stays in that export until it expires, and in downloaded copies for good. Privacy notices should mention exports. Exports need storage and temporary disk space beyond the quotas. The JSON format has a version number; the importer planned for Phase 80 can build on it.
 
+### ADR-044: Importing a Slack export
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 80.
+
+**Context:** A team that moves here wants to keep its history. The file comes from outside, can be edited, and can be large. An import that stops half-way must not leave duplicates.
+
+**Decision:**
+
+- *Source.* The ZIP file a Slack workspace owner downloads. Only public and private channels; never direct messages.
+- *Who.* Organization owners, into a workspace they belong to. Each source channel becomes a new channel; existing channels are never changed.
+- *Dry run first.* Uploading only checks the file. The check and the import use the same reader, so the report says what the import does, with a reason for every record left out.
+- *People.* Authors are matched by email address to active members with a confirmed address. All others get a stand-in: a name without email address or sign-in, as website visitors have, which goes with the organization. Nobody is invited.
+- *Marked.* Every imported message says so, because the file proves nothing about its author.
+- *Files by name only.* The export has links, not files. The server makes no connection to outside.
+- *Retries.* Each batch is saved in one transaction with the position it reached, and that position is a concurrency check. One row for each source channel and organization makes later imports skip what is complete.
+- *Hidden until complete.* A channel gets its people and its visibility at the end.
+- *Bounded.* One unfinished import for each organization and person, limits on the file and its unpacked size, and the file is erased after the import or after 7 days.
+
+See the [Phase 80 record](releases/phase-80-slack-import.md).
+
+**Consequences:** People who join the organization after the import are not linked to their old messages. New messages written in Slack after the import cannot be added to a complete channel. Another source needs its own reader; the rest can be used again.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

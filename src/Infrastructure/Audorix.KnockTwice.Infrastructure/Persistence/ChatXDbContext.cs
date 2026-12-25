@@ -82,6 +82,12 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Conversations.ConversationExport> ConversationExports => Set<Domain.Conversations.ConversationExport>();
 
+    public DbSet<Domain.Conversations.WorkspaceImport> WorkspaceImports => Set<Domain.Conversations.WorkspaceImport>();
+
+    public DbSet<Domain.Conversations.ImportedChannel> ImportedChannels => Set<Domain.Conversations.ImportedChannel>();
+
+    public DbSet<Domain.Conversations.ImportedPerson> ImportedPeople => Set<Domain.Conversations.ImportedPerson>();
+
     /// <summary>Phase 78: the text of deleted messages that can still be restored.</summary>
     public DbSet<Domain.Conversations.DeletedMessage> DeletedMessages => Set<Domain.Conversations.DeletedMessage>();
 

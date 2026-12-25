@@ -81,6 +81,7 @@ public sealed record ConversationDetailResponse(
 /// <param name="ReplyTo">The quoted message of a reply.</param>
 /// <param name="ClientMessageId">The sender's idempotency key (lets the sender match its pending message).</param>
 /// <param name="Version">Increases with every edit or deletion; keep the highest.</param>
+/// <param name="ImportedFrom">The product the message was imported from, for example <c>slack</c> (Phase 80); null for messages written here.</param>
 public sealed record ConversationEntryResponse(
     Guid Id,
     long Sequence,
@@ -103,7 +104,8 @@ public sealed record ConversationEntryResponse(
     MentionsResponse? Mentions = null,
     bool Pinned = false,
     UserSummaryResponse? ForwardedFrom = null,
-    bool? Saved = null);
+    bool? Saved = null,
+    string? ImportedFrom = null);
 
 /// <summary>A pinned message (Phase 18).</summary>
 public sealed record PinnedMessageResponse(ConversationEntryResponse Entry, UserSummaryResponse? PinnedBy, DateTimeOffset PinnedAtUtc);

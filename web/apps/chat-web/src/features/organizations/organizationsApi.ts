@@ -1,4 +1,6 @@
 import type {
+  ImportResponse,
+  ImportsResponse,
   MyInvitationResponse,
   OrganizationMembersResponse,
   OrganizationResponse,
@@ -168,3 +170,16 @@ export const addWorkspaceGroupMember = (organizationId: string, workspaceId: str
   sendJson('POST', `${workspaceAccessBase(organizationId, workspaceId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`);
 export const removeWorkspaceGroupMember = (organizationId: string, workspaceId: string, groupId: string, userId: string) =>
   sendJson('DELETE', `${workspaceAccessBase(organizationId, workspaceId)}/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`);
+
+/** Phase 80: Slack imports (owners only). */
+const imports = (organizationId: string) => `${base(organizationId)}/imports`;
+
+export const listImports = async (organizationId: string) => (await getJson<ImportsResponse>(imports(organizationId))).body!;
+export const getImport = async (organizationId: string, importId: string) =>
+  (await getJson<ImportResponse>(`${imports(organizationId)}/${encodeURIComponent(importId)}`)).body!;
+/** Large files on slow connections: up to an hour. */
+export const uploadImport = (organizationId: string, file: File) => uploadFile<ImportResponse>(imports(organizationId), file, file.name, 3_600_000);
+export const startImport = (organizationId: string, importId: string, workspaceId: string, channelIds: string[]) =>
+  sendJson('POST', `${imports(organizationId)}/${encodeURIComponent(importId)}/start`, { workspaceId, channelIds });
+export const retryImport = (organizationId: string, importId: string) => sendJson('POST', `${imports(organizationId)}/${encodeURIComponent(importId)}/retry`);
+export const deleteImport = (organizationId: string, importId: string) => sendJson('DELETE', `${imports(organizationId)}/${encodeURIComponent(importId)}`);

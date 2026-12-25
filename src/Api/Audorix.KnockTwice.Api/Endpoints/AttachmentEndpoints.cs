@@ -149,13 +149,14 @@ internal static class MultipartUpload
 {
     private const long EnvelopeAllowance = 64 * 1024;
 
-    public static async Task<T> ReadFileAsync<T>(HttpContext http, long maxFileSize, Func<string, string?, Stream, Task<T>> handler, CancellationToken cancellationToken)
+    public static async Task<T> ReadFileAsync<T>(HttpContext http, long maxFileSize, Func<string, string?, Stream, Task<T>> handler, CancellationToken cancellationToken,
+        string tooLargeCode = "attachment_too_large")
     {
         var request = http.Request;
         var limit = maxFileSize + EnvelopeAllowance;
         if (request.ContentLength > limit)
         {
-            throw new PayloadTooLargeException("attachment_too_large");
+            throw new PayloadTooLargeException(tooLargeCode);
         }
 
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
@@ -186,7 +187,7 @@ internal static class MultipartUpload
         }
         catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
-            throw new PayloadTooLargeException("attachment_too_large");
+            throw new PayloadTooLargeException(tooLargeCode);
         }
         catch (InvalidDataException)
         {

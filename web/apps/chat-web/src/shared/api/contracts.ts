@@ -342,7 +342,8 @@ export type ConversationEntryKind =
   | 'archived'
   | 'pinned'
   | 'host_changed'
-  | 'exported';
+  | 'exported'
+  | 'imported';
 
 export interface ConversationEntryResponse {
   id: string;
@@ -378,6 +379,8 @@ export interface ConversationEntryResponse {
   forwardedFrom?: UserSummary | null;
   /** Phase 18: saved by you (absent in realtime events). */
   saved?: boolean | null;
+  /** Phase 80: the product the message was imported from ("slack"). */
+  importedFrom?: string | null;
 }
 
 export interface PinnedMessageResponse {
@@ -591,6 +594,56 @@ export interface DeletedMessageResponse {
   createdAtUtc: string;
   deletedAtUtc: string;
   restorableUntilUtc: string;
+}
+
+/** Phase 80: an import into an organization, for its owners. */
+export interface ImportResponse {
+  id: string;
+  source: string;
+  fileName: string;
+  size: number;
+  status: 'checking' | 'checked' | 'importing' | 'completed' | 'failed';
+  errorCode: string | null;
+  canRetry: boolean;
+  doneMessages: number;
+  totalMessages: number;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+  expiresAtUtc: string | null;
+  /** Only when one import is read, not in the list. */
+  report: ImportReportResponse | null;
+}
+
+export interface ImportsResponse {
+  /** 0 = importing is turned off. */
+  maxFileBytes: number;
+  messageRetentionDays: number;
+  items: ImportResponse[];
+}
+
+export interface ImportReportResponse {
+  people: number;
+  matchedPeople: number;
+  unmatched: string[];
+  directConversations: number;
+  channels: ImportChannelResponse[];
+  skipped: { channel: string; at: string | null; reason: string; detail: string | null }[];
+}
+
+export interface ImportChannelResponse {
+  id: string;
+  name: string;
+  private: boolean;
+  archived: boolean;
+  messages: number;
+  from: string | null;
+  to: string | null;
+  reactions: number;
+  /** Records left out, by reason. */
+  skipped: Record<string, number>;
+  selected: boolean;
+  state: 'new' | 'partial' | 'imported';
+  conversationId: string | null;
 }
 
 /** Phase 79: one of your exports of a conversation. */

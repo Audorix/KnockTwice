@@ -1189,7 +1189,7 @@ const settingSections: Record<SettingGroup, { key: string; icon: NavIconName; se
     {
       key: 'attachments',
       icon: 'clip',
-      settings: ['Attachments:MaxFileSize', 'Attachments:MaxPerMessage', 'Attachments:UserQuota', 'Exports:MaxFileBytes', 'Conversations:MaxGroupParticipants', 'Attachments:AllowedExtensions'],
+      settings: ['Attachments:MaxFileSize', 'Attachments:MaxPerMessage', 'Attachments:UserQuota', 'Exports:MaxFileBytes', 'Imports:MaxFileBytes', 'Conversations:MaxGroupParticipants', 'Attachments:AllowedExtensions'],
     },
     { key: 'privateChats', icon: 'lock', settings: ['PrivateChats:MaxFileSize', 'PrivateChats:MaxBytesPerChat'] },
   ],

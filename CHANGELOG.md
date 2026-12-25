@@ -34,6 +34,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Import from Slack (Phase 80).** Organization owners upload the ZIP file of a Slack workspace, read a
+  report of what would be imported and what is left out, and bring in the chosen channels as new
+  channels. Authors are matched to members by email address; others keep their old name. Every imported
+  message is marked. A stopped import continues where it was, without duplicates.
 - **Export a conversation (Phase 79).** Owners and administrators of groups and channels, either person
   in a direct chat, and support staff who manage a website conversation can export it as a ZIP with a
   readable page, JSON and, if chosen, the files. They can choose a period. Everyone in the

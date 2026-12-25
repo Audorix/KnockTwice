@@ -77,7 +77,8 @@ Serve `/opt/chatx/web` as static files and forward the API paths to the API. Sta
 - security headers.
 
 Then add your TLS `server` block. Keep `client_max_body_size` in line with
-`Attachments:MaxFileSize` (25 MB by default).
+`Attachments:MaxFileSize` (25 MB by default). Slack imports have their own `location` with a larger
+limit, in line with `Imports:MaxFileBytes` (1 GB by default).
 
 When the proxy runs on the same machine, `Network__TrustedProxies__0=127.0.0.1` (as in the unit
 above) lets per-address limits see the real client address.

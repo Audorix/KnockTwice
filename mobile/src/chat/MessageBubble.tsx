@@ -73,6 +73,7 @@ export function MessageBubble({
         <Text style={{ color: palette.muted, fontSize: 11, alignSelf: 'flex-end' }}>
           {formatTime(entry.createdAtUtc)}
           {entry.editedAtUtc && !deleted ? ` · ${t.edited}` : ''}
+          {entry.importedFrom && !deleted ? ` · ${t.imported}` : ''}
         </Text>
       </Pressable>
       {reactions.length > 0 && (

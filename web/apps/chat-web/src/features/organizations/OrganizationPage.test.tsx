@@ -26,6 +26,7 @@ const routes = (role: 'owner' | 'member') => ({
   'GET /api/v1/organizations/o-1/domains/automatic-enrollment': () => json(200, { enabled: false }),
   'GET /api/v1/organizations/o-1/sso': () => json(200, { configured: false, issuer: null, clientId: null, clientSecretConfigured: false }),
   'GET /api/v1/organizations/o-1/guests': () => json(200, []),
+  'GET /api/v1/organizations/o-1/imports': () => json(200, { maxFileBytes: 1024, messageRetentionDays: 0, items: [] }),
   'GET /api/v1/organizations/o-1/access-control/roles': () => json(200, []),
   'GET /api/v1/organizations/o-1/access-control/groups': () => json(200, []),
 });

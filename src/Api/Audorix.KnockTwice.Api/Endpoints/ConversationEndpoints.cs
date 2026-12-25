@@ -427,7 +427,8 @@ internal static class ConversationEndpoints
         view.Mentions is { } m ? new MentionsResponse(m.UserIds, m.Everyone, m.Here) : null,
         view.Pinned,
         view.ForwardedFrom is null ? null : ToUser(view.ForwardedFrom),
-        view.Saved);
+        view.Saved,
+        view.Entry.ImportedFrom);
 
     internal static ReactionResponse ToReaction(ReactionView view) => new(view.Emoji, view.UserIds.Count, view.UserIds);
 
@@ -463,6 +464,7 @@ internal static class ConversationEndpoints
         ConversationEventKind.Archived => "archived",
         ConversationEventKind.HostChanged => "host_changed",
         ConversationEventKind.Exported => "exported",
+        ConversationEventKind.Imported => "imported",
         _ => "unknown",
     };
 

@@ -78,6 +78,7 @@ const texts = {
     partnerRoom: 'Partner room',
     partnerRoomNotice: 'Partner room: shared with people outside the organization.',
     edited: 'edited',
+    imported: 'imported from Slack',
     olderMessages: 'Older messages',
     reconnecting: 'Reconnecting…',
     offline: 'Offline. Messages will update when the connection is back.',
@@ -208,6 +209,7 @@ const texts = {
     partnerRoom: 'Sala de socios',
     partnerRoomNotice: 'Sala de socios: compartida con personas ajenas a la organización.',
     edited: 'editado',
+    imported: 'importado de Slack',
     olderMessages: 'Mensajes anteriores',
     reconnecting: 'Reconectando…',
     offline: 'Sin conexión. Los mensajes se actualizarán cuando vuelva la conexión.',
@@ -336,6 +338,8 @@ export function describeEntry(entry: EntryForText, type: ConversationSummaryResp
       return fill('hostChanged', { actor, subject });
     case 'exported':
       return fill('exported', { actor });
+    case 'imported':
+      return fill('imported', { actor });
     case 'renamed':
       return fill('renamed', { actor, title });
     case 'description_changed':
