@@ -248,7 +248,7 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                     b.ToTable("attachments", null, t =>
                         {
-                            t.HasCheckConstraint("ck_attachments_linked_ready", "message_entry_id IS NULL OR status IN ('Ready', 'Deleted')");
+                            t.HasCheckConstraint("ck_attachments_linked_ready", "message_entry_id IS NULL OR status IN ('Ready', 'Deleted', 'Retained')");
 
                             t.HasCheckConstraint("ck_attachments_size", "size >= 0");
                         });
@@ -1008,6 +1008,52 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                             t.HasCheckConstraint("ck_conversation_participants_visible_from", "visible_from_sequence >= 1");
                         });
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.DeletedMessage", b =>
+                {
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("entry_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("body");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<Guid>("DeletedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_by_user_id");
+
+                    b.Property<long>("DeletedTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("deleted_ticks");
+
+                    b.Property<string>("Mentions")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mentions");
+
+                    b.HasKey("EntryId")
+                        .HasName("pk_deleted_messages");
+
+                    b.HasIndex("DeletedByUserId")
+                        .HasDatabaseName("ix_deleted_messages_deleted_by_user_id");
+
+                    b.HasIndex("DeletedTicks")
+                        .HasDatabaseName("ix_deleted_messages_ticks");
+
+                    b.HasIndex("ConversationId", "EntryId")
+                        .HasDatabaseName("ix_deleted_messages_conversation_id_entry_id");
+
+                    b.HasIndex("ConversationId", "DeletedByUserId", "DeletedTicks")
+                        .HasDatabaseName("ix_deleted_messages_person");
+
+                    b.ToTable("deleted_messages", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.FilePin", b =>
@@ -3826,6 +3872,24 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_conversation_participants_users_user_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.DeletedMessage", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_deleted_messages_users_deleted_by_user_id");
+
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.ConversationEvent", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId", "EntryId")
+                        .HasPrincipalKey("ConversationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_deleted_messages_conversation_events_conversation_id_entry_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Conversations.FilePin", b =>

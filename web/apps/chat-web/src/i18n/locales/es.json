@@ -533,6 +533,7 @@
     "too_many_reminders": "Ya tiene el máximo de recordatorios (100).",
     "remind_at_invalid": "Elija un momento dentro del próximo año.",
     "reminder_not_found": "Este recordatorio ya no existe.",
+    "message_not_restorable": "Este mensaje ya no se puede restaurar.",
     "archive_unavailable": "Las conversaciones del sitio web no se pueden archivar. Ciérrelas en la bandeja de soporte.",
     "channel_archived": "Este canal está archivado y es de solo lectura.",
     "photo_too_large": "La foto es demasiado grande.",
@@ -930,6 +931,20 @@
     "unpin": "Dejar de fijar",
     "noFiles": "Aún no se han compartido archivos.",
     "olderFiles": "Archivos anteriores"
+  },
+  "restore": {
+    "action": "Restaurar",
+    "until": "Se puede restaurar hasta el {{date}}",
+    "menu": "Eliminados recientemente ({{count}})",
+    "title": "Eliminados recientemente",
+    "hint": "Mensajes que eliminó en esta conversación. Solo usted ve esta lista. Las reacciones, los mensajes fijados y los guardados no vuelven.",
+    "empty": "No hay nada que restaurar.",
+    "close": "Cerrar eliminados recientemente",
+    "erase": "Eliminar definitivamente",
+    "eraseTitle": "¿Eliminar este mensaje definitivamente?",
+    "eraseText": "Su texto y sus archivos se borran ahora y no se podrán restaurar.",
+    "confirmHint_one": "Puede restaurarlo durante {{count}} día.",
+    "confirmHint_other": "Puede restaurarlo durante {{count}} días."
   },
   "demo": {
     "title": "Datos de demostración",

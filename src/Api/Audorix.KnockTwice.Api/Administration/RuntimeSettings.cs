@@ -174,6 +174,7 @@ internal static class RuntimeSettingsCatalog
         new("Retention:UnconfirmedAccountDays", "retention", SettingKind.Integer, 0, 3650),
         new("Retention:MessageDays", "retention", SettingKind.Integer, 0, 36500),
         new("Retention:ClosedSessionDays", "retention", SettingKind.Integer, 0, 3650),
+        new("Retention:DeletedMessageDays", "retention", SettingKind.Integer, 0, 365),
     ];
 
     public static SettingDefinition? Find(string key) => All.FirstOrDefault(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -274,6 +275,7 @@ internal static class RuntimeSettingDefaults
         "Retention:UnconfirmedAccountDays" => (long)new RetentionSettings().UnconfirmedAccountDays,
         "Retention:MessageDays" => (long)new RetentionSettings().MessageDays,
         "Retention:ClosedSessionDays" => (long)new RetentionSettings().ClosedSessionDays,
+        "Retention:DeletedMessageDays" => (long)new RetentionSettings().DeletedMessageDays,
         _ => null,
     };
 }

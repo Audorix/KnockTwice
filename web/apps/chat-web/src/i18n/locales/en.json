@@ -533,6 +533,7 @@
     "too_many_reminders": "You already have the most reminders allowed (100).",
     "remind_at_invalid": "Choose a time in the next year.",
     "reminder_not_found": "This reminder no longer exists.",
+    "message_not_restorable": "This message can no longer be restored.",
     "archive_unavailable": "Website conversations cannot be archived. Close them in the support inbox instead.",
     "channel_archived": "This channel is archived and read-only.",
     "photo_too_large": "The photo is too large.",
@@ -930,6 +931,20 @@
     "unpin": "Unpin conversation",
     "noFiles": "No files shared yet.",
     "olderFiles": "Older files"
+  },
+  "restore": {
+    "action": "Restore",
+    "until": "Can be restored until {{date}}",
+    "menu": "Recently deleted ({{count}})",
+    "title": "Recently deleted",
+    "hint": "Messages you deleted in this conversation. Only you see this list. Reactions, pins and bookmarks do not come back.",
+    "empty": "Nothing to restore.",
+    "close": "Close recently deleted",
+    "erase": "Delete for good",
+    "eraseTitle": "Delete this message for good?",
+    "eraseText": "Its text and files are erased now and cannot be restored.",
+    "confirmHint_one": "You can restore it for {{count}} day.",
+    "confirmHint_other": "You can restore it for {{count}} days."
   },
   "demo": {
     "title": "Demo data",

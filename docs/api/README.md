@@ -82,6 +82,14 @@ endpoint leaves the archive out and returns `archivedCount`; `archived=true` pag
 The whole list still includes archived conversations. A message that notifies the caller, or one
 they send, takes the conversation out. Website conversations answer `409 archive_unavailable`.
 
+A deleted message can be restored by the person who deleted it (Phase 78). `GET
+/api/v1/conversations/{id}/deleted-messages` lists the caller's own deletions, newest first, at most
+100: `{ windowDays, items: [{ id, sequence, author, body, attachments, threadRootId, createdAtUtc,
+deletedAtUtc, restorableUntilUtc }] }`. `POST /api/v1/conversations/{id}/messages/{messageId}/restore`
+brings one back and publishes `MessageUpdated`; `DELETE
+/api/v1/conversations/{id}/deleted-messages/{messageId}` erases it for good. All other cases answer
+`404 message_not_restorable`. `windowDays` is 0 when deleted messages are erased at once.
+
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
 nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before

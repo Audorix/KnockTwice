@@ -130,13 +130,14 @@ public sealed record ReceiptChanged(Guid ConversationId, Guid UserId, string Kin
 /// ADR-023; client message ids are unique per conversation and sender for ever; plain text up to
 /// <see cref="MessagingSettings.MaxLength"/> characters, with replies.
 /// </summary>
-public sealed class MessagingService(
+public sealed partial class MessagingService(
     IConversationStore store,
     ConversationService conversations,
     IContactStore contacts,
     IRealtimePublisher publisher,
     TimeProvider time,
     IOptionsSnapshot<MessagingSettings> settings,
+    IOptionsSnapshot<Administration.RetentionSettings> retention,
     Attachments.AttachmentService attachments,
     Attachments.IAttachmentStore attachmentStore,
     Users.IUserDirectory directory,
@@ -372,6 +373,13 @@ public sealed class MessagingService(
         }
 
         var now = time.GetUtcNow();
+        var mentions = await store.ListMentionsForEntryAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+        var keep = retention.Value.DeletedMessageDays > 0;
+        if (keep)
+        {
+            store.Add(DeletedMessage.Keep(entry, userId, mentions, now)); // Phase 78: for the restore window
+        }
+
         entry.Delete(userId, now);
         if (entry.ThreadRootId is { } rootId && await store.FindEntryAsync(conversationId, rootId, cancellationToken).ConfigureAwait(false) is { } root)
         {
@@ -384,7 +392,7 @@ public sealed class MessagingService(
             store.Remove(reaction);
         }
 
-        foreach (var mention in await store.ListMentionsForEntryAsync(entry.Id, cancellationToken).ConfigureAwait(false))
+        foreach (var mention in mentions)
         {
             store.Remove(mention);
         }
@@ -407,7 +415,14 @@ public sealed class MessagingService(
             store.Remove(filePin);
         }
 
-        // Owner decision: deleting a message deletes its files. Metadata changes commit with the
+        if (keep)
+        {
+            await attachments.RetainForMessageAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+            await SaveWithOutboxAsync(entry, OutboxMessage.MessageDeleted, now, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // Without a restore window, deleting a message deletes its files. Metadata changes commit with the
         // tombstone; the stored bytes are removed afterwards (retried by the cleanup job).
         var files = await attachments.DeleteForMessageAsync(entry.Id, cancellationToken).ConfigureAwait(false);
         await SaveWithOutboxAsync(entry, OutboxMessage.MessageDeleted, now, cancellationToken).ConfigureAwait(false);

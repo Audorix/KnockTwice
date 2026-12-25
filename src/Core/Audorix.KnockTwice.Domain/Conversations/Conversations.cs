@@ -1008,6 +1008,9 @@ public sealed class ConversationEvent
     /// <summary>A reply of this thread was deleted.</summary>
     public void ThreadReplyRemoved() => ThreadReplyCount = Math.Max(0, ThreadReplyCount - 1);
 
+    /// <summary>A deleted reply of this thread was restored (Phase 78).</summary>
+    public void ThreadReplyRestored() => ThreadReplyCount++;
+
     /// <summary>The thread's first message disappeared (retention, removed account): the reply becomes an ordinary message.</summary>
     public void LeaveThread()
     {
@@ -1093,6 +1096,24 @@ public sealed class ConversationEvent
         Body = null;
         DeletedAtUtc = Require.Utc(nowUtc);
         DeletedByUserId = Require.Id(byUserId);
+        Version++;
+    }
+
+    /// <summary>
+    /// Phase 78: brings the deleted message back at its position, with the text kept in
+    /// <see cref="DeletedMessage"/>. Permission and the restore window are checked by the caller.
+    /// </summary>
+    public void Restore(DeletedMessage kept)
+    {
+        ArgumentNullException.ThrowIfNull(kept);
+        if (!IsMessage || !IsDeleted || kept.EntryId != Id)
+        {
+            throw new DomainRuleException("message_not_restorable", "Only a deleted message with its kept text can be restored.");
+        }
+
+        Body = kept.Body;
+        DeletedAtUtc = null;
+        DeletedByUserId = null;
         Version++;
     }
 

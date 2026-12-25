@@ -277,6 +277,7 @@
         "Retention_VisitorInactiveDays": "Eliminar visitantes anónimos del sitio web inactivos durante (días, 0 = nunca)",
         "Retention_UnconfirmedAccountDays": "Eliminar cuentas nunca confirmadas después de (días, 0 = nunca)",
         "Retention_MessageDays": "Eliminar mensajes y sus archivos con más de (días, 0 = conservar siempre)",
+        "Retention_DeletedMessageDays": "Los mensajes eliminados se pueden restaurar durante (días, 0 = borrar al momento)",
         "Retention_ClosedSessionDays": "Eliminar sesiones cerradas o caducadas tras (días, 0 = conservar)",
         "Search_Enabled": "Búsqueda de mensajes",
         "Notifications_EmailEnabled": "Notificaciones por correo",
@@ -344,7 +345,7 @@
         },
         "retention": {
           "title": "Retención de datos",
-          "text": "0 conserva los datos."
+          "text": "0 conserva los datos. En los mensajes eliminados, 0 los borra al momento."
         },
         "more": {
           "title": "Más ajustes",

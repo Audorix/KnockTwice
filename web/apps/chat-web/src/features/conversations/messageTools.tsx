@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import type { ConversationEntryResponse, ConversationSummaryResponse, PinnedFileResponse, PinnedMessageResponse, SharedFileResponse } from '../../shared/api/contracts';
+import type { ConversationEntryResponse, DeletedMessageResponse, ConversationSummaryResponse, PinnedFileResponse, PinnedMessageResponse, SharedFileResponse } from '../../shared/api/contracts';
 import { NavIcon } from '../../shared/components/NavIcon';
 import { attachmentUrl } from '../attachments/attachmentsApi';
+import { useConfirm } from '../../shared/components/ConfirmDialog';
 import { FormAlert } from '../../shared/components/Field';
 import { formatDateTime } from '../../shared/format';
 import { errorMessage } from '../auth/errors';
@@ -352,5 +353,76 @@ export function ForwardDialog({
         </form>
       </div>
     </div>
+  );
+}
+
+/** Phase 78: the messages you deleted here, with their text: restore them or erase them for good. */
+export function DeletedMessagesDialog({ items, language, onRestore, onErase, onClose }: {
+  items: DeletedMessageResponse[];
+  language: string;
+  onRestore: (messageId: string) => Promise<void>;
+  onErase: (messageId: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => dialog.current?.focus(), []);
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+      // The pressed button goes with its message: keep the focus inside, so Escape still works.
+      dialog.current?.focus();
+    }
+  };
+
+  const erase = async (item: DeletedMessageResponse) => {
+    if (await confirm({ title: t('restore.eraseTitle'), text: t('restore.eraseText'), confirmLabel: t('restore.erase') })) await run(() => onErase(item.id));
+  };
+
+  return (
+    <>
+      <div className="cx-modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="cx-modal" role="dialog" aria-modal="true" aria-labelledby="deleted-title" tabIndex={-1} ref={dialog} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+          <div className="d-flex justify-content-between align-items-center mb-2">
+            <h3 id="deleted-title" className="h5 mb-0">{t('restore.title')}</h3>
+            <button type="button" className="btn-close" aria-label={t('restore.close')} onClick={onClose} />
+          </div>
+          <p className="cx-meta">{t('restore.hint')}</p>
+          {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
+          {items.length === 0 && <p className="cx-muted mb-0">{t('restore.empty')}</p>}
+          <ul className="list-unstyled mb-0">
+            {items.map((item) => (
+              <li key={item.id} className="cx-deleted-item">
+                <p className="cx-meta mb-1">
+                  {item.author?.displayName ?? t('conversations.someone')} · {new Date(item.createdAtUtc).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
+                </p>
+                {item.body && <p className="cx-deleted-text mb-1">{toPlainText(item.body)}</p>}
+                {item.attachments.length > 0 && <p className="cx-meta mb-1">{item.attachments.map((f) => f.fileName).join(', ')}</p>}
+                <div className="d-flex flex-wrap gap-2 align-items-center">
+                  <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy} onClick={() => void run(() => onRestore(item.id))}>
+                    {t('restore.action')}
+                  </button>
+                  <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => void erase(item)}>
+                    {t('restore.erase')}
+                  </button>
+                  <span className="cx-meta">{t('restore.until', { date: new Date(item.restorableUntilUtc).toLocaleDateString(language) })}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      {confirmDialog}
+    </>
   );
 }

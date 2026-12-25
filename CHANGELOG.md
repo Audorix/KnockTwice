@@ -24,6 +24,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
+- **Deleted messages are erased after 30 days instead of at once (Phase 78).** They are hidden from
+  everyone immediately, but their text and files stay stored for the restore window and count towards
+  the storage quota. Set `Retention:DeletedMessageDays` to 0 to erase at once as before.
 - **Guests are invited to partner rooms only (Phase 76).** On upgrade, every channel with a guest or
   an open guest invitation becomes a partner room, and therefore **private**: its members and guests
   stay, but other people in the workspace no longer find it. API clients that invite guests to an
@@ -31,6 +34,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Restore deleted messages (Phase 78).** Whoever deleted a message can bring it back for 30 days,
+  with its files: **Restore** on the deleted message, or **Recently deleted** in the conversation's
+  menu. **Delete for good** erases it at once. Administrators set the window from 0 to 365 days.
 - **Your own archive (Phase 77).** Put a direct chat, group or channel in your archive to take it off
   your list, on the web and in the mobile app. Only you see it, and you can undo it at any time. A new
   message brings the chat back, unless you muted it; at "only mentions", a mention does.

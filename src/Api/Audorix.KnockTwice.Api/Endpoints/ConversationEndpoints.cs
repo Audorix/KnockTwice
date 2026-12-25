@@ -153,6 +153,24 @@ internal static class ConversationEndpoints
             await messaging.DeleteAsync(http.User.RequireUserId(), conversationId, messageId, ct);
             return TypedResults.NoContent();
         }).WithSummary("Deletes a message (own messages; group owners and administrators also others'). A tombstone stays in history.");
+        messages.MapPost("/{messageId:guid}/restore", async (
+            Guid conversationId, Guid messageId, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
+            TypedResults.Ok(ToEntry(await messaging.RestoreAsync(http.User.RequireUserId(), conversationId, messageId, ct))))
+            .WithSummary("Restores a message the caller deleted, with its files, while the restore window lasts.");
+        conversations.MapGet("/{conversationId:guid}/deleted-messages", async (
+            Guid conversationId, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
+            TypedResults.Ok(new DeletedMessagesResponse(messaging.RestoreWindowDays,
+                (await messaging.ListDeletedAsync(http.User.RequireUserId(), conversationId, ct)).Select(d => new DeletedMessageResponse(
+                    d.Entry.Entry.Id, d.Entry.Entry.Sequence, d.Entry.Actor is null ? null : ToUser(d.Entry.Actor), d.Body,
+                    d.Files.Select(AttachmentEndpoints.ToMessageAttachment).ToList(), d.Entry.Entry.ThreadRootId,
+                    d.Entry.Entry.CreatedAtUtc, d.DeletedAtUtc, d.RestorableUntilUtc)).ToList())))
+            .WithSummary("What the caller deleted in the conversation and can still restore, newest first (at most 100). Nobody else sees it.");
+        conversations.MapDelete("/{conversationId:guid}/deleted-messages/{messageId:guid}", async (
+            Guid conversationId, Guid messageId, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
+        {
+            await messaging.EraseDeletedAsync(http.User.RequireUserId(), conversationId, messageId, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Erases a message the caller deleted for good, with its files, before the restore window ends.");
         messages.MapPut("/{messageId:guid}/reactions", async (
             Guid conversationId, Guid messageId, SetReactionRequest request, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
         {

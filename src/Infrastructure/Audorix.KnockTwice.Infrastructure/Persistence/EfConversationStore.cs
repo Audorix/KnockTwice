@@ -675,6 +675,27 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
         }
     }
 
+    public void Add(DeletedMessage message) => db.DeletedMessages.Add(message);
+
+    public void Remove(DeletedMessage message) => db.DeletedMessages.Remove(message);
+
+    public Task<DeletedMessage?> FindDeletedMessageAsync(Guid conversationId, Guid entryId, CancellationToken cancellationToken) =>
+        db.DeletedMessages.FirstOrDefaultAsync(d => d.EntryId == entryId && d.ConversationId == conversationId, cancellationToken);
+
+    public async Task<IReadOnlyList<DeletedMessage>> ListDeletedMessagesAsync(
+        Guid conversationId, Guid deletedByUserId, long sinceTicks, int limit, CancellationToken cancellationToken) =>
+        await db.DeletedMessages.AsNoTracking()
+            .Where(d => d.ConversationId == conversationId && d.DeletedByUserId == deletedByUserId && d.DeletedTicks > sinceTicks)
+            .OrderByDescending(d => d.DeletedTicks)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<DeletedMessage>> ListExpiredDeletedMessagesAsync(long untilTicks, int limit, CancellationToken cancellationToken) =>
+        await db.DeletedMessages.Where(d => d.DeletedTicks <= untilTicks)
+            .OrderBy(d => d.DeletedTicks)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public Task RestorePersonalArchivesAsync(ConversationEvent message, IReadOnlyCollection<Guid> mentionedUserIds, CancellationToken cancellationToken)
     {
         var author = message.ActorUserId;

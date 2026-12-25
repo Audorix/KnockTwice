@@ -108,6 +108,63 @@ describe('ConversationView', () => {
     expect(historyLoads).toBe(loadsBefore);
   });
 
+  it('restores a message you deleted, and erases one for good (Phase 78)', async () => {
+    const calls: string[] = [];
+    const tombstone = (id: string, sequence: number, actor: typeof ana) => ({
+      id, sequence, kind: 'message', actor, subject: null, text: null, body: null, createdAtUtc: '2026-11-22T09:10:00Z', deletedAtUtc: '2026-11-22T09:11:00Z', version: 2,
+    });
+    const kept = (id: string, sequence: number, body: string) => ({
+      id, sequence, author: ana, body, attachments: [{ id: `f-${id}`, fileName: `${id}.pdf`, contentType: 'application/pdf', kind: 'file', size: 10 }],
+      threadRootId: null, createdAtUtc: '2026-11-22T09:10:00Z', deletedAtUtc: '2026-11-22T09:11:00Z', restorableUntilUtc: '2026-12-22T09:11:00Z',
+    });
+    let items = [kept('d2', 11, 'Second draft'), kept('d1', 10, 'First draft')];
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, me),
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1': () => json(200, detail(12, 12)),
+      'GET /api/v1/conversations/c1/history': () =>
+        json(200, { ...history, items: [...history.items, tombstone('d1', 10, ana), tombstone('d2', 11, ana), tombstone('d3', 12, ben)] }),
+      'GET /api/v1/conversations/c1/deleted-messages': () => json(200, { windowDays: 30, items }),
+      'POST /api/v1/conversations/c1/messages/d1/restore': () => {
+        calls.push('restore d1');
+        items = items.filter((i) => i.id !== 'd1');
+        return json(200, { ...tombstone('d1', 10, ana), body: 'First draft', deletedAtUtc: null, version: 3 });
+      },
+      'DELETE /api/v1/conversations/c1/deleted-messages/d2': () => {
+        calls.push('erase d2');
+        items = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <AuthProvider>
+        <ConversationView conversationId="c1" onChanged={() => undefined} />
+      </AuthProvider>,
+    );
+
+    // Two of the three deleted messages are mine to restore; their text is not in the timeline.
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Restore' })).toHaveLength(2));
+    expect(screen.getAllByText('This message was deleted.')).toHaveLength(3);
+    expect(screen.queryByText('First draft')).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Restore' })[0]!);
+    expect(await screen.findByText('First draft')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Restore' })).toHaveLength(1));
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Recently deleted (1)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Recently deleted' });
+    expect(within(dialog).getByText('Second draft')).toBeInTheDocument();
+    expect(within(dialog).getByText('d2.pdf')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete for good' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete for good' }));
+    expect(await within(dialog).findByText('Nothing to restore.')).toBeInTheDocument();
+    expect(calls).toEqual(['restore d1', 'erase d2']);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Recently deleted' })).not.toBeInTheDocument();
+  });
+
   it('sends a reply with a client message id and shows its receipt', async () => {
     const sent: Record<string, unknown>[] = [];
     let benRead = 0;

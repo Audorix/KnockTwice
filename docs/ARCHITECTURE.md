@@ -606,7 +606,7 @@ The draft's per-message read route may remain as a compatibility facade over par
 
 ### 17.5 Attachment lifecycle
 
-Suggested states: `PendingUpload`, `Quarantined`, `Ready`, `Rejected`, `Deleted`. Upload intent binds size/type limits, actor, scope and conversation before accepting bytes. Store under generated private keys. Validate actual byte count, detected type and signature; run configured malware checks before `Ready`.
+Suggested states: `PendingUpload`, `Quarantined`, `Ready`, `Rejected`, `Retained` (deleted with its message, kept for the restore window), `Deleted`. Upload intent binds size/type limits, actor, scope and conversation before accepting bytes. Store under generated private keys. Validate actual byte count, detected type and signature; run configured malware checks before `Ready`.
 
 Only ready attachments can be linked to a message. Clean up expired uploads and orphaned objects idempotently. A storage failure must not leave a message falsely reporting an available attachment. Authorize each download; if signed download URLs are used, keep lifetimes short and document that issued URLs remain usable until expiry. Prevent local path traversal and avoid inline execution of active file types.
 

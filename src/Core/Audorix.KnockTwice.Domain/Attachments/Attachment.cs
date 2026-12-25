@@ -19,6 +19,9 @@ public enum AttachmentStatus
 
     /// <summary>Removed by its owner, with its message, or as an abandoned upload.</summary>
     Deleted = 5,
+
+    /// <summary>Phase 78: its message was deleted; the bytes are kept for the restore window and served to nobody.</summary>
+    Retained = 6,
 }
 
 /// <summary>
@@ -173,6 +176,31 @@ public sealed class Attachment
 
         Status = AttachmentStatus.Deleted;
         DeletedAtUtc ??= Require.Utc(nowUtc);
+    }
+
+    /// <summary>Phase 78: the message was deleted and can still be restored. Files that are not ready are simply deleted.</summary>
+    public void Retain(DateTimeOffset nowUtc)
+    {
+        if (!IsReady)
+        {
+            Delete(nowUtc);
+            return;
+        }
+
+        Status = AttachmentStatus.Retained;
+        DeletedAtUtc = Require.Utc(nowUtc);
+    }
+
+    /// <summary>Phase 78: its message was restored.</summary>
+    public void Restore()
+    {
+        if (Status != AttachmentStatus.Retained)
+        {
+            return;
+        }
+
+        Status = AttachmentStatus.Ready;
+        DeletedAtUtc = null;
     }
 
     public void ContentWasRemoved() => ContentRemoved = true;

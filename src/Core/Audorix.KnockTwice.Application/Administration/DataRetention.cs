@@ -27,6 +27,12 @@ public sealed class RetentionSettings
     /// </summary>
     public int ClosedSessionDays { get; set; } = 30;
 
+    /// <summary>
+    /// Phase 78: a deleted message can be restored, by the person who deleted it, for this many days;
+    /// its text and files are kept until then. 0 erases them at once.
+    /// </summary>
+    public int DeletedMessageDays { get; set; } = 30;
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
@@ -48,6 +54,11 @@ public sealed class RetentionSettings
         if (ClosedSessionDays is < 0 or > 3650)
         {
             errors.Add("Retention:ClosedSessionDays must be 0 (off) to 3650.");
+        }
+
+        if (DeletedMessageDays is < 0 or > 365)
+        {
+            errors.Add("Retention:DeletedMessageDays must be 0 (erase at once) to 365.");
         }
 
         return errors;

@@ -51,6 +51,14 @@ internal sealed class EfAccountErasure(ChatXDbContext db, Application.Attachment
                 upload.Delete(nowUtc);
             }
 
+            // Phase 78: nobody could restore what this person deleted any more, so it goes now.
+            var deletedByUser = db.DeletedMessages.Where(d => d.DeletedByUserId == userId);
+            foreach (var kept in await db.Attachments.Where(a => a.Status == AttachmentStatus.Retained && deletedByUser.Any(d => d.EntryId == a.MessageEntryId))
+                         .ToListAsync(cancellationToken).ConfigureAwait(false))
+            {
+                kept.Delete(nowUtc);
+            }
+
             foreach (var guest in await db.OrganizationGuests.Where(g => g.UserId == userId && g.Status == MembershipStatus.Active)
                          .ToListAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -69,6 +77,7 @@ internal sealed class EfAccountErasure(ChatXDbContext db, Application.Attachment
             await db.UserBlocks.Where(b => b.BlockerId == userId || b.BlockedId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.TeamMembers.Where(t => t.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.WidgetResponders.Where(r => r.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            await db.DeletedMessages.Where(d => d.DeletedByUserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.SavedMessages.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.SavedSearches.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.MessageDrafts.Where(d => d.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

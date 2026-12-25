@@ -133,7 +133,7 @@ public sealed class AttachmentService(
     public async Task<Attachment> GetAsync(Guid userId, Guid attachmentId, CancellationToken cancellationToken)
     {
         var attachment = await attachments.FindAsync(attachmentId, cancellationToken).ConfigureAwait(false);
-        if (attachment is null || attachment.Status == AttachmentStatus.Deleted)
+        if (attachment is null || attachment.Status is AttachmentStatus.Deleted or AttachmentStatus.Retained)
         {
             throw new ResourceNotFoundException(NotFound);
         }
@@ -178,7 +178,7 @@ public sealed class AttachmentService(
     public async Task DeleteAsync(Guid userId, Guid attachmentId, CancellationToken cancellationToken)
     {
         var attachment = await attachments.FindAsync(attachmentId, cancellationToken).ConfigureAwait(false);
-        if (attachment is null || attachment.OwnerUserId != userId || attachment.Status == AttachmentStatus.Deleted)
+        if (attachment is null || attachment.OwnerUserId != userId || attachment.Status is AttachmentStatus.Deleted or AttachmentStatus.Retained)
         {
             throw new ResourceNotFoundException(NotFound);
         }
@@ -324,6 +324,43 @@ public sealed class AttachmentService(
 
         return linked;
     }
+
+    /// <summary>Phase 78: keeps the files of a deleted message for the restore window (saved with the message by the caller).</summary>
+    public async Task RetainForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        foreach (var attachment in await attachments.ListForMessageAsync(messageEntryId, cancellationToken).ConfigureAwait(false))
+        {
+            attachment.Retain(now);
+        }
+    }
+
+    /// <summary>Phase 78: the message is restored with its files (saved by the caller).</summary>
+    public async Task RestoreForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken)
+    {
+        foreach (var attachment in await attachments.ListRetainedForMessagesAsync([messageEntryId], cancellationToken).ConfigureAwait(false))
+        {
+            attachment.Restore();
+        }
+    }
+
+    /// <summary>Phase 78: gives up the kept files of deleted messages (saved by the caller, who then removes the content).</summary>
+    public async Task<IReadOnlyList<Attachment>> ReleaseRetainedAsync(IReadOnlyCollection<Guid> messageEntryIds, CancellationToken cancellationToken)
+    {
+        var kept = await attachments.ListRetainedForMessagesAsync(messageEntryIds, cancellationToken).ConfigureAwait(false);
+        var now = time.GetUtcNow();
+        foreach (var attachment in kept)
+        {
+            attachment.Delete(now);
+        }
+
+        return kept;
+    }
+
+    /// <summary>Names of the files kept with deleted messages, for the person who may restore them.</summary>
+    public async Task<ILookup<Guid, AttachmentView>> ListRetainedAsync(IReadOnlyCollection<Guid> messageEntryIds, CancellationToken cancellationToken) =>
+        (await attachments.ListRetainedForMessagesAsync(messageEntryIds, cancellationToken).ConfigureAwait(false))
+            .ToLookup(a => a.MessageEntryId!.Value, ToView);
 
     /// <summary>Removes stored content after the deletion was committed; failures are retried by the cleanup job.</summary>
     public async Task RemoveContentAndSaveAsync(IReadOnlyCollection<Attachment> deleted, CancellationToken cancellationToken)

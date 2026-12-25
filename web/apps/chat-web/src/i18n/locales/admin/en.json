@@ -277,6 +277,7 @@
         "Retention_VisitorInactiveDays": "Delete anonymous website visitors inactive for (days, 0 = never)",
         "Retention_UnconfirmedAccountDays": "Delete accounts never confirmed after (days, 0 = never)",
         "Retention_MessageDays": "Delete messages and their files older than (days, 0 = keep for ever)",
+        "Retention_DeletedMessageDays": "Deleted messages can be restored for (days, 0 = erase at once)",
         "Retention_ClosedSessionDays": "Delete signed-out and expired sign-in sessions after (days, 0 = keep)",
         "Search_Enabled": "Message search",
         "Notifications_EmailEnabled": "Email notifications",
@@ -344,7 +345,7 @@
         },
         "retention": {
           "title": "Data retention",
-          "text": "0 keeps the data."
+          "text": "0 keeps the data. For deleted messages, 0 erases them at once."
         },
         "more": {
           "title": "More settings",

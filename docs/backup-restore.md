@@ -70,7 +70,8 @@ replication, and restore the bucket to the same point in time as the database.
 
 ## Deleted data and backups
 
-Deleting an account, an organization or old messages (retention) removes them from the live
+Deleting an account, an organization or old messages (retention), and the end of the restore window
+for deleted messages (Phase 78, 30 days by default), removes them from the live
 installation only. Older backups still contain them until they expire, so keep backups only as
 long as you need them and include their lifetime in your privacy notice.
 

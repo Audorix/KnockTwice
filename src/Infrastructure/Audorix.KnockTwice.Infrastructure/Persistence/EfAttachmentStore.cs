@@ -22,6 +22,11 @@ internal sealed class EfAttachmentStore(ChatXDbContext db) : IAttachmentStore
     public async Task<IReadOnlyList<Attachment>> ListForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken) =>
         await db.Attachments.Where(a => a.MessageEntryId == messageEntryId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<Attachment>> ListRetainedForMessagesAsync(IReadOnlyCollection<Guid> messageEntryIds, CancellationToken cancellationToken) =>
+        await db.Attachments
+            .Where(a => a.MessageEntryId != null && messageEntryIds.Contains(a.MessageEntryId.Value) && a.Status == AttachmentStatus.Retained)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task<long> SumStoredSizeAsync(Guid ownerUserId, CancellationToken cancellationToken) =>
         await db.Attachments
             .Where(a => a.OwnerUserId == ownerUserId && a.Status != AttachmentStatus.Deleted && a.Status != AttachmentStatus.Rejected)
@@ -54,7 +59,7 @@ internal sealed class EfAttachmentStore(ChatXDbContext db) : IAttachmentStore
 
     public async Task<IReadOnlyList<Attachment>> ListStorageMigrationCandidatesAsync(string sourceProvider, string legacyProvider, int skip, int take, CancellationToken cancellationToken) =>
         await db.Attachments.AsNoTracking()
-            .Where(a => !a.ContentRemoved && (a.Status == AttachmentStatus.Ready || a.Status == AttachmentStatus.Quarantined)
+            .Where(a => !a.ContentRemoved && (a.Status == AttachmentStatus.Ready || a.Status == AttachmentStatus.Quarantined || a.Status == AttachmentStatus.Retained)
                 && (a.StorageProvider == sourceProvider || (a.StorageProvider == null && legacyProvider == sourceProvider)))
             .OrderBy(a => a.Id)
             .Skip(skip)

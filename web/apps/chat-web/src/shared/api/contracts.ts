@@ -579,6 +579,25 @@ export interface ConversationHistoryResponse {
 }
 
 /** A page of the conversation list (Phase 22). Pass nextCursor as `after` for the next page. */
+/** Phase 78: a message you deleted and can still restore. The files open again once it is restored. */
+export interface DeletedMessageResponse {
+  id: string;
+  sequence: number;
+  author: UserSummary | null;
+  body: string;
+  attachments: MessageAttachmentResponse[];
+  threadRootId: string | null;
+  createdAtUtc: string;
+  deletedAtUtc: string;
+  restorableUntilUtc: string;
+}
+
+export interface DeletedMessagesResponse {
+  /** How long deleted messages can be restored; 0 when they are erased at once. */
+  windowDays: number;
+  items: DeletedMessageResponse[];
+}
+
 export interface ConversationListPageResponse {
   items: ConversationSummaryResponse[];
   nextCursor: string | null;

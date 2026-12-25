@@ -173,6 +173,19 @@ public interface IConversationStore
 
     Task<IReadOnlyList<MessageMention>> ListMentionsForEntryAsync(Guid entryId, CancellationToken cancellationToken);
 
+    // Phase 78: the kept text of deleted messages.
+    void Add(DeletedMessage message);
+
+    void Remove(DeletedMessage message);
+
+    Task<DeletedMessage?> FindDeletedMessageAsync(Guid conversationId, Guid entryId, CancellationToken cancellationToken);
+
+    /// <summary>What <paramref name="deletedByUserId"/> deleted in the conversation after <paramref name="sinceTicks"/>, newest first.</summary>
+    Task<IReadOnlyList<DeletedMessage>> ListDeletedMessagesAsync(Guid conversationId, Guid deletedByUserId, long sinceTicks, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Kept messages of every conversation deleted at or before <paramref name="untilTicks"/>, oldest first.</summary>
+    Task<IReadOnlyList<DeletedMessage>> ListExpiredDeletedMessagesAsync(long untilTicks, int limit, CancellationToken cancellationToken);
+
     /// <summary>Who the entries mention: named people per entry, and which entries used @everyone / @here.</summary>
     Task<IReadOnlyDictionary<Guid, MentionsView>> DescribeMentionsAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken);
 

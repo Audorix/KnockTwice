@@ -181,6 +181,15 @@ public sealed record SendMessageRequest(
 
 public sealed record EditMessageRequest(string? Body);
 
+/// <summary>Phase 78: what the caller deleted in a conversation and can still restore, newest first.</summary>
+/// <param name="WindowDays">How long deleted messages can be restored; 0 when they are erased at once.</param>
+public sealed record DeletedMessagesResponse(int WindowDays, IReadOnlyList<DeletedMessageResponse> Items);
+
+/// <param name="Attachments">Names only; the files cannot be opened until the message is restored.</param>
+public sealed record DeletedMessageResponse(
+    Guid Id, long Sequence, UserSummaryResponse? Author, string Body, IReadOnlyList<Attachments.MessageAttachmentResponse> Attachments, Guid? ThreadRootId,
+    DateTimeOffset CreatedAtUtc, DateTimeOffset DeletedAtUtc, DateTimeOffset RestorableUntilUtc);
+
 public sealed record MarkConversationDeliveredRequest(long Sequence);
 
 public sealed record ConversationDeliveredResponse(long LastDeliveredSequence);

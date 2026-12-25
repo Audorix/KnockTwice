@@ -80,6 +80,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Application.Messaging.OutboxMessage> OutboxMessages => Set<Application.Messaging.OutboxMessage>();
 
+    /// <summary>Phase 78: the text of deleted messages that can still be restored.</summary>
+    public DbSet<Domain.Conversations.DeletedMessage> DeletedMessages => Set<Domain.Conversations.DeletedMessage>();
+
     public DbSet<Domain.Attachments.Attachment> Attachments => Set<Domain.Attachments.Attachment>();
 
     public DbSet<Domain.Administration.AuditEntry> AuditEntries => Set<Domain.Administration.AuditEntry>();

@@ -726,7 +726,7 @@ internal static class AdminEndpoints
 
         var current = await db.Attachments.AsNoTracking()
             .Where(a => (a.StorageProvider == sourceProvider || (a.StorageProvider == null && providers.DefaultProvider == sourceProvider))
-                && !a.ContentRemoved && (a.Status == AttachmentStatus.Ready || a.Status == AttachmentStatus.Quarantined))
+                && !a.ContentRemoved && (a.Status == AttachmentStatus.Ready || a.Status == AttachmentStatus.Quarantined || a.Status == AttachmentStatus.Retained))
             .Select(a => new { a.Id, a.StorageKey, a.Size, a.Sha256 })
             .ToListAsync(ct).ConfigureAwait(false);
         var copied = await db.AttachmentStorageMigrationFiles.AsNoTracking()
@@ -749,7 +749,7 @@ internal static class AdminEndpoints
     private static Task<int> MoveProviderReferencesAsync(ChatXDbContext db, string sourceProvider, string destinationProvider,
         string legacyProvider, CancellationToken ct) =>
         db.Attachments.Where(a => (a.StorageProvider == sourceProvider || (a.StorageProvider == null && legacyProvider == sourceProvider))
-                && !a.ContentRemoved && (a.Status == AttachmentStatus.Ready || a.Status == AttachmentStatus.Quarantined))
+                && !a.ContentRemoved && (a.Status == AttachmentStatus.Ready || a.Status == AttachmentStatus.Quarantined || a.Status == AttachmentStatus.Retained))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.StorageProvider, destinationProvider), ct);
 
     private static async Task SaveStorageProviderAsync(ProviderSettingsManager settings, Guid actorId, string provider, CancellationToken ct) =>

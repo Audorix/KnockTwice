@@ -194,6 +194,25 @@ internal sealed class MessageMentionConfiguration : IEntityTypeConfiguration<Mes
     }
 }
 
+/// <summary>Phase 78: the kept text goes with its message, including when that is purged.</summary>
+internal sealed class DeletedMessageConfiguration : IEntityTypeConfiguration<DeletedMessage>
+{
+    public void Configure(EntityTypeBuilder<DeletedMessage> builder)
+    {
+        builder.ToTable("deleted_messages");
+        builder.HasKey(d => d.EntryId);
+        builder.Property(d => d.EntryId).ValueGeneratedNever();
+        builder.Ignore(d => d.DeletedAtUtc);
+        builder.HasIndex(d => d.DeletedTicks).HasDatabaseName("ix_deleted_messages_ticks");
+        builder.HasIndex(d => new { d.ConversationId, d.DeletedByUserId, d.DeletedTicks }).HasDatabaseName("ix_deleted_messages_person");
+        builder.HasOne<ConversationEvent>().WithMany()
+            .HasForeignKey(d => new { d.ConversationId, d.EntryId })
+            .HasPrincipalKey(e => new { e.ConversationId, e.Id })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<ChatXUser>().WithMany().HasForeignKey(d => d.DeletedByUserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>Phase 71: a file pin goes with its message or its file, including when either is purged.</summary>
 internal sealed class FilePinConfiguration : IEntityTypeConfiguration<FilePin>
 {

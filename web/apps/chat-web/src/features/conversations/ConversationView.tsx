@@ -5,6 +5,7 @@ import { navigate, useLocation } from '../../app/router';
 import type {
   AttachmentLimitsResponse,
   ConversationDetailResponse,
+  DeletedMessagesResponse,
   ConversationSummaryResponse,
   ConversationEntryResponse,
   MessageAttachmentResponse,
@@ -15,7 +16,7 @@ import type {
   UserSummary,
 } from '../../shared/api/contracts';
 import { mentionCandidates, useMentionAutocomplete } from './mentions';
-import { ForwardDialog, MessageMenu, PinsPanel, type MessageTools } from './messageTools';
+import { ForwardDialog, MessageMenu, DeletedMessagesDialog, PinsPanel, type MessageTools } from './messageTools';
 import { SharedFiles } from './SharedFiles';
 import { useFormatting } from './formatting';
 import * as planning from '../planning/planningApi';
@@ -222,8 +223,16 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     [conversationId],
   );
 
+  // Phase 78: what this person deleted here and can still restore.
+  const [deletedMessages, setDeletedMessages] = useState<DeletedMessagesResponse | null>(null);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const loadDeleted = useCallback(() => {
+    api.listDeletedMessages(conversationId).then(setDeletedMessages, () => undefined);
+  }, [conversationId]);
+
   const load = useCallback(async () => {
     try {
+      loadDeleted();
       const [d, history] = await Promise.all([api.getConversation(conversationId), api.getHistory(conversationId)]);
       setDetail(d);
       setEntries((current) => history.items.reduce(upsert, current.filter((e) => e.sequence < (history.items[0]?.sequence ?? Infinity))));
@@ -236,7 +245,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     } catch (err) {
       setError(err);
     }
-  }, [conversationId, markRead]);
+  }, [conversationId, markRead, loadDeleted]);
 
   // Phase 22: a cursor taken after loading; after a reconnect only what changed is fetched.
   const changeCursor = useRef<{ cursor: string; at: number } | null>(null);
@@ -300,7 +309,11 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     const offMessage = client.onMessage((type, event) => {
       if (event.conversationId !== conversationId) return;
       const entry = event.entry;
-      if (entry.threadRootId) countReply(type === 'MessageDeleted' ? 'removed' : type === 'MessageCreated' ? 'added' : 'none', entry);
+      if (type === 'MessageDeleted') loadDeleted();
+      // Phase 78: a reply whose deletion was counted here is back.
+      const back = type === 'MessageUpdated' && !entry.deletedAtUtc && countedReplies.current.delete(`removed:${entry.id}`);
+      if (back) countedReplies.current.delete(`added:${entry.id}`);
+      if (entry.threadRootId) countReply(back ? 'added' : type === 'MessageDeleted' ? 'removed' : type === 'MessageCreated' ? 'added' : 'none', entry);
       if (!inMainTimeline(entry)) return;
       setEntries((current) => upsert(current, entry));
       if (entry.actor?.id === me && entry.clientMessageId) {
@@ -349,7 +362,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
       void client.sendTyping(conversationId, false).catch(() => undefined);
       void client.leaveConversation(conversationId).catch(() => undefined);
     };
-  }, [client, conversationId, load, markRead, me, countReply, catchUp]);
+  }, [client, conversationId, load, loadDeleted, markRead, me, countReply, catchUp]);
 
   // Typing indicators expire on their own; drop stale ones locally too.
   useEffect(() => {
@@ -576,6 +589,15 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     } catch (err) {
       setError(err);
     }
+  };
+
+  const restoreMessage = async (messageId: string) => {
+    const entry = await api.restoreMessage(conversationId, messageId);
+    if (inMainTimeline(entry)) setEntries((current) => upsert(current, entry));
+    // Counts once, whether this answer or the realtime event comes first.
+    if (entry.threadRootId) countReply('added', entry);
+    loadDeleted();
+    onChanged();
   };
 
   // Phase 77: your own archive. Archiving closes the conversation; the list offers Undo.
@@ -829,6 +851,18 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   return (
     <section className="cx-card cx-conversation-view" aria-labelledby="conversation-title">
       {confirmDialog}
+      {showDeleted && deletedMessages && (
+        <DeletedMessagesDialog
+          items={deletedMessages.items}
+          language={i18n.language}
+          onRestore={restoreMessage}
+          onErase={async (id) => {
+            await api.eraseDeletedMessage(conversationId, id);
+            loadDeleted();
+          }}
+          onClose={() => setShowDeleted(false)}
+        />
+      )}
       <div className="cx-card-header cx-chat-header">
         <button type="button" className="btn btn-sm cx-back" onClick={() => navigate('/conversations')}>
           <NavIcon name="back" size={18} />
@@ -906,6 +940,8 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
           <ConversationMenu
             pinned={!!c.pinned}
             archived={!!c.personallyArchived}
+            deletedCount={deletedMessages?.items.length ?? 0}
+            onShowDeleted={() => setShowDeleted(true)}
             isChannel={isChannel}
             onToggleArchived={isWebsite ? undefined : () => void setArchived(!c.personallyArchived)}
             privateWith={
@@ -1074,6 +1110,8 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 onOpenThread={canReact ? () => setThreadRoot(entry.threadRootId ?? entry.id) : null}
                 tools={toolsFor(entry)}
                 highlighted={highlight === entry.id}
+                restorableUntil={entry.deletedAtUtc ? deletedMessages?.items.find((d) => d.id === entry.id)?.restorableUntilUtc : undefined}
+                onRestore={() => void restoreMessage(entry.id).catch(setError)}
                 onReply={() => {
                   setEditing(null);
                   setReplyTo(entry);
@@ -1085,7 +1123,9 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 }}
                 onDelete={() => void confirm({
                   title: t('confirm.deleteMessage.title'),
-                  text: t('confirm.deleteMessage.text'),
+                  text: deletedMessages?.windowDays
+                    ? `${t('confirm.deleteMessage.text')} ${t('restore.confirmHint', { count: deletedMessages.windowDays })}`
+                    : t('confirm.deleteMessage.text'),
                   confirmLabel: t('confirm.deleteMessage.action'),
                 }).then((ok) => { if (ok) void (act(() => api.deleteMessage(c.id, entry.id))); })}
               />
@@ -1324,9 +1364,12 @@ function ParticipantStack({ participants }: { participants: UserSummary[] }) {
  * The conversation's "…" menu: pin or unpin it in your list, and start a private chat. A private
  * chat is always between two people, so in a group or channel it first asks with whom.
  */
-function ConversationMenu({ pinned, onTogglePin, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
+function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
   pinned: boolean;
   onTogglePin: () => void;
+  /** Messages this person deleted and can still restore (Phase 78). */
+  deletedCount: number;
+  onShowDeleted: () => void;
   archived: boolean;
   isChannel: boolean;
   /** Left out for website conversations, which are closed in the support inbox. */
@@ -1366,6 +1409,12 @@ function ConversationMenu({ pinned, onTogglePin, archived, isChannel, onToggleAr
             <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onToggleArchived(); }}>
               <NavIcon name="archive" size={18} />
               {t(archived ? 'conversations.archive.restore' : isChannel ? 'conversations.archive.addChannel' : 'conversations.archive.add')}
+            </button>
+          )}
+          {deletedCount > 0 && (
+            <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onShowDeleted(); }}>
+              <NavIcon name="trash" size={18} />
+              {t('restore.menu', { count: deletedCount })}
             </button>
           )}
           {privateWith.length > 0 && (
@@ -1416,6 +1465,8 @@ function MessageItem({
   onOpenThread,
   tools,
   highlighted,
+  restorableUntil,
+  onRestore,
   onReply,
   onEdit,
   onDelete,
@@ -1423,6 +1474,9 @@ function MessageItem({
   conversationId: string;
   tools: MessageTools;
   highlighted: boolean;
+  /** Set on a message this person deleted and can still restore (Phase 78). */
+  restorableUntil?: string | undefined;
+  onRestore?: () => void;
   entry: ConversationEntryResponse;
   mine: boolean;
   showAuthor: boolean;
@@ -1542,6 +1596,16 @@ function MessageItem({
           {deleted ? (
             <p className="cx-message-body">
               <em>{t('messages.deleted')}</em>
+              {restorableUntil && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link p-0 ms-2 align-baseline"
+                  onClick={onRestore}
+                  title={t('restore.until', { date: new Date(restorableUntil).toLocaleDateString(language) })}
+                >
+                  {t('restore.action')}
+                </button>
+              )}
             </p>
           ) : (
             <>

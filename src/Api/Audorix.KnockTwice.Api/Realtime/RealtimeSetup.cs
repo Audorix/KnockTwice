@@ -130,6 +130,17 @@ internal sealed class AttachmentCleanupService(
         {
             try
             {
+                await using (var restoreScope = scopes.CreateAsyncScope())
+                {
+                    // Phase 78: first, so the files released here are removed below in the same run.
+                    var erased = await restoreScope.ServiceProvider.GetRequiredService<Application.Messaging.MessagingService>()
+                        .PurgeDeletedAsync(200, stoppingToken).ConfigureAwait(false);
+                    if (erased > 0)
+                    {
+                        logger.LogInformation("Restore window over: {Erased} deleted message(s) erased.", erased);
+                    }
+                }
+
                 await using var scope = scopes.CreateAsyncScope();
                 var result = await scope.ServiceProvider.GetRequiredService<Application.Attachments.AttachmentService>()
                     .CleanUpAsync(200, stoppingToken).ConfigureAwait(false);

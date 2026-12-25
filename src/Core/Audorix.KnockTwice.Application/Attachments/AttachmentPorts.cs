@@ -177,6 +177,9 @@ public interface IAttachmentStore
     /// <summary>Every attachment linked to the message (tracked, for deletion).</summary>
     Task<IReadOnlyList<Attachment>> ListForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken);
 
+    /// <summary>Phase 78: files kept with deleted messages for the restore window.</summary>
+    Task<IReadOnlyList<Attachment>> ListRetainedForMessagesAsync(IReadOnlyCollection<Guid> messageEntryIds, CancellationToken cancellationToken);
+
     /// <summary>Total size of the owner's attachments that still hold storage.</summary>
     Task<long> SumStoredSizeAsync(Guid ownerUserId, CancellationToken cancellationToken);
 

@@ -257,7 +257,7 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
         var live = attachment is not null && !attachment.ContentRemoved;
         var activeProvider = attachment?.StorageProvider ?? registry.DefaultProvider;
         if (live && activeProvider == sourceProvider) return ("SourceKept", "in_use_at_source");
-        if (live && attachment!.StorageKey == item.StorageKey && attachment.Status is AttachmentStatus.Ready or AttachmentStatus.Quarantined)
+        if (live && attachment!.StorageKey == item.StorageKey && attachment.Status is AttachmentStatus.Ready or AttachmentStatus.Quarantined or AttachmentStatus.Retained)
         {
             await using var active = await registry.Resolve(activeProvider).OpenReadAsync(attachment.StorageKey, ct).ConfigureAwait(false);
             if (active is null) return ("SourceKept", "active_copy_missing");
@@ -346,7 +346,7 @@ internal sealed class AttachmentStorageMigrationWorker(IServiceScopeFactory scop
 
     private static Task<int> MoveProviderReferencesAsync(ChatXDbContext db, string from, string to, CancellationToken ct) =>
         db.Attachments.Where(a => (a.StorageProvider == from || a.StorageProvider == null)
-                && !a.ContentRemoved && (a.Status == Domain.Attachments.AttachmentStatus.Ready || a.Status == Domain.Attachments.AttachmentStatus.Quarantined))
+                && !a.ContentRemoved && (a.Status == Domain.Attachments.AttachmentStatus.Ready || a.Status == Domain.Attachments.AttachmentStatus.Quarantined || a.Status == Domain.Attachments.AttachmentStatus.Retained))
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.StorageProvider, to), ct);
 
     private async Task CompleteIfFinishedAsync(ChatXDbContext db, Guid jobId, Guid token, CancellationToken ct)

@@ -610,7 +610,7 @@ public sealed class AttachmentTests
     public async Task Deleting_a_message_removes_its_files_and_leavers_lose_access()
     {
         await using var db = await TestDatabase.CreateAsync("Sqlite");
-        await using var api = await StartAsync(db);
+        await using var api = await StartAsync(db, new() { ["Retention:DeletedMessageDays"] = "0" }); // no restore window (Phase 78)
         var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
         var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
         var (carl, carlId) = await SignedInAsync(api, "carl@example.org", "Carl");
@@ -757,6 +757,9 @@ public sealed class AttachmentTests
         Assert.Equal(png, await download.Content.ReadAsByteArrayAsync(Ct));
 
         AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"/api/v1/conversations/{direct}/messages/{m}"));
+        Assert.Single(s3.Objects); // kept for the restore window (Phase 78)
+        Assert.Equal("attachment_not_found", await ErrorCodeAsync(await ben.GetAsync($"/api/v1/attachments/{id}/content")));
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"/api/v1/conversations/{direct}/deleted-messages/{m}"));
         Assert.Empty(s3.Objects);
         Assert.Contains(s3.Requests, r => r.StartsWith("DELETE /chatx-attachments/chatx/", StringComparison.Ordinal));
     }

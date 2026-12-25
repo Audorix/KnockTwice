@@ -623,6 +623,25 @@ See the [Phase 77 record](releases/phase-77-personal-archive.md).
 
 **Consequences:** Every sent message costs one more small update, limited to the conversation's participants. API clients that page through the conversation list no longer see archived ones unless they ask.
 
+### ADR-042: A restore window for deleted messages
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 78. Refines the rule that deleting a message erases its text and files at once.
+
+**Context:** Deleting a message was final. A slip of the hand, or a manager removing the wrong message, could not be repaired, not even from the person's own data.
+
+**Decision:**
+
+- *Who.* Whoever deleted the message can restore it: authors what they deleted themselves, managers what they removed from a group or channel, while they still are managers. An author cannot undo a manager's removal. Nobody else can see that a message can be restored, or its text.
+- *How long.* 30 days by default. Installation administrators choose 0 to 365 days (`Retention:DeletedMessageDays`); 0 erases at once, as before. The end is worked out from the current setting, so a shorter window also applies to what is already deleted.
+- *What.* Messages with their files. Deleting an account or an organization stays final.
+- *Kept apart.* The message becomes a tombstone without text at once, as before. The text waits in its own table, `deleted_messages`, and the files get the status `Retained`, which no download, gallery or search accepts. Code that reads history cannot show a kept text by mistake.
+- *Coming back.* The message returns to its position as a new version, with its text, files, mentions and its place in the thread. Reactions, pins and bookmarks are not kept. Nobody is notified again.
+- *Purge.* After the window a restore is refused, and a job that runs every minute erases the text and the files. The person can also erase a message for good earlier. Deleting the account of the person who deleted a message erases it too, because nobody could restore it any more. Message retention (`Retention:MessageDays`) and deleting an organization remove kept copies as well.
+
+See the [Phase 78 record](releases/phase-78-restore-window.md).
+
+**Consequences:** "Deleted" now means hidden from everyone at once and erased after the window. Privacy notices should say so. Kept files take up storage and count towards their owner's quota until they are erased; "Delete for good" frees the space at once. Storage migrations copy kept files too.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

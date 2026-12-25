@@ -1196,7 +1196,7 @@ const settingSections: Record<SettingGroup, { key: string; icon: NavIconName; se
   localization: [{ key: 'languages', icon: 'globe', settings: ['Localization:DefaultLanguage', 'Localization:SupportedLanguages'] }],
   audit: [{ key: 'audit', icon: 'list', settings: ['Audit:RetentionDays'] }],
   retention: [
-    { key: 'retention', icon: 'clock', settings: ['Retention:MessageDays', 'Retention:ClosedSessionDays', 'Retention:UnconfirmedAccountDays', 'Retention:VisitorInactiveDays'] },
+    { key: 'retention', icon: 'clock', settings: ['Retention:MessageDays', 'Retention:DeletedMessageDays', 'Retention:ClosedSessionDays', 'Retention:UnconfirmedAccountDays', 'Retention:VisitorInactiveDays'] },
   ],
 };
 

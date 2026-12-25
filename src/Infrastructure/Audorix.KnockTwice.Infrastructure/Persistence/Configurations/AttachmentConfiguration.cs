@@ -15,7 +15,7 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
         {
             t.HasCheckConstraint("ck_attachments_size", "size >= 0");
             // Only ready files are linked to messages.
-            t.HasCheckConstraint("ck_attachments_linked_ready", "message_entry_id IS NULL OR status IN ('Ready', 'Deleted')");
+            t.HasCheckConstraint("ck_attachments_linked_ready", "message_entry_id IS NULL OR status IN ('Ready', 'Deleted', 'Retained')");
         });
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(16);

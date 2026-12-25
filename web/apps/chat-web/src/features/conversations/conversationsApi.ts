@@ -3,6 +3,7 @@ import type {
   ConversationDetailResponse,
   ConversationEntryResponse,
   ConversationHistoryResponse,
+  DeletedMessagesResponse,
   ConversationListPageResponse,
   ConversationReadResponse,
   ConversationSummaryResponse,
@@ -216,6 +217,19 @@ export async function editMessage(conversationId: string, messageId: string, bod
 
 export const deleteMessage = (conversationId: string, messageId: string) =>
   sendJson('DELETE', `${base(conversationId)}/messages/${encodeURIComponent(messageId)}`);
+
+/** Phase 78: what you deleted here and can still restore, newest first. Nobody else sees it. */
+export async function listDeletedMessages(conversationId: string): Promise<DeletedMessagesResponse> {
+  return (await getJson<DeletedMessagesResponse>(`${base(conversationId)}/deleted-messages`)).body ?? { windowDays: 0, items: [] };
+}
+
+export async function restoreMessage(conversationId: string, messageId: string): Promise<ConversationEntryResponse> {
+  return (await sendJson<ConversationEntryResponse>('POST', `${base(conversationId)}/messages/${encodeURIComponent(messageId)}/restore`))!;
+}
+
+/** Erases a deleted message before its restore window ends. */
+export const eraseDeletedMessage = (conversationId: string, messageId: string) =>
+  sendJson('DELETE', `${base(conversationId)}/deleted-messages/${encodeURIComponent(messageId)}`);
 
 /** ADR-023 delivery acknowledgement for this device. */
 export const markDelivered = (conversationId: string, sequence: number) => sendJson('POST', `${base(conversationId)}/delivered`, { sequence });
