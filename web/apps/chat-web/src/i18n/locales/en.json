@@ -616,7 +616,15 @@
     "too_many_documents": "A message can link to at most 10 documents.",
     "document_not_linkable": "Only files can be linked, not folders.",
     "forward_documents_unavailable": "Messages with company documents can only be forwarded within the same organization.",
-    "drive_account_not_allowed": "That account does not belong to your company. Choose your work account."
+    "drive_account_not_allowed": "That account does not belong to your company. Choose your work account.",
+    "file_store_address_invalid": "That is not the address of a library or shared drive. Open it in your browser and copy the address.",
+    "file_store_key_invalid": "That is not a valid service account key. Paste the whole contents of the JSON file.",
+    "file_store_not_found": "The app cannot find it. Check the address and that the app has access.",
+    "file_store_access_denied": "The app may not store files there. Give it write access and try again.",
+    "company_storage_unavailable": "Your company's document storage cannot be reached. Try again later, or tell an administrator of your organization.",
+    "company_storage_full": "Your company's document storage is full. Tell an administrator of your organization.",
+    "attachment_too_large_for_company_storage": "The document is too large for your company's storage (250 MB at most).",
+    "attachment_changed": "This document was changed outside Knock Twice and is not opened for safety."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -2615,6 +2623,38 @@
         "removeTitle": "Remove the Google Drive connection?",
         "removeText": "Everyone's Google account is disconnected and no new documents can be linked. Links in messages stay."
       }
+    }
+  },
+  "fileStore": {
+    "title": "Where documents are stored",
+    "hint": "New documents from this organization's conversations can be kept in a SharePoint library or a Google shared drive of your company. Pictures, voice messages, audio and video stay in the installation's storage. Files that already exist are not moved.",
+    "accessHint": "In Knock Twice, only people in the conversation can open a document. Anyone with direct access to the library or shared drive can open the files there too, so use one for this purpose only and give few people access.",
+    "active": "New documents are stored here",
+    "earlier": "Only keeps earlier documents",
+    "files_one": "{{count}} document, {{size}}",
+    "files_other": "{{count}} documents, {{size}}",
+    "none": "New documents are kept in the installation's storage.",
+    "provider": "Kind of storage",
+    "addressHint": "Open it in your browser and copy the address.",
+    "keepCredential": "Leave empty to keep the saved one.",
+    "checking": "Checking with a test file…",
+    "save": "Check and use for new documents",
+    "saved": "The test file could be stored, read and deleted. New documents are stored there from now on.",
+    "stop": "Stop using",
+    "stopNamed": "Stop using {{name}}",
+    "stopTitle": "Stop using {{name}} for new documents?",
+    "stopText": "New documents go to the installation's storage. Documents already in the drive stay there and can still be opened, as long as the app keeps its access.",
+    "microsoft": {
+      "option": "SharePoint library",
+      "setup": "Register a separate app in Microsoft Entra with the application permission Sites.Selected, and give it write access to this one site.",
+      "address": "Address of the library",
+      "credential": "Client secret"
+    },
+    "google": {
+      "option": "Google shared drive",
+      "setup": "Create a service account in your company's Google Cloud project, switch on the Google Drive API and add the account to the shared drive as a Manager.",
+      "address": "Address of the shared drive",
+      "credential": "Service account key (contents of the JSON file)"
     }
   }
 }

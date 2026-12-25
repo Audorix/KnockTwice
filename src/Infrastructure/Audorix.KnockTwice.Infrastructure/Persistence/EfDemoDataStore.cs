@@ -576,15 +576,15 @@ internal sealed partial class EfDemoDataStore(ChatXDbContext db, Application.Wid
             await db.UserProfiles.CountAsync(p => p.PhotoKey != null && demoUsers.Contains(p.UserId), cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task<IReadOnlyList<string>> ListAttachmentKeysAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Application.Attachments.StoredFile>> ListAttachmentKeysAsync(CancellationToken cancellationToken)
     {
         var (users, _, conversations) = Scope();
         var files = await db.Attachments
             .Where(a => !a.ContentRemoved && (conversations.Contains(a.ConversationId) || users.Contains(a.OwnerUserId)))
-            .Select(a => a.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(a => new Application.Attachments.StoredFile(a.StorageProvider, a.StorageKey)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var exports = await db.ConversationExports
             .Where(e => e.StorageProvider != null && (conversations.Contains(e.ConversationId) || users.Contains(e.UserId)))
-            .Select(e => e.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(e => new Application.Attachments.StoredFile(e.StorageProvider, e.StorageKey)).ToListAsync(cancellationToken).ConfigureAwait(false);
         // Demo people's profile photos go with them, and so do the pictures of removed organizations.
         var photos = await db.UserProfiles.Where(p => p.PhotoKey != null && users.Contains(p.UserId))
             .Select(p => p.PhotoKey!).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -592,8 +592,9 @@ internal sealed partial class EfDemoDataStore(ChatXDbContext db, Application.Wid
         var organizationImages = await db.Organizations.Where(o => organizations.Contains(o.Id) && (o.PhotoKey != null || o.BannerKey != null))
             .Select(o => new { o.PhotoKey, o.BannerKey }).ToListAsync(cancellationToken).ConfigureAwait(false);
         var imports = await db.WorkspaceImports.Where(i => i.StorageKey != null && (organizations.Contains(i.OrganizationId) || users.Contains(i.UserId)))
-            .Select(i => i.StorageKey!).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return [.. files, .. exports, .. imports, .. photos, .. organizationImages.SelectMany(o => new[] { o.PhotoKey, o.BannerKey }).OfType<string>()];
+            .Select(i => new Application.Attachments.StoredFile(i.StorageProvider, i.StorageKey!)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. files, .. exports, .. imports,
+            .. photos.Concat(organizationImages.SelectMany(o => new[] { o.PhotoKey, o.BannerKey }).OfType<string>()).Select(k => new Application.Attachments.StoredFile(null, k))];
     }
 
     /// <summary>

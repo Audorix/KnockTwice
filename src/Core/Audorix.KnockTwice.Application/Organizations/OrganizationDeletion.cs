@@ -16,8 +16,8 @@ public interface IOrganizationRemoval
 {
     Task<IReadOnlyList<OrganizationConversation>> ListConversationsAsync(Guid organizationId, CancellationToken cancellationToken);
 
-    /// <summary>Storage keys of every file in the organization's conversations whose content still exists.</summary>
-    Task<IReadOnlyList<string>> ListAttachmentKeysAsync(Guid organizationId, CancellationToken cancellationToken);
+    /// <summary>Every file in the organization's conversations whose content still exists.</summary>
+    Task<IReadOnlyList<Attachments.StoredFile>> ListAttachmentKeysAsync(Guid organizationId, CancellationToken cancellationToken);
 
     /// <summary>Stand-in accounts of the website visitors of the organization's widgets.</summary>
     Task<IReadOnlyList<Guid>> ListVisitorUserIdsAsync(Guid organizationId, CancellationToken cancellationToken);
@@ -41,7 +41,8 @@ public sealed class OrganizationDeletionService(
     OrganizationService organizationAccess,
     IScopedAccessStore scopedAccess,
     IOrganizationRemoval removal,
-    IAttachmentStorage storage,
+    IAttachmentStorageProviderRegistry storage,
+    Drives.FileStoreService fileStores,
     IAccountErasure erasure,
     IRealtimePublisher publisher,
     RealtimeService realtime,
@@ -92,15 +93,19 @@ public sealed class OrganizationDeletionService(
         var conversations = await removal.ListConversationsAsync(organization.Id, cancellationToken).ConfigureAwait(false);
         var visitors = await removal.ListVisitorUserIdsAsync(organization.Id, cancellationToken).ConfigureAwait(false);
         // A storage failure stops here (503 attachment_storage_unavailable) with nothing deleted in the database.
-        foreach (var key in await removal.ListAttachmentKeysAsync(organization.Id, cancellationToken).ConfigureAwait(false))
+        // Files on the organization's own drive go with the app's folder there (Phase 83).
+        foreach (var file in (await removal.ListAttachmentKeysAsync(organization.Id, cancellationToken).ConfigureAwait(false))
+            .Where(f => !OrganizationFileStore.IsCompanyStorage(f.Provider)))
         {
-            await storage.DeleteAsync(key, cancellationToken).ConfigureAwait(false);
+            await file.DeleteAsync(storage, cancellationToken).ConfigureAwait(false);
         }
+
+        await fileStores.RemoveForOrganizationAsync(organization.Id, cancellationToken).ConfigureAwait(false);
 
         // The organization's picture and background image go with it.
         foreach (var key in new[] { organization.PhotoKey, organization.BannerKey }.OfType<string>())
         {
-            await storage.DeleteAsync(key, cancellationToken).ConfigureAwait(false);
+            await storage.Resolve(null).DeleteAsync(key, cancellationToken).ConfigureAwait(false);
         }
 
         await removal.DeleteAsync(organization.Id, cancellationToken).ConfigureAwait(false);

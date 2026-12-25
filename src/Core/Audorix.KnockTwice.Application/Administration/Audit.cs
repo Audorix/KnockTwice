@@ -90,6 +90,8 @@ public static class AuditActions
     public const string ConversationExported = "conversation.exported";
     public const string DriveConfigured = "organization.drive_configured";
     public const string DriveRemoved = "organization.drive_removed";
+    public const string FileStoreChosen = "organization.file_storage_chosen";
+    public const string FileStoreStopped = "organization.file_storage_stopped";
     public const string ImportStarted = "organization.import_started";
     public const string ImportCompleted = "organization.import_completed";
     public const string ImportDeleted = "organization.import_deleted";

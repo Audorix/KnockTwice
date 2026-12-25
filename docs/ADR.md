@@ -724,6 +724,27 @@ See the [Phase 82 record](releases/phase-82-google-drives.md).
 
 **Consequences:** `drive.readonly` is a restricted scope, so a Workspace administrator may have to allow the app. Search covers a whole drive, because Google cannot search in a folder and everything below it. The addresses of the unreleased Phase 81 API changed.
 
+### ADR-047: Documents on company drives
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 83, as a pilot. Checks with a real Microsoft tenant and Google Workspace are open.
+
+**Context:** Some companies want the files of their conversations in storage they own and manage, while the chat still decides who can open them.
+
+**Decision:**
+
+- *SharePoint libraries and Google shared drives.* The organization's owners and administrators choose one. It applies to new files only.
+- *Documents only.* Pictures, audio and video stay in the installation's storage, which serves playback better.
+- *The app's own identity.* An app registration with `Sites.Selected`, or a service account that is a member of one shared drive. No person's account is used, so files stay reachable when someone leaves.
+- *Conversation access decides here.* Every download goes through the server. The drive's own permissions still apply there, and the settings say so.
+- *Refuse rather than divert.* When the drive cannot take a document, the upload fails with the reason. Documents never end up outside the chosen place.
+- *Content is compared when read.* People can change files in the drive, so a document whose checksum differs is not handed out.
+- *Random names without an extension.* They reveal nothing, and SharePoint does not treat the files as Office documents.
+- *A store per organization in the storage registry.* An attachment names its store as its storage provider, so earlier files stay readable after the organization chooses another one.
+
+See the [Phase 83 record](releases/phase-83-company-storage.md).
+
+**Consequences:** A document is read completely before it is sent, also for a part of it. Expired secrets make documents unreadable until they are renewed. The installation's backups do not contain these files. A drive that refuses delays the deletion of its own files only.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

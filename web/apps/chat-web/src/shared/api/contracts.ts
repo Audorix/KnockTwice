@@ -406,6 +406,19 @@ export interface DriveSettingsResponse {
   redirectUri: string;
 }
 
+/** Phase 83: a company drive that keeps the organization's documents; the credential is never returned. */
+export interface FileStoreResponse {
+  id: string;
+  provider: DriveProvider;
+  name: string;
+  address: string;
+  tenantId: string;
+  clientId: string;
+  active: boolean;
+  files: number;
+  bytes: number;
+}
+
 export interface DriveStatusResponse {
   provider: DriveProvider;
   /** The organization has set up its drive. */

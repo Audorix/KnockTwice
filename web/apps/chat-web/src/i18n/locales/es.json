@@ -616,7 +616,15 @@
     "too_many_documents": "Un mensaje puede enlazar 10 documentos como máximo.",
     "document_not_linkable": "Solo se pueden enlazar archivos, no carpetas.",
     "forward_documents_unavailable": "Los mensajes con documentos de la empresa solo se pueden reenviar dentro de la misma organización.",
-    "drive_account_not_allowed": "Esa cuenta no pertenece a tu empresa. Elige tu cuenta de trabajo."
+    "drive_account_not_allowed": "Esa cuenta no pertenece a tu empresa. Elige tu cuenta de trabajo.",
+    "file_store_address_invalid": "Esa no es la dirección de una biblioteca ni de una unidad compartida. Ábrela en el navegador y copia la dirección.",
+    "file_store_key_invalid": "Esa clave de cuenta de servicio no es válida. Pega todo el contenido del archivo JSON.",
+    "file_store_not_found": "La aplicación no la encuentra. Comprueba la dirección y que la aplicación tenga acceso.",
+    "file_store_access_denied": "La aplicación no puede guardar archivos allí. Dale acceso de escritura e inténtalo de nuevo.",
+    "company_storage_unavailable": "No se puede acceder al almacenamiento de documentos de tu empresa. Inténtalo más tarde o avisa a un administrador de tu organización.",
+    "company_storage_full": "El almacenamiento de documentos de tu empresa está lleno. Avisa a un administrador de tu organización.",
+    "attachment_too_large_for_company_storage": "El documento es demasiado grande para el almacenamiento de tu empresa (250 MB como máximo).",
+    "attachment_changed": "Este documento se modificó fuera de Knock Twice y, por seguridad, no se abre."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -2615,6 +2623,38 @@
         "removeTitle": "¿Quitar la conexión con Google Drive?",
         "removeText": "Se desconecta la cuenta de Google de todos y no se podrán enlazar documentos nuevos. Los enlaces de los mensajes se conservan."
       }
+    }
+  },
+  "fileStore": {
+    "title": "Dónde se guardan los documentos",
+    "hint": "Los documentos nuevos de las conversaciones de esta organización se pueden guardar en una biblioteca de SharePoint o una unidad compartida de Google de tu empresa. Las imágenes, los mensajes de voz, el audio y el vídeo siguen en el almacenamiento de la instalación. Los archivos que ya existen no se mueven.",
+    "accessHint": "En Knock Twice solo pueden abrir un documento las personas de la conversación. Quien tenga acceso directo a la biblioteca o a la unidad compartida también puede abrir allí los archivos: usa una solo para esto y da acceso a pocas personas.",
+    "active": "Aquí se guardan los documentos nuevos",
+    "earlier": "Solo conserva documentos anteriores",
+    "files_one": "{{count}} documento, {{size}}",
+    "files_other": "{{count}} documentos, {{size}}",
+    "none": "Los documentos nuevos se guardan en el almacenamiento de la instalación.",
+    "provider": "Tipo de almacenamiento",
+    "addressHint": "Ábrela en el navegador y copia la dirección.",
+    "keepCredential": "Déjalo vacío para conservar la guardada.",
+    "checking": "Comprobando con un archivo de prueba…",
+    "save": "Comprobar y usar para documentos nuevos",
+    "saved": "Se pudo guardar, leer y eliminar el archivo de prueba. Los documentos nuevos se guardan allí a partir de ahora.",
+    "stop": "Dejar de usar",
+    "stopNamed": "Dejar de usar {{name}}",
+    "stopTitle": "¿Dejar de usar {{name}} para documentos nuevos?",
+    "stopText": "Los documentos nuevos irán al almacenamiento de la instalación. Los que ya están en la unidad se quedan allí y se pueden seguir abriendo mientras la aplicación conserve su acceso.",
+    "microsoft": {
+      "option": "Biblioteca de SharePoint",
+      "setup": "Registra una aplicación aparte en Microsoft Entra con el permiso de aplicación Sites.Selected y dale acceso de escritura solo a este sitio.",
+      "address": "Dirección de la biblioteca",
+      "credential": "Secreto de cliente"
+    },
+    "google": {
+      "option": "Unidad compartida de Google",
+      "setup": "Crea una cuenta de servicio en el proyecto de Google Cloud de tu empresa, activa la API de Google Drive y añade la cuenta a la unidad compartida como administrador.",
+      "address": "Dirección de la unidad compartida",
+      "credential": "Clave de la cuenta de servicio (contenido del archivo JSON)"
     }
   }
 }

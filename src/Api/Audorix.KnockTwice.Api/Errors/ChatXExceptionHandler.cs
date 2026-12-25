@@ -42,7 +42,7 @@ internal sealed class ChatXExceptionHandler(
             Application.Widgets.UnauthorizedVisitorException visitor => (StatusCodes.Status401Unauthorized, visitor.Code),
             Application.Widgets.TooManyRequestsException => (StatusCodes.Status429TooManyRequests, ErrorCodes.TooManyRequests),
             DependencyUnavailableException unavailable => (StatusCodes.Status503ServiceUnavailable, unavailable.Code),
-            Application.Attachments.StorageUnavailableException => (StatusCodes.Status503ServiceUnavailable, "attachment_storage_unavailable"),
+            Application.Attachments.StorageUnavailableException storage => (StatusCodes.Status503ServiceUnavailable, storage.Code),
             Infrastructure.AI.AiTranslationUnavailableException translation => (StatusCodes.Status503ServiceUnavailable, translation.Code),
             ApplicationRuleException rule => (StatusCodes.Status400BadRequest, rule.Code),
             DomainRuleException rule => (StatusCodes.Status400BadRequest, rule.Code),

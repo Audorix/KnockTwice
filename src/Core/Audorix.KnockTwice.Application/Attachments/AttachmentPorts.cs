@@ -92,6 +92,9 @@ public interface IAttachmentStorage
     /// <summary>Name for diagnostics (<c>Local</c>, <c>S3</c>, <c>AzureBlob</c>).</summary>
     string Name { get; }
 
+    /// <summary>A key for a new file. Company drives (Phase 83) have their own kind.</summary>
+    Task<string> NewKeyAsync(DateTimeOffset nowUtc, CancellationToken cancellationToken) => Task.FromResult(AttachmentService.NewStorageKey(nowUtc));
+
     Task PutAsync(string key, Stream content, long length, string contentType, CancellationToken cancellationToken);
 
     /// <summary>The stored bytes, or null when the object does not exist.</summary>
@@ -135,7 +138,21 @@ public interface IAttachmentStorageProviderRegistry
 }
 
 /// <summary>Failure of the storage provider (unreachable, refused). Mapped to 503.</summary>
-public sealed class StorageUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class StorageUnavailableException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>The error code people get.</summary>
+    public string Code { get; init; } = "attachment_storage_unavailable";
+}
+
+/// <summary>Where stored bytes are. No provider = the installation's current storage.</summary>
+public sealed record StoredFile(string? Provider, string Key)
+{
+    public Task DeleteAsync(IAttachmentStorageProviderRegistry storage, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        return storage.Resolve(Provider).DeleteAsync(Key, cancellationToken);
+    }
+}
 
 public enum ScanVerdict
 {
@@ -186,7 +203,7 @@ public interface IAttachmentStore
     /// <summary>Unlinked uploads created before <paramref name="readyBefore"/>, and unfinished ones created before <paramref name="pendingBefore"/>.</summary>
     Task<IReadOnlyList<Attachment>> ListAbandonedAsync(DateTimeOffset readyBefore, DateTimeOffset pendingBefore, int limit, CancellationToken cancellationToken);
 
-    /// <summary>Deleted or rejected attachments whose content still has to be removed.</summary>
+    /// <summary>Deleted or rejected attachments whose content still has to be removed: up to the limit per place, so that one company drive that refuses does not hold up the others.</summary>
     Task<IReadOnlyList<Attachment>> ListContentToRemoveAsync(int limit, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Attachment>> ListQuarantinedAsync(int limit, CancellationToken cancellationToken);

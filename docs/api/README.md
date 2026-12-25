@@ -112,6 +112,10 @@ drive. `/drives/{provider}` below it has `/settings` for owners and administrato
 `documents: [{ provider, driveId, itemId }]` with a message; its `documents` then have `provider`, `name`,
 `contentType`, `size` and `url`. Opening one needs the reader's own access at the provider.
 
+An organization can keep new documents on its own SharePoint library or shared drive (Phase 83). Owners and
+administrators set it up at `/api/v1/organizations/{id}/file-stores`. Uploads and downloads do not change, but can
+answer `company_storage_unavailable` or `company_storage_full` (503) and `attachment_changed` (409).
+
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
 nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before

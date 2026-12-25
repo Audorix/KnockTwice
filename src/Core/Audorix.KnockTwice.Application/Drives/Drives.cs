@@ -54,6 +54,9 @@ public enum DriveFailure
 
     /// <summary>An account from outside the company.</summary>
     WrongAccount = 7,
+
+    /// <summary>The storage has no room left.</summary>
+    Full = 8,
 }
 
 public sealed class DriveException(DriveFailure failure, Exception? inner = null) : Exception(failure.ToString(), inner)

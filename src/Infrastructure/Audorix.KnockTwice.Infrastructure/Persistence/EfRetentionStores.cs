@@ -174,18 +174,18 @@ internal sealed class EfOrganizationRemoval(ChatXDbContext db) : Application.Org
             c.Id, c.LastSequence, participants.Where(p => p.ConversationId == c.Id).Select(p => p.UserId).ToList())).ToList();
     }
 
-    public async Task<IReadOnlyList<string>> ListAttachmentKeysAsync(Guid organizationId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Application.Attachments.StoredFile>> ListAttachmentKeysAsync(Guid organizationId, CancellationToken cancellationToken)
     {
         var files = await (from a in db.Attachments.AsNoTracking()
                            join c in db.Conversations.AsNoTracking() on a.ConversationId equals c.Id
                            where c.OrganizationId == organizationId && !a.ContentRemoved
-                           select a.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+                           select new Application.Attachments.StoredFile(a.StorageProvider, a.StorageKey)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var exports = await (from e in db.ConversationExports.AsNoTracking()
                              join c in db.Conversations.AsNoTracking() on e.ConversationId equals c.Id
                              where c.OrganizationId == organizationId && e.StorageProvider != null
-                             select e.StorageKey).ToListAsync(cancellationToken).ConfigureAwait(false);
+                             select new Application.Attachments.StoredFile(e.StorageProvider, e.StorageKey)).ToListAsync(cancellationToken).ConfigureAwait(false);
         var imports = await db.WorkspaceImports.AsNoTracking().Where(i => i.OrganizationId == organizationId && i.StorageKey != null)
-            .Select(i => i.StorageKey!).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(i => new Application.Attachments.StoredFile(i.StorageProvider, i.StorageKey!)).ToListAsync(cancellationToken).ConfigureAwait(false);
         return [.. files, .. exports, .. imports];
     }
 
@@ -240,13 +240,13 @@ internal sealed class EfMessageRetentionStore(ChatXDbContext db) : IMessageReten
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<(Guid EntryId, string StorageKey)>> ListAttachmentKeysAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<(Guid EntryId, Application.Attachments.StoredFile File)>> ListAttachmentKeysAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)
     {
         var rows = await db.Attachments.AsNoTracking()
             .Where(a => a.MessageEntryId != null && entryIds.Contains(a.MessageEntryId.Value) && !a.ContentRemoved)
-            .Select(a => new { EntryId = a.MessageEntryId!.Value, a.StorageKey })
+            .Select(a => new { EntryId = a.MessageEntryId!.Value, a.StorageProvider, a.StorageKey })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        return rows.Select(r => (r.EntryId, r.StorageKey)).ToList();
+        return rows.Select(r => (r.EntryId, new Application.Attachments.StoredFile(r.StorageProvider, r.StorageKey))).ToList();
     }
 
     public async Task<int> PurgeMessagesAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken)

@@ -72,6 +72,23 @@ internal static class DriveEndpoints
             TypedResults.Ok(ToPage(await service.ListLibrariesAsync(http.User.RequireUserId(), organizationId, provider, siteId, cursor, ct))))
             .WithSummary("The document libraries of a SharePoint site, or Google's shared drives without siteId.");
 
+        // Phase 83: where new documents are kept.
+        var files = v1.MapGroup("/organizations/{organizationId:guid}/file-stores").RequireAuthorization().WithTags("Drives");
+        files.MapGet(string.Empty, async (Guid organizationId, HttpContext http, FileStoreService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListAsync(http.User.RequireUserId(), organizationId, ct)).Select(ToStore).ToList()))
+            .WithSummary("Company drives that keep the organization's documents, the active one first (owners and administrators).");
+        files.MapPut(string.Empty, async (Guid organizationId, SetFileStoreRequest request, HttpContext http, FileStoreService service, CancellationToken ct) =>
+        {
+            var userId = http.User.RequireUserId();
+            await service.SetAsync(userId, organizationId, request.Provider, request.Address, request.TenantId, request.ClientId, request.Credential, ct);
+            return TypedResults.Ok((await service.ListAsync(userId, organizationId, ct)).Select(ToStore).ToList());
+        }).WithSummary("Keeps new documents in a SharePoint library or Google shared drive, after a test file. Existing files stay where they are.");
+        files.MapDelete("/{storeId:guid}", async (Guid organizationId, Guid storeId, HttpContext http, FileStoreService service, CancellationToken ct) =>
+        {
+            await service.StopAsync(http.User.RequireUserId(), organizationId, storeId, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Stops using a drive for new documents. It is forgotten once no files are in it.");
+
         v1.MapGet("/drives/{provider}/callback", async (
             string provider, string? code, string? state, string? error, HttpContext http, DriveService service, IDataProtectionProvider protection, IOptions<PublicUrlSettings> urls, CancellationToken ct) =>
         {
@@ -95,6 +112,9 @@ internal static class DriveEndpoints
 
         return v1;
     }
+
+    private static FileStoreResponse ToStore(FileStoreView view) =>
+        new(view.Store.Id, view.Store.Provider, view.Store.Name, view.Store.Address, view.Store.TenantId, view.Store.ClientId, view.Store.IsActive, view.Files, view.Bytes);
 
     private static Uri Callback(string provider, PublicUrlSettings urls) => urls.Link($"api/v1/drives/{Uri.EscapeDataString(provider)}/callback");
 

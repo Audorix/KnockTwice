@@ -43,12 +43,17 @@ internal sealed class EfAttachmentStore(ChatXDbContext db) : IAttachmentStore
             .Take(limit)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-    public async Task<IReadOnlyList<Attachment>> ListContentToRemoveAsync(int limit, CancellationToken cancellationToken) =>
-        await db.Attachments
-            .Where(a => !a.ContentRemoved && (a.Status == AttachmentStatus.Deleted || a.Status == AttachmentStatus.Rejected))
-            .OrderBy(a => a.CreatedAtUtc)
-            .Take(limit)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    public async Task<IReadOnlyList<Attachment>> ListContentToRemoveAsync(int limit, CancellationToken cancellationToken)
+    {
+        var waiting = db.Attachments.Where(a => !a.ContentRemoved && (a.Status == AttachmentStatus.Deleted || a.Status == AttachmentStatus.Rejected));
+        var found = new List<Attachment>();
+        foreach (var provider in await waiting.Select(a => a.StorageProvider).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            found.AddRange(await waiting.Where(a => a.StorageProvider == provider).OrderBy(a => a.CreatedAtUtc).Take(limit).ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return found;
+    }
 
     public async Task<IReadOnlyList<Attachment>> ListQuarantinedAsync(int limit, CancellationToken cancellationToken) =>
         await db.Attachments

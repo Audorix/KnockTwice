@@ -35,9 +35,13 @@ public sealed class AttachmentService(
     IContactStore contacts,
     TimeProvider time,
     IOptionsSnapshot<AttachmentSettings> settings,
-    IStorageMigrationGate? migrationGate = null)
+    IStorageMigrationGate? migrationGate = null,
+    Drives.IFileStoreStore? fileStores = null)
 {
     private const string NotFound = "attachment_not_found";
+
+    /// <summary>What a company drive takes in one request (Microsoft's limit for a simple upload).</summary>
+    public const long CompanyStorageMaxFileSize = 250L * 1000 * 1000;
 
     private async Task RequireStorageWritesOpenAsync(CancellationToken cancellationToken)
     {
@@ -91,8 +95,9 @@ public sealed class AttachmentService(
         // 1. Commit the intent, so a crash after writing the bytes leaves something to clean up.
         await RequireStorageWritesOpenAsync(cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
-        var provider = storageProviders.DefaultProvider;
-        var attachment = Attachment.Begin(Guid.CreateVersion7(now), conversationId, userId, NewStorageKey(now), name, now, provider);
+        var provider = await ChooseStorageAsync(conversationId, type.ContentType, buffer.Length, cancellationToken).ConfigureAwait(false);
+        var key = await storageProviders.Resolve(provider).NewKeyAsync(now, cancellationToken).ConfigureAwait(false);
+        var attachment = Attachment.Begin(Guid.CreateVersion7(now), conversationId, userId, key, name, now, provider);
         attachments.Add(attachment);
         await attachments.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         if (migrationGate is not null && await migrationGate.IsClosedAsync(cancellationToken).ConfigureAwait(false))
@@ -157,10 +162,7 @@ public sealed class AttachmentService(
         var attachment = await attachments.FindAsync(attachmentId, cancellationToken).ConfigureAwait(false)
             ?? throw new ResourceNotFoundException(NotFound);
         await RequireReadableAsync(userId, attachment, cancellationToken).ConfigureAwait(false);
-        var storage = StorageFor(attachment);
-        var stream = range is { } part
-            ? await storage.OpenRangeAsync(attachment.StorageKey, part.Offset, part.Length, cancellationToken).ConfigureAwait(false)
-            : await storage.OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
+        var stream = await OpenContentAsync(attachment, range, cancellationToken).ConfigureAwait(false);
 
         // A missing object must not look like an available file.
         return stream is null ? throw new ResourceNotFoundException(NotFound) : new AttachmentContent(attachment, stream);
@@ -240,8 +242,9 @@ public sealed class AttachmentService(
         {
             await RequireStorageWritesOpenAsync(cancellationToken).ConfigureAwait(false);
             var now = time.GetUtcNow();
-            var provider = storageProviders.DefaultProvider;
-            var copy = Attachment.Begin(Guid.CreateVersion7(now), targetConversationId, userId, NewStorageKey(now), original.FileName, now, provider);
+            var provider = await ChooseStorageAsync(targetConversationId, original.ContentType, original.Size, cancellationToken).ConfigureAwait(false);
+            var key = await storageProviders.Resolve(provider).NewKeyAsync(now, cancellationToken).ConfigureAwait(false);
+            var copy = Attachment.Begin(Guid.CreateVersion7(now), targetConversationId, userId, key, original.FileName, now, provider);
             attachments.Add(copy);
             await attachments.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             if (migrationGate is not null && await migrationGate.IsClosedAsync(cancellationToken).ConfigureAwait(false))
@@ -252,7 +255,7 @@ public sealed class AttachmentService(
             }
             try
             {
-                var source = await StorageFor(original).OpenReadAsync(original.StorageKey, cancellationToken).ConfigureAwait(false)
+                var source = await OpenContentAsync(original, null, cancellationToken).ConfigureAwait(false)
                     ?? throw new ResourceNotFoundException(NotFound);
                 await using (source.ConfigureAwait(false))
                 {
@@ -482,7 +485,8 @@ public sealed class AttachmentService(
     {
         try
         {
-            var stream = await StorageFor(attachment).OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
+            // Checked against the uploaded file: a swapped one must not earn the original a clean verdict.
+            var stream = await OpenContentAsync(attachment, null, cancellationToken).ConfigureAwait(false);
             if (stream is null || stream.CanSeek)
             {
                 return stream;
@@ -517,6 +521,70 @@ public sealed class AttachmentService(
         {
             return false; // Retried by the cleanup job.
         }
+    }
+
+    /// <summary>Phase 83: documents of an organization with its own storage go there; pictures, audio and video never do.</summary>
+    private async Task<string> ChooseStorageAsync(Guid conversationId, string contentType, long size, CancellationToken cancellationToken)
+    {
+        if (fileStores is null || FileTypes.KindOf(contentType) != FileKind.File
+            || await fileStores.FindActiveAsync(conversationId, cancellationToken).ConfigureAwait(false) is not { } provider)
+        {
+            return storageProviders.DefaultProvider;
+        }
+
+        return size <= CompanyStorageMaxFileSize ? provider : throw new PayloadTooLargeException("attachment_too_large_for_company_storage");
+    }
+
+    /// <summary>
+    /// The stored bytes, or null when they are missing. People with access to a company drive can change
+    /// files there, past the type check and the malware scan: such a file is read whole and compared first.
+    /// </summary>
+    private async Task<Stream?> OpenContentAsync(Attachment attachment, ByteRange? range, CancellationToken cancellationToken)
+    {
+        var storage = StorageFor(attachment);
+        if (!Domain.Organizations.OrganizationFileStore.IsCompanyStorage(attachment.StorageProvider))
+        {
+            return range is { } wanted
+                ? await storage.OpenRangeAsync(attachment.StorageKey, wanted.Offset, wanted.Length, cancellationToken).ConfigureAwait(false)
+                : await storage.OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
+        }
+
+        var stored = await storage.OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
+        if (stored is null)
+        {
+            return null;
+        }
+
+        BufferedUpload copy;
+        await using (stored.ConfigureAwait(false))
+        {
+            try
+            {
+                copy = await BufferAsync(stored, attachment.Size, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is PayloadTooLargeException or RequestValidationException)
+            {
+                throw new ConflictException("attachment_changed");
+            }
+            catch (Exception ex) when (ex is IOException or HttpRequestException)
+            {
+                throw new StorageUnavailableException("The company drive stopped answering.", ex) { Code = "company_storage_unavailable" };
+            }
+        }
+
+        if (copy.Sha256 != attachment.Sha256)
+        {
+            await copy.DisposeAsync().ConfigureAwait(false);
+            throw new ConflictException("attachment_changed");
+        }
+
+        if (range is not { } part)
+        {
+            return copy.Stream;
+        }
+
+        copy.Stream.Position = part.Offset;
+        return new ByteRange.LimitedStream(copy.Stream, part.Length);
     }
 
     private IAttachmentStorage StorageFor(Attachment attachment) => storageProviders.Resolve(attachment.StorageProvider);

@@ -4,7 +4,7 @@ An installation keeps its state in three places. Back them up **together**, from
 
 | What | Where (defaults) | Contains |
 | --- | --- | --- |
-| Database | SQLite file `App_Data/chatx.db`, or the PostgreSQL database | Accounts, organizations, conversations, messages, settings changed in the administration, audit log, **Data Protection keys** (they protect sign-in cookies, widget signing secrets and connections to Microsoft 365) |
+| Database | SQLite file `App_Data/chatx.db`, or the PostgreSQL database | Accounts, organizations, conversations, messages, settings changed in the administration, audit log, **Data Protection keys** (they protect sign-in cookies, widget signing secrets, connections to Microsoft 365 and Google Drive, and the access to company drives with documents) |
 | Attachment files | `App_Data/attachments` (`Storage:Local:Path`), or your S3 bucket | File contents; the database only holds their records |
 | Settings file | `App_Data/chatx.settings.json` (`Setup:SettingsPath`) | What the setup wizard and **Admin → Providers** saved, including database and email passwords. Keep this backup private |
 
@@ -67,6 +67,13 @@ See [deployment-docker.md](deployment-docker.md#operating-it): `pg_dump` inside 
 
 With `Storage:Provider=S3` the files live in the bucket. Use the provider's versioning or
 replication, and restore the bucket to the same point in time as the database.
+
+## Documents on company drives
+
+If an organization keeps its documents in its own SharePoint library or Google shared drive
+([Phase 83](releases/phase-83-company-storage.md)), those files are **not** in the installation's
+backup. The organization has to cover them itself. After a restore from an older backup, documents
+deleted since then stay listed but cannot be opened.
 
 ## Deleted data and backups
 

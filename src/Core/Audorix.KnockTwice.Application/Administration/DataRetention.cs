@@ -75,7 +75,7 @@ public interface IMessageRetentionStore
     Task<IReadOnlyList<ExpiredMessage>> ListExpiredMessagesAsync(DateTimeOffset cutoff, int limit, CancellationToken cancellationToken);
 
     /// <summary>Storage keys of every file attached to the messages, whatever their state.</summary>
-    Task<IReadOnlyList<(Guid EntryId, string StorageKey)>> ListAttachmentKeysAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken);
+    Task<IReadOnlyList<(Guid EntryId, StoredFile File)>> ListAttachmentKeysAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes the messages and their attachment records in one transaction; replies to them keep
@@ -99,7 +99,7 @@ public sealed class DataRetentionService(
     AccountDeletionService deletion,
     IMessageRetentionStore messages,
     Sessions.ISessionStore sessions,
-    IAttachmentStorage storage,
+    IAttachmentStorageProviderRegistry storage,
     AuditService audit,
     IOptionsSnapshot<RetentionSettings> settings,
     IOptionsSnapshot<AccountSettings> accounts)
@@ -172,6 +172,7 @@ public sealed class DataRetentionService(
     {
         var total = 0;
         var blocked = new HashSet<Guid>();
+        var refusing = new HashSet<string>(StringComparer.Ordinal);
         while (true)
         {
             var expired = (await messages.ListExpiredMessagesAsync(cutoff, Batch + blocked.Count, cancellationToken).ConfigureAwait(false))
@@ -185,14 +186,27 @@ public sealed class DataRetentionService(
 
             var ids = expired.Select(m => m.EntryId).ToList();
             var ready = ids.ToHashSet();
-            foreach (var (entryId, key) in await messages.ListAttachmentKeysAsync(ids, cancellationToken).ConfigureAwait(false))
+            foreach (var (entryId, file) in await messages.ListAttachmentKeysAsync(ids, cancellationToken).ConfigureAwait(false))
             {
                 try
                 {
-                    await storage.DeleteAsync(key, cancellationToken).ConfigureAwait(false);
+                    // Phase 83: a company drive that refuses once is not asked again in this run.
+                    if (file.Provider is not { } provider || !refusing.Contains(provider))
+                    {
+                        await file.DeleteAsync(storage, cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    ready.Remove(entryId);
+                    blocked.Add(entryId);
                 }
                 catch (StorageUnavailableException)
                 {
+                    if (Domain.Organizations.OrganizationFileStore.IsCompanyStorage(file.Provider))
+                    {
+                        refusing.Add(file.Provider!);
+                    }
+
                     // Keep the message and its file record; the next run tries again.
                     ready.Remove(entryId);
                     blocked.Add(entryId);
@@ -201,6 +215,11 @@ public sealed class DataRetentionService(
 
             if (ready.Count == 0)
             {
+                if (refusing.Count > 0)
+                {
+                    continue; // Only a company drive refused: other messages can still go.
+                }
+
                 return total; // storage unavailable: the next run continues
             }
 

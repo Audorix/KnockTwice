@@ -42,6 +42,19 @@ public sealed class DriveRulesTests
         Assert.Equal("drive_client_invalid", Assert.Throws<DomainRuleException>(() => drive.Configure("contoso.com", "my-app", "x")).Code);
     }
 
+    [Fact]
+    public void A_company_storage_is_named_so_that_attachments_find_it_again()
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var store = OrganizationFileStore.Create(Guid.NewGuid(), Guid.NewGuid(), OrganizationDrive.Google);
+            Assert.True(store.StorageProvider.Length <= 32);
+            Assert.Equal(store.Id, OrganizationFileStore.IdOf(store.StorageProvider));
+        }
+
+        Assert.All(new[] { null, "", "Local", "S3", "drive:", "drive:x", "drive:??????????????????????" }, name => Assert.Null(OrganizationFileStore.IdOf(name)));
+    }
+
     [Theory]
     [InlineData("example.com", "123-abc.apps.googleusercontent.com", null)]
     [InlineData("AAAAAAAA-2222-3333-4444-555555555555", "123-abc.apps.googleusercontent.com", "drive_tenant_invalid")]

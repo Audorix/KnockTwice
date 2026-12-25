@@ -21,6 +21,7 @@ import * as api from './organizationsApi';
 import { OrganizationMark, organizationInitials } from './OrganizationMark';
 import { OrganizationDomainsSection } from './OrganizationDomainsSection';
 import { OrganizationDriveSection } from './OrganizationDriveSection';
+import { OrganizationFileStoreSection } from './OrganizationFileStoreSection';
 import { OrganizationImportsSection } from './OrganizationImportsSection';
 import { OrganizationSsoSection } from './OrganizationSsoSection';
 import { OrganizationAccessSection } from './OrganizationAccessSection';
@@ -289,6 +290,7 @@ function Organization() {
             {canManage && <OrganizationSsoSection organizationId={organization.id} />}
             {canManage && <OrganizationDriveSection organizationId={organization.id} provider="microsoft" />}
             {canManage && <OrganizationDriveSection organizationId={organization.id} provider="google" />}
+            {canManage && <OrganizationFileStoreSection organizationId={organization.id} />}
             {isOwner && <OrganizationImportsSection organizationId={organization.id} workspaces={workspaces} />}
             <section className="cx-card cx-org-leave">
               <div className="min-w-0">

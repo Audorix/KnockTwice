@@ -44,10 +44,7 @@ public sealed partial class OrganizationDrive
         var client = clientId?.Trim().ToLowerInvariant() ?? string.Empty;
 
         // Not "common" or "organizations": only accounts of the company's own tenant may connect.
-        if (!(Provider == Microsoft && Guid.TryParseExact(tenant, "D", out _)) && (tenant.Length > 253 || !Domain().IsMatch(tenant)))
-        {
-            throw new DomainRuleException("drive_tenant_invalid", "The company must be a domain name, or a Microsoft tenant id.");
-        }
+        RequireTenant(Provider, tenant);
 
         if (Provider == Google ? client.Length > ClientIdMaxLength || !GoogleClient().IsMatch(client) : !Guid.TryParseExact(client, "D", out _))
         {
@@ -64,6 +61,16 @@ public sealed partial class OrganizationDrive
         ClientId = client;
         ProtectedClientSecret = string.IsNullOrEmpty(protectedClientSecret) ? ProtectedClientSecret : protectedClientSecret;
         return changed;
+    }
+
+    /// <summary>A Microsoft tenant is an id or a domain, a Google Workspace a domain. Expects trimmed lower case.</summary>
+    public static void RequireTenant(string provider, string tenant)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        if (!(provider == Microsoft && Guid.TryParseExact(tenant, "D", out _)) && (tenant.Length > 253 || !Domain().IsMatch(tenant)))
+        {
+            throw new DomainRuleException("drive_tenant_invalid", "The company must be a domain name, or a Microsoft tenant id.");
+        }
     }
 
     [GeneratedRegex(@"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z", RegexOptions.CultureInvariant)]

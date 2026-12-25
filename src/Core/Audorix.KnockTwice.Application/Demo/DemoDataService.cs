@@ -46,7 +46,7 @@ public interface IDemoDataStore
     Task<DemoDataCounts> CountAsync(CancellationToken cancellationToken);
 
     /// <summary>Storage keys of files that clearing demo data removes.</summary>
-    Task<IReadOnlyList<string>> ListAttachmentKeysAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<StoredFile>> ListAttachmentKeysAsync(CancellationToken cancellationToken);
 
     /// <summary>Removes the demo data; returns what was removed. Reports messages, conversations, companies and people as each is removed.</summary>
     Task<DemoDataCounts> ClearAsync(IDemoDataProgress? progress, CancellationToken cancellationToken);
@@ -63,7 +63,7 @@ public interface IDemoDataStore
 /// </summary>
 public sealed class DemoDataService(
     IDemoDataStore store,
-    IAttachmentStorage storage,
+    IAttachmentStorageProviderRegistry storage,
     TimeProvider time,
     IOptions<DemoDataSettings> settings,
     IUserProfileStore profiles,
@@ -129,7 +129,15 @@ public sealed class DemoDataService(
         var keys = await store.ListAttachmentKeysAsync(cancellationToken).ConfigureAwait(false);
         for (var i = 0; i < keys.Count; i++)
         {
-            await storage.DeleteAsync(keys[i], cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await keys[i].DeleteAsync(storage, cancellationToken).ConfigureAwait(false);
+            }
+            catch (StorageUnavailableException) when (Domain.Organizations.OrganizationFileStore.IsCompanyStorage(keys[i].Provider))
+            {
+                // It stays on the company's own drive; the demo data still goes.
+            }
+
             progress?.Report(DemoDataSteps.Files, i + 1);
         }
 

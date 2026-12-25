@@ -8,6 +8,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Fixed
 
+- **Old files are deleted where they are stored.** After an installation changed its storage provider without
+  moving the files, message retention, deleting an organization and removing demo data looked for older
+  files in the new storage only and left them in the old one.
 - **Storage migration to S3.** Copy jobs to S3-compatible storage failed for every file: the
   upload disposed the stream whose checksum the copy verifies afterwards. Copies to Local and Azure
   Blob were not affected.
@@ -34,6 +37,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Documents on company drives (Phase 83, pilot).** Owners and administrators of an organization can keep new
+  documents from its conversations in their own SharePoint library or Google shared drive. Conversation
+  access still decides who can open them in Knock Twice. Pictures, audio and video stay in the
+  installation's storage. Backups of the installation do not contain these documents. Not yet checked with
+  a real Microsoft tenant or Google Workspace.
 - **Link Google Drive documents (Phase 82).** Organizations can also enter an OAuth client of their Google
   Workspace. Members then link documents from shared drives and My Drive, with their own account and
   the same rules as for OneDrive and SharePoint. Both drives can be used side by side. Not yet checked with

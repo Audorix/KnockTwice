@@ -65,6 +65,12 @@ public static class DependencyInjection
         services.AddSingleton<Application.Drives.IDriveSecretProtector, DataProtectionDriveSecretProtector>();
         services.AddSingleton<Application.Drives.IDriveProvider, Drives.MicrosoftDriveProvider>();
         services.AddSingleton<Application.Drives.IDriveProvider, Drives.GoogleDriveProvider>();
+        // Phase 83: organizations' own storage. Uploads and downloads take longer than looking at lists.
+        services.AddScoped<Application.Drives.IFileStoreStore, EfFileStoreStore>();
+        services.AddSingleton<Application.Drives.IFileStoreProvider, Drives.SharePointFileStore>();
+        services.AddSingleton<Application.Drives.IFileStoreProvider, Drives.GoogleFileStore>();
+        services.AddHttpClient(Drives.FileStoreHttp.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(10) });
         foreach (var name in new[] { Drives.MicrosoftDriveProvider.HttpClientName, Drives.GoogleDriveProvider.HttpClientName })
         {
             services.AddHttpClient(name, client =>

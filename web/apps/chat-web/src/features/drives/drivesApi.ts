@@ -1,4 +1,4 @@
-import type { DrivePageResponse, DriveProvider, DriveSettingsResponse, DriveStatusResponse } from '../../shared/api/contracts';
+import type { DrivePageResponse, DriveProvider, DriveSettingsResponse, DriveStatusResponse, FileStoreResponse } from '../../shared/api/contracts';
 import { getJson, sendJson } from '../../shared/api/httpClient';
 
 const drives = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/drives`;
@@ -40,3 +40,10 @@ export function onConnected(listener: () => void): () => void {
   channel.onmessage = listener;
   return () => channel.close();
 }
+
+/** Phase 83: where the organization keeps new documents. */
+const fileStores = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/file-stores`;
+export const listFileStores = async (organizationId: string) => (await getJson<FileStoreResponse[]>(fileStores(organizationId))).body!;
+export const setFileStore = async (organizationId: string, values: { provider: DriveProvider; address: string; tenantId?: string; clientId?: string; credential?: string }) =>
+  (await sendJson<FileStoreResponse[]>('PUT', fileStores(organizationId), values))!;
+export const stopFileStore = (organizationId: string, storeId: string) => sendJson('DELETE', `${fileStores(organizationId)}/${encodeURIComponent(storeId)}`);
