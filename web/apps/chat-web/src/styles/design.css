@@ -1236,6 +1236,26 @@ h3,
   text-transform: uppercase;
 }
 
+/* Phase 77: the personal archive. */
+.cx-archive-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+}
+
+.cx-archive-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.5rem;
+  color: var(--cx-text-muted);
+}
+
 .cx-list-section::after {
   content: '';
   flex: 1;

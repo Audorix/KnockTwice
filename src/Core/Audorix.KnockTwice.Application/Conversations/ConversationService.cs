@@ -278,6 +278,13 @@ public interface IConversationStore
     /// makes them durable, disposing without committing rolls them back.
     /// </summary>
     Task<IConversationAppendLock> LockForAppendAsync(Conversation conversation, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Phase 77: takes the message's conversation out of the personal archive of its author and of
+    /// everyone it notifies (their notification level, mentions and followed threads). Call it
+    /// inside the append lock, so the message and this are saved together.
+    /// </summary>
+    Task RestorePersonalArchivesAsync(ConversationEvent message, IReadOnlyCollection<Guid> mentionedUserIds, CancellationToken cancellationToken);
 }
 
 /// <summary>The row lock taken by <see cref="IConversationStore.LockForAppendAsync"/>.</summary>
@@ -331,7 +338,8 @@ public readonly record struct ConversationListPosition(long ActivityTicks, Guid 
 }
 
 /// <summary>A page of the conversation list; <see cref="Next"/> is set when more follow.</summary>
-public sealed record ConversationListPage(IReadOnlyList<ConversationSummaryView> Items, ConversationListPosition? Next);
+/// <param name="Archived">How many conversations are in the person's own archive (Phase 77).</param>
+public sealed record ConversationListPage(IReadOnlyList<ConversationSummaryView> Items, ConversationListPosition? Next, int Archived = 0);
 
 public sealed record ParticipantView(ConversationParticipant Participant, UserSummary User);
 
@@ -568,7 +576,7 @@ public sealed partial class ConversationService(
 
     // ---- Reading ---------------------------------------------------------------------------
 
-    /// <summary>The caller's conversations, most recent activity first. Organization conversations need active membership.</summary>
+    /// <summary>All the caller's conversations, also personally archived ones, most recent activity first. Organization conversations need active membership.</summary>
     public async Task<IReadOnlyList<ConversationSummaryView>> ListAsync(Guid userId, CancellationToken cancellationToken) =>
         (await ListPageAsync(userId, after: null, limit: int.MaxValue, cancellationToken).ConfigureAwait(false)).Items;
 
@@ -579,8 +587,10 @@ public sealed partial class ConversationService(
     /// One page of the caller's conversations (Phase 22), in the same order as <see cref="ListAsync"/>.
     /// The page boundary is a position (activity time, id), so a conversation that becomes active while
     /// someone pages moves to the top and is not repeated further down; realtime updates bring it in.
+    /// <paramref name="archived"/> (Phase 77): only the personal archive, only the rest, or (null) both.
     /// </summary>
-    public async Task<ConversationListPage> ListPageAsync(Guid userId, ConversationListPosition? after, int limit, CancellationToken cancellationToken)
+    public async Task<ConversationListPage> ListPageAsync(
+        Guid userId, ConversationListPosition? after, int limit, CancellationToken cancellationToken, bool? archived = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
 
@@ -616,7 +626,9 @@ public sealed partial class ConversationService(
             memberships.TryAdd(id, name);
         }
 
+        var archivedCount = participations.Count(p => p.Participant.ArchivedAtUtc is not null);
         var ordered = participations
+            .Where(p => archived is null || p.Participant.ArchivedAtUtc is not null == archived)
             .Select(p => (Item: p, Position: new ConversationListPosition(p.Conversation.LastActivityAtUtc.UtcTicks, p.Conversation.Id)))
             .Where(x => after is not { } a || x.Position.IsAfter(a))
             .OrderByDescending(x => x.Position.ActivityTicks)
@@ -646,7 +658,7 @@ public sealed partial class ConversationService(
                 x.Item.Conversation.OrganizationId is { } org ? memberships[org] : null,
                 LastFor(x.Item) is { } last ? new LastMessageView(last, profiles.GetValueOrDefault(last.ActorUserId)) : null))
             .ToList();
-        return new ConversationListPage(items, hasMore ? page[^1].Position : null);
+        return new ConversationListPage(items, hasMore ? page[^1].Position : null, archivedCount);
     }
 
     public async Task<ConversationDetailView> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken)
@@ -886,6 +898,26 @@ public sealed partial class ConversationService(
         var (conversation, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
         me.SetPinned(pinned, time.GetUtcNow());
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        return await SummaryAsync(userId, conversation, me, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Phase 77: puts the conversation in the caller's own archive, or takes it out. Website
+    /// conversations are closed or resolved in the support inbox instead.
+    /// </summary>
+    public async Task<ConversationSummaryView> SetPersonallyArchivedAsync(Guid userId, Guid conversationId, bool archived, CancellationToken cancellationToken)
+    {
+        var (conversation, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
+        if (conversation.Type == ConversationType.Website)
+        {
+            throw new ConflictException("archive_unavailable");
+        }
+
+        me.SetArchived(archived, time.GetUtcNow());
+        await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+
+        // The caller's other devices move it too; nobody else is told.
+        await NotifyAsync([userId], conversation, archived ? "archived" : "restored", cancellationToken).ConfigureAwait(false);
         return await SummaryAsync(userId, conversation, me, cancellationToken).ConfigureAwait(false);
     }
 

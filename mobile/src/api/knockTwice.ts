@@ -106,6 +106,10 @@ export const knockTwice = {
 
   filePins: async (api: ApiClient, conversationId: string) => (await api.get<PinnedFileResponse[]>(`${conversation(conversationId)}/pins/files`)) ?? [],
 
+  /** The person's own archive (Phase 77); nobody else sees it. */
+  setArchived: (api: ApiClient, conversationId: string, archived: boolean) =>
+    api.send('PUT', `${conversation(conversationId)}/archived`, { archived }),
+
   setPinned: (api: ApiClient, conversationId: string, messageId: string, pinned: boolean) =>
     api.send('PUT', `${message(conversationId, messageId)}/pin`, { pinned }),
 

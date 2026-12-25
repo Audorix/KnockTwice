@@ -365,7 +365,7 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
             where e.Kind == ConversationEventKind.Message && e.DeletedAtUtc == null && e.ActorUserId != userId
                 && EF.Property<long>(e, ChatXDbContext.CreatedAtTicks) >= sinceTicks
             join p in db.ConversationParticipants.AsNoTracking() on new { e.ConversationId, UserId = userId } equals new { p.ConversationId, p.UserId }
-            where p.Status == ParticipantStatus.Active && !p.IsVisitor && e.Sequence >= p.VisibleFromSequence && e.Sequence > p.ReplyDoneSequence
+            where p.Status == ParticipantStatus.Active && !p.IsVisitor && p.ArchivedAtUtc == null && e.Sequence >= p.VisibleFromSequence && e.Sequence > p.ReplyDoneSequence
             join c in db.Conversations.AsNoTracking() on e.ConversationId equals c.Id
             where c.Type != ConversationType.Website
             let direct = c.Type == ConversationType.Direct
@@ -673,6 +673,20 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
             await transaction.DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
+
+    public Task RestorePersonalArchivesAsync(ConversationEvent message, IReadOnlyCollection<Guid> mentionedUserIds, CancellationToken cancellationToken)
+    {
+        var author = message.ActorUserId;
+        var inTimeline = message.InMainTimeline;
+        var rootId = message.ThreadRootId;
+        return db.ConversationParticipants
+            .Where(p => p.ConversationId == message.ConversationId && p.ArchivedAtUtc != null
+                && (p.UserId == author
+                    || (mentionedUserIds.Contains(p.UserId) && p.NotificationLevel != NotificationLevel.Nothing)
+                    || (p.NotificationLevel == NotificationLevel.All
+                        && (inTimeline || db.ThreadFollows.Any(f => f.RootId == rootId && f.UserId == p.UserId && f.Following)))))
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.ArchivedAtUtc, (DateTimeOffset?)null), cancellationToken);
     }
 
     private sealed class AppendLock(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction) : IConversationAppendLock

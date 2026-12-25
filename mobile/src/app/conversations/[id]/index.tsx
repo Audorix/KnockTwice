@@ -98,6 +98,18 @@ export default function ConversationScreen() {
     }
   };
 
+  // The person's own archive (Phase 77): the conversation moves between the two lists.
+  const toggleArchived = async () => {
+    if (!api || !tools.conversation) return;
+    try {
+      await knockTwice.setArchived(api, id, !tools.conversation.personallyArchived);
+      if (router.canGoBack()) router.back();
+      else router.replace('/conversations');
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
   // Newest first for the inverted list.
   const rows = useMemo(() => entries.filter(inMainTimeline).reverse(), [entries]);
 
@@ -131,7 +143,14 @@ export default function ConversationScreen() {
       <Stack.Screen
         options={{
           title: title ?? tools.conversation?.title ?? t.chats,
-          headerRight: () => <LinkButton title={t.pins} onPress={() => router.push({ pathname: '/conversations/[id]/pins', params: { id } })} />,
+          headerRight: () => (
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              {tools.conversation && tools.conversation.type !== 'website' && (
+                <LinkButton title={tools.conversation.personallyArchived ? t.archiveRestore : t.archiveAdd} onPress={() => void toggleArchived()} />
+              )}
+              <LinkButton title={t.pins} onPress={() => router.push({ pathname: '/conversations/[id]/pins', params: { id } })} />
+            </View>
+          ),
         }}
       />
       <ConnectionBanner />

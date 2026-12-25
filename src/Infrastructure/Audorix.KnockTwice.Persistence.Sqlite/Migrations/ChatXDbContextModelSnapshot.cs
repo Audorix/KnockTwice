@@ -916,6 +916,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("access_expires_at_utc");
 
+                    b.Property<DateTimeOffset?>("ArchivedAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("archived_at_utc");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("TEXT")
                         .HasColumnName("conversation_id");

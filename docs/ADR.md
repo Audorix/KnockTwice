@@ -606,6 +606,23 @@ See the [Phase 76 record](releases/phase-76-partner-rooms.md).
 
 **Consequences:** A public channel that had guests becomes private on upgrade: its members stay, but others in the workspace no longer find it. Inviting a guest to an ordinary channel is refused with `partner_room_required`.
 
+### ADR-041: A personal, reversible archive
+
+**Status:** Accepted — 2026-12-24, by the project owner, for Phase 77.
+
+**Context:** People could not put a conversation away without leaving it. The only archive was the one of a whole channel, which makes it read-only for everyone.
+
+**Decision:**
+
+- *Personal.* Direct chats, groups and channels can be archived by each person for themselves. Nobody else sees it or is told. Nothing is deleted, membership does not change, and the conversation can still be opened, searched and written in. Website conversations are left out: the support inbox has its own closed status.
+- *Coming back.* A message that would notify the person takes the conversation out of their archive: any message at the level "all messages", only mentions at "only mentions", and none at "nothing". Replies kept in a thread count for people who follow it. The person's own message also takes it out. History entries such as joins and renames do not.
+- *Saved with the message.* The archive is cleared by one update inside the send transaction, so the stored state is the only truth and clients do not work it out.
+- *Lists.* `GET /conversations/page` leaves the archive out and has `archived=true` for it; `GET /conversations` still returns everything, marked `personallyArchived`. Archived conversations do not count as unread or as needing a reply. A pin and the archive exclude each other. Leaving and rejoining starts outside the archive.
+
+See the [Phase 77 record](releases/phase-77-personal-archive.md).
+
+**Consequences:** Every sent message costs one more small update, limited to the conversation's participants. API clients that page through the conversation list no longer see archived ones unless they ask.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

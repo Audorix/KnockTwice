@@ -26,9 +26,10 @@ export async function listConversations(): Promise<ConversationSummaryResponse[]
   return (await getJson<ConversationSummaryResponse[]>('/api/v1/conversations')).body ?? [];
 }
 
-/** One page of the conversation list, most recent activity first (Phase 22). */
-export async function listConversationPage(after?: string | null, limit = 50): Promise<ConversationListPageResponse> {
+/** One page of the conversation list, most recent activity first (Phase 22), or of your own archive (Phase 77). */
+export async function listConversationPage(after?: string | null, limit = 50, archived = false): Promise<ConversationListPageResponse> {
   const query = new URLSearchParams({ limit: String(limit) });
+  if (archived) query.set('archived', 'true');
   if (after) query.set('after', after);
   return (await getJson<ConversationListPageResponse>(`/api/v1/conversations/page?${query.toString()}`)).body ?? { items: [], nextCursor: null, hasMore: false };
 }
@@ -74,6 +75,11 @@ export async function markRead(conversationId: string, sequence: number): Promis
 }
 
 export const setMuted = (conversationId: string, muted: boolean) => sendJson('PUT', `${base(conversationId)}/settings`, { muted });
+
+/** Phase 77: puts a conversation in your own archive, or takes it out. Nobody else sees it. */
+export async function setPersonallyArchived(conversationId: string, archived: boolean): Promise<ConversationSummaryResponse> {
+  return (await sendJson<ConversationSummaryResponse>('PUT', `${base(conversationId)}/archived`, { archived }))!;
+}
 
 /** Phase 17: all messages, only mentions, or nothing. */
 export const setNotificationLevel = (conversationId: string, notificationLevel: NotificationLevel) =>

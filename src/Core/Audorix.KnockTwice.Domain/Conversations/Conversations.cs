@@ -772,6 +772,7 @@ public sealed class ConversationParticipant
         LastReadSequence = visibleFromSequence - 1;
         LastDeliveredSequence = visibleFromSequence - 1;
         NotificationLevel = NotificationLevel.All;
+        ArchivedAtUtc = null;
     }
 
     public void Leave(DateTimeOffset nowUtc) => End(ParticipantStatus.Left, nowUtc);
@@ -834,6 +835,28 @@ public sealed class ConversationParticipant
     {
         RequireActive();
         PinnedAtUtc = pinned ? PinnedAtUtc ?? Require.Utc(nowUtc) : null;
+        if (pinned)
+        {
+            ArchivedAtUtc = null; // pinning asks for it at the top of the list
+        }
+    }
+
+    /// <summary>
+    /// Phase 77 (ADR-041): when the person put this conversation in their own archive, or null.
+    /// Personal: nobody else sees it, and nothing is deleted or made read-only (that is
+    /// <see cref="Conversation.ArchivedAtUtc"/>, the archive of a whole channel). A message the
+    /// person would be notified about, or one they send themselves, takes it out again.
+    /// </summary>
+    public DateTimeOffset? ArchivedAtUtc { get; private set; }
+
+    public void SetArchived(bool archived, DateTimeOffset nowUtc)
+    {
+        RequireActive();
+        ArchivedAtUtc = archived ? ArchivedAtUtc ?? Require.Utc(nowUtc) : null;
+        if (archived)
+        {
+            PinnedAtUtc = null;
+        }
     }
 
     /// <summary>Whether a message, mentioning the person or not, should notify them.</summary>

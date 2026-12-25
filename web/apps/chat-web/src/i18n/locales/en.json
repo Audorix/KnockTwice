@@ -533,6 +533,7 @@
     "too_many_reminders": "You already have the most reminders allowed (100).",
     "remind_at_invalid": "Choose a time in the next year.",
     "reminder_not_found": "This reminder no longer exists.",
+    "archive_unavailable": "Website conversations cannot be archived. Close them in the support inbox instead.",
     "channel_archived": "This channel is archived and read-only.",
     "photo_too_large": "The photo is too large.",
     "photo_type_invalid": "Use a JPG, PNG or WebP image.",
@@ -912,6 +913,19 @@
       "files": "Shared files"
     },
     "moreActions": "More actions",
+    "archive": {
+      "add": "Archive conversation",
+      "addChannel": "Archive for me only",
+      "restore": "Move out of archive",
+      "title": "Archive",
+      "open": "Archive ({{count}})",
+      "back": "Close archive",
+      "hint": "Only you see this archive. A new message brings a conversation back, unless you muted it.",
+      "empty": "Your archive is empty.",
+      "notice": "This conversation is in your archive.",
+      "done": "“{{title}}” is in your archive.",
+      "undo": "Undo"
+    },
     "pin": "Pin conversation",
     "unpin": "Unpin conversation",
     "noFiles": "No files shared yet.",

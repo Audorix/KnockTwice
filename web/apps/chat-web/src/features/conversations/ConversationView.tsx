@@ -5,6 +5,7 @@ import { navigate, useLocation } from '../../app/router';
 import type {
   AttachmentLimitsResponse,
   ConversationDetailResponse,
+  ConversationSummaryResponse,
   ConversationEntryResponse,
   MessageAttachmentResponse,
   NotificationLevel,
@@ -107,7 +108,12 @@ function newClientId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function ConversationView({ conversationId, onChanged }: { conversationId: string; onChanged: () => void }) {
+export function ConversationView({ conversationId, onChanged, onArchived }: {
+  conversationId: string;
+  onChanged: () => void;
+  /** Phase 77: the conversation went to your own archive. */
+  onArchived?: (conversation: ConversationSummaryResponse) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { client } = useRealtime();
@@ -572,6 +578,33 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
     }
   };
 
+  // Phase 77: your own archive. Archiving closes the conversation; the list offers Undo.
+  const setArchived = async (archived: boolean) => {
+    setError(null);
+    try {
+      const summary = await api.setPersonallyArchived(conversationId, archived);
+      setDetail((d) => (d ? { ...d, conversation: { ...d.conversation, personallyArchived: archived, pinned: summary.pinned ?? false } } : d));
+      if (archived && onArchived) onArchived(summary);
+      else onChanged();
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  // A message can take the conversation out of the archive: ask again when one arrives.
+  const inArchive = !!detail?.conversation.personallyArchived;
+  const newestSequence = entries[entries.length - 1]?.sequence ?? 0;
+  useEffect(() => {
+    if (!inArchive || newestSequence === 0) return;
+    let current = true;
+    api.getConversation(conversationId).then((d) => {
+      if (current && !d.conversation.personallyArchived) setDetail(d);
+    }, () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [inArchive, newestSequence, conversationId]);
+
   const deliver = async (message: PendingMessage) => {
     if (sending.current.has(message.clientMessageId)) return;
     sending.current.add(message.clientMessageId);
@@ -872,6 +905,9 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
           )}
           <ConversationMenu
             pinned={!!c.pinned}
+            archived={!!c.personallyArchived}
+            isChannel={isChannel}
+            onToggleArchived={isWebsite ? undefined : () => void setArchived(!c.personallyArchived)}
             privateWith={
               isWebsite
                 ? []
@@ -896,6 +932,14 @@ export function ConversationView({ conversationId, onChanged }: { conversationId
           />
         </div>
       </div>
+      {c.personallyArchived && (
+        <div className="alert alert-info cx-archive-notice" role="status">
+          <span>{t('conversations.archive.notice')}</span>
+          <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => void setArchived(false)}>
+            {t('conversations.archive.restore')}
+          </button>
+        </div>
+      )}
       <div className="cx-chat-tabs">
         <div role="tablist" aria-label={t('conversations.viewTabs')} className="cx-chat-tablist">
           {(['messages', 'files'] as const).map((key) => (
@@ -1280,9 +1324,13 @@ function ParticipantStack({ participants }: { participants: UserSummary[] }) {
  * The conversation's "…" menu: pin or unpin it in your list, and start a private chat. A private
  * chat is always between two people, so in a group or channel it first asks with whom.
  */
-function ConversationMenu({ pinned, onTogglePin, privateWith, onStartPrivate }: {
+function ConversationMenu({ pinned, onTogglePin, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
   pinned: boolean;
   onTogglePin: () => void;
+  archived: boolean;
+  isChannel: boolean;
+  /** Left out for website conversations, which are closed in the support inbox. */
+  onToggleArchived: (() => void) | undefined;
   privateWith: UserSummary[];
   onStartPrivate: (person: UserSummary) => void;
 }) {
@@ -1314,6 +1362,12 @@ function ConversationMenu({ pinned, onTogglePin, privateWith, onStartPrivate }: 
             <NavIcon name="pin" size={18} />
             {t(pinned ? 'conversations.unpin' : 'conversations.pin')}
           </button>
+          {onToggleArchived && (
+            <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onToggleArchived(); }}>
+              <NavIcon name="archive" size={18} />
+              {t(archived ? 'conversations.archive.restore' : isChannel ? 'conversations.archive.addChannel' : 'conversations.archive.add')}
+            </button>
+          )}
           {privateWith.length > 0 && (
             <button
               type="button"

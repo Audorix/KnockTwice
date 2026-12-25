@@ -1,5 +1,5 @@
 import type { ConversationSummaryResponse } from '@contracts';
-import { conversationDrafts, unreadConversations } from '../activity';
+import { chatList, conversationDrafts, unreadConversations } from '../activity';
 import { ApiClient } from '../api/client';
 import { knockTwice } from '../api/knockTwice';
 import { conversationName, excerpt, highlight, messageTarget, queryTerms, searchable } from '../search';
@@ -63,8 +63,22 @@ describe('activity helpers', () => {
       summary('read', {}),
       summary('site', { unreadCount: 3, type: 'website' }),
       summary('gone', { unreadCount: 3, archivedAtUtc: '2026-12-01T00:00:00Z' }),
+      summary('mine', { unreadCount: 3, personallyArchived: true }),
     ]);
     expect(list.map((c) => c.id)).toEqual(['new', 'old']);
+  });
+
+  it('keeps the personal archive out of the chat list, and lists it on its own', () => {
+    const all = [
+      summary('old', { lastActivityAtUtc: '2026-12-01T09:00:00Z' }),
+      summary('new', { lastActivityAtUtc: '2026-12-01T11:00:00Z' }),
+      summary('pin', { lastActivityAtUtc: '2026-11-01T11:00:00Z', pinned: true }),
+      summary('closed', { archivedAtUtc: '2026-12-01T00:00:00Z' }),
+      summary('mine', { personallyArchived: true }),
+      summary('both', { personallyArchived: true, archivedAtUtc: '2026-12-01T00:00:00Z', lastActivityAtUtc: '2026-11-01T11:00:00Z' }),
+    ];
+    expect(chatList(all, false).map((c) => c.id)).toEqual(['pin', 'new', 'old']);
+    expect(chatList(all, true).map((c) => c.id)).toEqual(['mine', 'both']);
   });
 
   it('shows the newer of the server and device drafts, without thread drafts', () => {

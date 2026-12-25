@@ -31,6 +31,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Your own archive (Phase 77).** Put a direct chat, group or channel in your archive to take it off
+  your list, on the web and in the mobile app. Only you see it, and you can undo it at any time. A new
+  message brings the chat back, unless you muted it; at "only mentions", a mention does.
 - **Partner rooms (Phase 76).** A private channel for working with clients and suppliers, labelled
   for everyone in it on the web and in the mobile app. It has a host, and its managers invite, extend
   and remove guests themselves. Access is given per room for 7, 30, 90 or 365 days and ends on its

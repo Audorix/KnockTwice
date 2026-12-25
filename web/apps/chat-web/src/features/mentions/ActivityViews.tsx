@@ -19,9 +19,9 @@ import { useRealtime } from '../realtime/RealtimeContext';
  * Website conversations belong to the support page and are left out of both.
  */
 
-/** Conversations with unread messages, newest first. */
+/** Conversations with unread messages, newest first, without the ones in your own archive (Phase 77). */
 export const unreadConversations = (all: ConversationSummaryResponse[]) =>
-  all.filter((c) => c.unreadCount > 0 && c.type !== 'website')
+  all.filter((c) => c.unreadCount > 0 && c.type !== 'website' && !c.personallyArchived)
     .sort((a, b) => Date.parse(b.lastActivityAtUtc) - Date.parse(a.lastActivityAtUtc));
 
 /** Reloads shortly after new messages, reads and reconnects. */

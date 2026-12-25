@@ -533,6 +533,7 @@
     "too_many_reminders": "Ya tiene el máximo de recordatorios (100).",
     "remind_at_invalid": "Elija un momento dentro del próximo año.",
     "reminder_not_found": "Este recordatorio ya no existe.",
+    "archive_unavailable": "Las conversaciones del sitio web no se pueden archivar. Ciérrelas en la bandeja de soporte.",
     "channel_archived": "Este canal está archivado y es de solo lectura.",
     "photo_too_large": "La foto es demasiado grande.",
     "photo_type_invalid": "Use una imagen JPG, PNG o WebP.",
@@ -912,6 +913,19 @@
       "files": "Archivos compartidos"
     },
     "moreActions": "Más acciones",
+    "archive": {
+      "add": "Archivar conversación",
+      "addChannel": "Archivar solo para mí",
+      "restore": "Sacar del archivo",
+      "title": "Archivo",
+      "open": "Archivo ({{count}})",
+      "back": "Cerrar el archivo",
+      "hint": "Solo usted ve este archivo. Un mensaje nuevo devuelve la conversación a la lista, salvo que la haya silenciado.",
+      "empty": "Su archivo está vacío.",
+      "notice": "Esta conversación está en su archivo.",
+      "done": "«{{title}}» está en su archivo.",
+      "undo": "Deshacer"
+    },
     "pin": "Fijar conversación",
     "unpin": "Dejar de fijar",
     "noFiles": "Aún no se han compartido archivos.",

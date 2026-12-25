@@ -11,6 +11,7 @@ namespace Audorix.KnockTwice.Contracts.V1.Conversations;
 /// <param name="LastReadSequence">The caller's read position.</param>
 /// <param name="PartnerRoom">Phase 76: a channel shared with guests from outside the organization.</param>
 /// <param name="AccessExpiresAtUtc">Phase 76: when the caller's own access as a guest ends; null for members.</param>
+/// <param name="PersonallyArchived">Phase 77: in the caller's own archive. <c>ArchivedAtUtc</c> is the archive of a whole channel.</param>
 public sealed record ConversationSummaryResponse(
     Guid Id,
     string Type,
@@ -34,7 +35,8 @@ public sealed record ConversationSummaryResponse(
     ConversationLastMessageResponse? LastMessage = null,
     DateTimeOffset? ArchivedAtUtc = null,
     bool PartnerRoom = false,
-    DateTimeOffset? AccessExpiresAtUtc = null);
+    DateTimeOffset? AccessExpiresAtUtc = null,
+    bool PersonallyArchived = false);
 
 /// <summary>
 /// The newest message of the conversation's main timeline the caller may see (list endpoints only;
@@ -44,6 +46,9 @@ public sealed record ConversationSummaryResponse(
 public sealed record ConversationLastMessageResponse(Guid Id, UserSummaryResponse? Author, string? Excerpt, bool Deleted, DateTimeOffset CreatedAtUtc);
 
 public sealed record SetConversationPinnedRequest(bool Pinned);
+
+/// <summary>Phase 77: puts the conversation in the caller's own archive, or takes it out.</summary>
+public sealed record SetConversationArchivedRequest(bool Archived);
 
 /// <summary>A file shared in a conversation (redesign 2026-11) and the message it came with.</summary>
 /// <param name="ThreadRootId">Phase 68: set when the message is a thread reply that is not shown in the conversation, so "Show in chat" opens the thread.</param>
@@ -181,7 +186,9 @@ public sealed record MarkConversationDeliveredRequest(long Sequence);
 public sealed record ConversationDeliveredResponse(long LastDeliveredSequence);
 
 /// <summary>A page of the conversation list (Phase 22), most recent activity first. Pass <paramref name="NextCursor"/> as <c>after</c> for the next page.</summary>
-public sealed record ConversationListPageResponse(IReadOnlyList<ConversationSummaryResponse> Items, string? NextCursor, bool HasMore);
+/// <param name="ArchivedCount">Phase 77: conversations in the caller's own archive.</param>
+public sealed record ConversationListPageResponse(IReadOnlyList<ConversationSummaryResponse> Items, string? NextCursor, bool HasMore,
+    int ArchivedCount = 0);
 
 /// <summary>A page of history in ascending order. Pass <paramref name="NextCursor"/> as <c>before</c> to load older entries.</summary>
 public sealed record ConversationHistoryResponse(IReadOnlyList<ConversationEntryResponse> Items, string? NextCursor, bool HasMore);

@@ -272,6 +272,8 @@ export interface ConversationSummaryResponse {
   partnerRoom?: boolean;
   /** Phase 76: when your own access as a guest ends; null for members. */
   accessExpiresAtUtc?: string | null;
+  /** Phase 77: in your own archive. `archivedAtUtc` is the archive of a whole channel. */
+  personallyArchived?: boolean;
 }
 
 /** Excerpt is plain text; empty for a message with only files; null when deleted. */
@@ -581,6 +583,8 @@ export interface ConversationListPageResponse {
   items: ConversationSummaryResponse[];
   nextCursor: string | null;
   hasMore: boolean;
+  /** Phase 77: conversations in your own archive. */
+  archivedCount?: number;
 }
 
 export interface ConversationReadResponse {

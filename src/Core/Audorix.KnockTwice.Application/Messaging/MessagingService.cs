@@ -246,6 +246,11 @@ public sealed class MessagingService(
 
                 if (await store.TrySaveChangesAsync(cancellationToken).ConfigureAwait(false))
                 {
+                    if (conversation.Type != ConversationType.Website)
+                    {
+                        await store.RestorePersonalArchivesAsync(entry, mentions.Select(m => m.UserId).ToList(), cancellationToken).ConfigureAwait(false);
+                    }
+
                     await appendLock.CommitAsync(cancellationToken).ConfigureAwait(false);
                     saved = true;
                 }

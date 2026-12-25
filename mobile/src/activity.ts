@@ -3,12 +3,21 @@ import type { DraftResponse } from './api/knockTwice';
 import type { LocalStore } from './localStore';
 
 /**
+ * The chat list, pinned first and then most recent: without channels archived for everyone and
+ * without the person's own archive, or (Phase 77) only that archive.
+ */
+export const chatList = (all: readonly ConversationSummaryResponse[], archive: boolean) =>
+  all
+    .filter((c) => (archive ? c.personallyArchived : !c.personallyArchived && !c.archivedAtUtc))
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.lastActivityAtUtc.localeCompare(a.lastActivityAtUtc));
+
+/**
  * Conversations with unread messages, newest first. Website conversations belong to the support
  * page on the web and are left out, as in the web app's Activity.
  */
 export const unreadConversations = (all: readonly ConversationSummaryResponse[]) =>
   all
-    .filter((c) => c.unreadCount > 0 && c.type !== 'website' && !c.archivedAtUtc)
+    .filter((c) => c.unreadCount > 0 && c.type !== 'website' && !c.archivedAtUtc && !c.personallyArchived)
     .sort((a, b) => Date.parse(b.lastActivityAtUtc) - Date.parse(a.lastActivityAtUtc));
 
 /**

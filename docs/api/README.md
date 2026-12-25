@@ -76,6 +76,12 @@ Each summary also carries `pinned` (the caller's own pin; nobody else sees it) a
 see, or `null`). `PUT /api/v1/conversations/{id}/pinned { pinned }` pins or unpins a conversation and
 returns its summary; ordering is left to the client.
 
+`PUT /api/v1/conversations/{id}/archived { archived }` puts a conversation in the caller's own archive
+or takes it out (Phase 77; nobody else sees it, `personallyArchived` in the summary). The page
+endpoint leaves the archive out and returns `archivedCount`; `archived=true` pages through the archive.
+The whole list still includes archived conversations. A message that notifies the caller, or one
+they send, takes the conversation out. Website conversations answer `409 archive_unavailable`.
+
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],
 nextCursor, hasMore }`, then `before=<nextCursor>`. Files of deleted messages and files from before

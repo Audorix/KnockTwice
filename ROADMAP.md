@@ -278,7 +278,7 @@ were already available. The order after Phase 76 is a proposal and can change.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 76 | Partner rooms: a host, guests let in by the room's managers, an end date per room ([record](docs/releases/phase-76-partner-rooms.md)) | **Done** |
-| 77 | Reversible archive for personal conversations | Planned |
+| 77 | Reversible archive for personal conversations: per person, a new message brings a chat back unless muted ([record](docs/releases/phase-77-personal-archive.md)) | **Done** |
 | 78 | Restore window for deleted records and attachments, with retention and purge | Planned |
 | 79 | Exports by conversation and date range (JSON, HTML) that expire | Planned |
 | 80 | One importer with a dry run, a report on skipped records and safe retries | Planned |

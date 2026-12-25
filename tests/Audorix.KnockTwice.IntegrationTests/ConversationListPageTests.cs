@@ -13,6 +13,95 @@ public sealed class ConversationListPageTests
 
     [Theory]
     [MemberData(nameof(Providers))]
+    public async Task A_personal_archive_is_reversible_and_messages_that_notify_bring_it_back(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db);
+        var (ana, anaId) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana;
+        using var _2 = ben;
+        await BecomeContactsAsync(ana, anaId, ben, benId);
+        var direct = (await JsonAsync(await ana.PostAsync("/api/v1/conversations/direct", new { userId = benId }))).GetProperty("id").GetGuid();
+        var group = (await JsonAsync(await ana.PostAsync("/api/v1/conversations/groups", new { title = "Team", userIds = new[] { benId } }))).GetProperty("id").GetGuid();
+        var n = 0;
+        async Task<Guid> SendAsync(ApiSession from, Guid conversation, object? extra = null)
+        {
+            var body = new Dictionary<string, object?> { ["clientMessageId"] = $"m{++n}", ["body"] = $"Message {n}" };
+            foreach (var p in extra?.GetType().GetProperties() ?? [])
+            {
+                body[p.Name] = p.GetValue(extra);
+            }
+
+            var sent = await from.PostAsync($"/api/v1/conversations/{conversation}/messages", body);
+            AssertStatus(HttpStatusCode.Created, sent);
+            return (await JsonAsync(sent)).GetProperty("id").GetGuid();
+        }
+
+        async Task ArchiveAsync(Guid conversation, bool archived = true) => Assert.Equal(archived,
+            (await JsonAsync(await ana.SendAsync(HttpMethod.Put, $"/api/v1/conversations/{conversation}/archived", new { archived }))).GetProperty("personallyArchived").GetBoolean());
+        async Task<(List<Guid> List, List<Guid> Archive, int Count)> ListsAsync(ApiSession session)
+        {
+            var list = await JsonAsync(await session.GetAsync("/api/v1/conversations/page"));
+            var archive = await JsonAsync(await session.GetAsync("/api/v1/conversations/page?archived=true"));
+            static List<Guid> Ids(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(c => c.GetProperty("id").GetGuid()).ToList();
+            return (Ids(list), Ids(archive), list.GetProperty("archivedCount").GetInt32());
+        }
+
+        async Task AssertArchivedAsync(bool archived, Guid conversation) => Assert.Equal(archived, (await ListsAsync(ana)).Archive.Contains(conversation));
+
+        // Archiving is personal, unpins, loses nothing and is undone.
+        var hello = await SendAsync(ben, direct);
+        Assert.Single((await JsonAsync(await ana.GetAsync("/api/v1/activity/needs-reply"))).EnumerateArray());
+        await ana.SendAsync(HttpMethod.Put, $"/api/v1/conversations/{direct}/pinned", new { pinned = true });
+        await ArchiveAsync(direct);
+        var (list, archive, count) = await ListsAsync(ana);
+        Assert.Equal([group], list);
+        Assert.Equal([direct], archive);
+        Assert.Equal(1, count);
+        Assert.Equal((2, 0), ((await ListsAsync(ben)).List.Count, (await ListsAsync(ben)).Count));
+        Assert.Empty((await JsonAsync(await ana.GetAsync("/api/v1/activity/needs-reply"))).EnumerateArray());
+        var all = (await JsonAsync(await ana.GetAsync("/api/v1/conversations"))).EnumerateArray().Single(c => c.GetProperty("id").GetGuid() == direct);
+        Assert.Equal((true, false), (all.GetProperty("personallyArchived").GetBoolean(), all.GetProperty("pinned").GetBoolean()));
+        Assert.Contains(hello.ToString(), await (await ana.GetAsync($"/api/v1/conversations/{direct}/history")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        await ArchiveAsync(direct, archived: false);
+        Assert.Equal(2, (await ListsAsync(ana)).List.Count);
+
+        // A new message brings it back, for the person it notifies and for whoever writes.
+        await ArchiveAsync(direct);
+        await SendAsync(ben, direct);
+        await AssertArchivedAsync(false, direct);
+        await ArchiveAsync(direct);
+        await SendAsync(ana, direct);
+        await AssertArchivedAsync(false, direct);
+
+        // Mentions only: messages leave it archived, a mention does not. Nothing: it stays.
+        async Task LevelAsync(string level) => AssertStatus(HttpStatusCode.OK, await ana.SendAsync(HttpMethod.Put, $"/api/v1/conversations/{group}/settings", new { notificationLevel = level }));
+        await LevelAsync("mentions");
+        await ArchiveAsync(group);
+        await SendAsync(ben, group);
+        await AssertArchivedAsync(true, group);
+        await SendAsync(ben, group, new { mentionUserIds = new[] { anaId }, body = "@Ana please look" });
+        await AssertArchivedAsync(false, group);
+        await LevelAsync("nothing");
+        await ArchiveAsync(group);
+        await SendAsync(ben, group, new { mentionUserIds = new[] { anaId }, body = "@Ana please look" });
+        await AssertArchivedAsync(true, group);
+
+        // Replies kept in a thread bring it back only for people who follow the thread.
+        await ArchiveAsync(group, archived: false);
+        await LevelAsync("all");
+        var bens = await SendAsync(ben, group);
+        var anas = await SendAsync(ana, group);
+        await ArchiveAsync(group);
+        await SendAsync(ben, group, new { threadRootId = bens });
+        await AssertArchivedAsync(true, group);
+        await SendAsync(ben, group, new { threadRootId = anas });
+        await AssertArchivedAsync(false, group);
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
     public async Task Pages_cover_the_full_list_in_order(string provider)
     {
         await using var db = await TestDatabase.CreateAsync(provider);

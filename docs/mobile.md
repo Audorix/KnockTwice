@@ -38,6 +38,10 @@ Files, threads, reactions and pins (Phase 72):
 
 The app asks for no camera or microphone permission.
 
+Your own archive (Phase 77): **Archive** at the top of a conversation takes it off your list, for you
+only. **Archive (n)** at the end of the list opens the archive; **Unarchive** in the conversation puts
+it back, and so does a new message unless you muted the conversation.
+
 Search, Activity, drafts and outbox (Phase 73):
 
 - **Search** (the field above the chat list) finds messages and file names in every conversation

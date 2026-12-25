@@ -28,15 +28,16 @@ internal static class ConversationEndpoints
             TypedResults.Ok((await service.ListAsync(http.User.RequireUserId(), ct)).Select(ToSummary).ToList()))
             .WithSummary("The caller's conversations, most recent activity first, with unread counts.");
 
-        conversations.MapGet("/page", async (string? after, int? limit, HttpContext http, ConversationService service, CancellationToken ct) =>
+        conversations.MapGet("/page", async (string? after, int? limit, bool? archived, HttpContext http, ConversationService service, CancellationToken ct) =>
         {
             var size = Math.Clamp(limit ?? ConversationService.DefaultListPageSize, 1, ConversationService.MaxListPageSize);
-            var page = await service.ListPageAsync(http.User.RequireUserId(), DecodeListCursor(after), size, ct);
+            var page = await service.ListPageAsync(http.User.RequireUserId(), DecodeListCursor(after), size, ct, archived ?? false);
             return TypedResults.Ok(new ConversationListPageResponse(
                 page.Items.Select(ToSummary).ToList(),
                 page.Next is { } next ? EncodeListCursor(next) : null,
-                page.Next is not null));
-        }).WithSummary("The caller's conversations a page at a time (default 50, at most 200), in list order. Pass nextCursor as 'after' for the next page.");
+                page.Next is not null,
+                page.Archived));
+        }).WithSummary("The caller's conversations a page at a time (default 50, at most 200), in list order, without the caller's own archive; archived=true lists that instead. Pass nextCursor as 'after' for the next page.");
 
         conversations.MapPost("/direct", async Task<Results<Ok<ConversationSummaryResponse>, Created<ConversationSummaryResponse>>> (
             OpenDirectConversationRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
@@ -194,6 +195,10 @@ internal static class ConversationEndpoints
             Guid conversationId, SetConversationPinnedRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
             TypedResults.Ok(ToSummary(await service.SetPinnedAsync(http.User.RequireUserId(), conversationId, request.Pinned, ct))))
             .WithSummary("Pins or unpins the conversation at the top of the caller's own list (personal; nobody else sees it).");
+        conversations.MapPut("/{conversationId:guid}/archived", async (
+            Guid conversationId, SetConversationArchivedRequest request, HttpContext http, ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToSummary(await service.SetPersonallyArchivedAsync(http.User.RequireUserId(), conversationId, request.Archived, ct))))
+            .WithSummary("Puts the conversation in the caller's own archive or takes it out (personal; nobody else sees it). A message that notifies the caller, or one they send, takes it out too.");
 
         v1.MapGet("/mentions", async (string? before, int? limit, HttpContext http, Application.Conversations.MentionService mentions, CancellationToken ct) =>
         {
@@ -333,7 +338,8 @@ internal static class ConversationEndpoints
                 : null,
             ArchivedAtUtc: c.ArchivedAtUtc,
             PartnerRoom: c.IsPartnerRoom,
-            AccessExpiresAtUtc: view.Me.IsGuest ? view.Me.AccessExpiresAtUtc : null);
+            AccessExpiresAtUtc: view.Me.IsGuest ? view.Me.AccessExpiresAtUtc : null,
+            PersonallyArchived: view.Me.ArchivedAtUtc is not null);
     }
 
     internal static string LevelName(NotificationLevel level) => level switch

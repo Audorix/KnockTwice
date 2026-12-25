@@ -80,6 +80,10 @@ function Conversations() {
   const [items, setItems] = useState<ConversationSummaryResponse[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Phase 77: the list shows your chats or your own archive; the last one archived can be undone.
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archivedCount, setArchivedCount] = useState(0);
+  const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
   // `?new=1` (the home page's "New conversation") opens the new-conversation panel.
   const [creating, setCreating] = useState(() => query.get('new') === '1');
 
@@ -89,25 +93,32 @@ function Conversations() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const shown = useRef(pageSize);
+  // Only the newest reload counts: an earlier one may still list the other view.
+  const reloads = useRef(0);
 
   const reload = useCallback(() => {
+    const turn = ++reloads.current;
     void (async () => {
+      let archived = 0;
       let list: ConversationSummaryResponse[] = [];
       let cursor: string | null = null;
       let full = true;
       do {
         const size = Math.min(maxPageSize, shown.current - list.length);
-        const page = await api.listConversationPage(cursor, size);
+        const page = await api.listConversationPage(cursor, size, archiveOpen);
+        archived = page.archivedCount ?? 0;
         list = [...list, ...page.items.filter((i) => !list.some((x) => x.id === i.id))];
         cursor = page.hasMore ? page.nextCursor : null;
         full = page.items.length >= size;
       } while (cursor && full && list.length < shown.current);
+      if (turn !== reloads.current) return;
       setItems(list);
       setNextCursor(cursor);
+      setArchivedCount(archived);
     })().catch(setError);
     // Phase 20: conversations with an unsent draft are marked.
     listDrafts().then((all) => setDrafts(new Set(all.filter((d) => !d.threadRootId).map((d) => d.conversationId))), () => undefined);
-  }, []);
+  }, [archiveOpen]);
 
   useEffect(reload, [reload]);
 
@@ -143,7 +154,7 @@ function Conversations() {
     if (!nextCursor) return;
     setLoadingMore(true);
     try {
-      const page = await api.listConversationPage(nextCursor, pageSize);
+      const page = await api.listConversationPage(nextCursor, pageSize, archiveOpen);
       setItems((current) => {
         const list = current ?? [];
         const merged = [...list, ...page.items.filter((i) => !list.some((x) => x.id === i.id))];
@@ -169,15 +180,51 @@ function Conversations() {
   }, [selectedId, lastKey]);
   const lastAvailable = !!last && !!items?.some((item) => item.id === last);
   useEffect(() => {
-    if (selectedId || creating || !lastAvailable || !last) return;
+    if (selectedId || creating || archiveOpen || !lastAvailable || !last) return;
     if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches) {
       navigate(`/conversations?id=${encodeURIComponent(last)}`, { replace: true });
     }
-  }, [selectedId, creating, lastAvailable, last]);
+  }, [selectedId, creating, archiveOpen, lastAvailable, last]);
   const highlightedId = selectedId ?? (lastAvailable ? last : null);
+
+  const showArchive = (open: boolean) => {
+    if (open === archiveOpen) return;
+    shown.current = pageSize;
+    setItems(null);
+    setNextCursor(null);
+    setChip('all');
+    setSearch('');
+    setNotice(null);
+    setUndo(null);
+    setArchiveOpen(open);
+  };
+
+  // Archived from the open conversation: it leaves the list at once, and is not reopened.
+  const archived = (conversation: ConversationSummaryResponse) => {
+    setItems((current) => current?.filter((item) => item.id !== conversation.id) ?? null);
+    setLast(null);
+    if (lastKey) writeLast(lastKey, '');
+    setNotice(null);
+    setUndo({ id: conversation.id, title: conversation.title || t('conversations.unknownPerson') });
+    navigate('/conversations');
+    reload();
+  };
+
+  const undoArchive = async () => {
+    if (!undo) return;
+    setError(null);
+    try {
+      await api.setPersonallyArchived(undo.id, false);
+      setUndo(null);
+      reload();
+    } catch (err) {
+      setError(err);
+    }
+  };
 
   const open = (id: string) => {
     setNotice(null);
+    setUndo(null);
     setCreating(false);
     navigate(`/conversations?id=${encodeURIComponent(id)}`);
   };
@@ -229,8 +276,14 @@ function Conversations() {
     <div className={`cx-conversations${selectedId || creating ? ' has-selection' : ''}`}>
       <section className="cx-card cx-conversation-list" aria-labelledby="conversations-title">
         <div className="cx-card-header">
-          <h1 id="conversations-title" className="cx-card-title">
-            {t('conversations.title')}
+          {archiveOpen && (
+            <button type="button" className="btn btn-sm" onClick={() => showArchive(false)} title={t('conversations.archive.back')}>
+              <NavIcon name="back" size={18} />
+              <span className="visually-hidden">{t('conversations.archive.back')}</span>
+            </button>
+          )}
+          <h1 id="conversations-title" className="cx-card-title flex-grow-1">
+            {t(archiveOpen ? 'conversations.archive.title' : 'conversations.title')}
           </h1>
           <button type="button" className="btn btn-primary cx-compose" onClick={() => setCreating((c) => !c)} aria-expanded={creating} title={t('conversations.new')}>
             <NavIcon name="edit" size={18} />
@@ -253,10 +306,17 @@ function Conversations() {
         <div className="cx-conversation-scroll">
         {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
         {notice && <FormAlert tone="info">{notice}</FormAlert>}
+        {undo && (
+          <div className="alert alert-info cx-archive-notice" role="status">
+            <span>{t('conversations.archive.done', { title: undo.title })}</span>
+            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => void undoArchive()}>{t('conversations.archive.undo')}</button>
+          </div>
+        )}
+        {archiveOpen && <p className="cx-meta">{t('conversations.archive.hint')}</p>}
         {items === null ? (
           <p className="cx-muted">{t('auth.working')}</p>
         ) : items.length === 0 ? (
-          <p className="cx-muted mb-0">{t('conversations.empty')}</p>
+          <p className="cx-muted mb-0">{t(archiveOpen ? 'conversations.archive.empty' : 'conversations.empty')}</p>
         ) : visible.length === 0 ? (
           <p className="cx-muted mb-0">{t('conversations.noMatches')}</p>
         ) : (
@@ -276,6 +336,12 @@ function Conversations() {
             {loadingMore ? t('auth.working') : t('conversations.loadMoreConversations')}
           </button>
         )}
+        {!archiveOpen && archivedCount > 0 && (
+          <button type="button" className="btn btn-sm cx-archive-link" onClick={() => showArchive(true)}>
+            <NavIcon name="archive" size={18} />
+            {t('conversations.archive.open', { count: archivedCount })}
+          </button>
+        )}
         </div>
       </section>
 
@@ -283,7 +349,7 @@ function Conversations() {
         {creating ? (
           <NewConversation onCreated={(id) => { reload(); open(id); }} onCancel={() => setCreating(false)} />
         ) : selectedId ? (
-          <ConversationView key={selectedId} conversationId={selectedId} onChanged={reload} />
+          <ConversationView key={selectedId} conversationId={selectedId} onChanged={reload} onArchived={archived} />
         ) : (
           <section className="cx-card">
             <p className="cx-muted mb-0">{t('conversations.pick')}</p>

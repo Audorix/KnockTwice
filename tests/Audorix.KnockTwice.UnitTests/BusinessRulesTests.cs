@@ -139,6 +139,23 @@ public sealed class BusinessRulesTests
     }
 
     [Fact]
+    public void A_personal_archive_and_a_pin_exclude_each_other_and_rejoining_starts_unarchived()
+    {
+        var me = ConversationParticipant.Join(Guid.NewGuid(), Guid.NewGuid(), Ana, ParticipantRole.Member, 1, Now);
+        me.SetPinned(true, Now);
+        me.SetArchived(true, Now);
+        me.SetArchived(true, Now.AddDays(1));
+        Assert.Equal((null, (DateTimeOffset?)Now), (me.PinnedAtUtc, me.ArchivedAtUtc));
+        me.SetPinned(true, Now);
+        Assert.Null(me.ArchivedAtUtc);
+
+        me.SetArchived(true, Now);
+        me.Leave(Now);
+        me.Rejoin(ParticipantRole.Member, 5, Now);
+        Assert.Null(me.ArchivedAtUtc);
+    }
+
+    [Fact]
     public void Guest_invitations_expire_and_answer_once()
     {
         var invitation = GuestInvitation.Create(Guid.NewGuid(), Org, Guid.NewGuid(), " Gina@Partner.example ", Ana, Now);

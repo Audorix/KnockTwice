@@ -244,7 +244,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (user && client) reload();
   }, [pathname, user, client, reload]);
 
-  const unread = useMemo(() => conversations.filter((c) => !c.muted).reduce((sum, c) => sum + c.unreadCount, 0), [conversations]);
+  const unread = useMemo(() => conversations.filter((c) => !c.muted && !c.personallyArchived).reduce((sum, c) => sum + c.unreadCount, 0), [conversations]);
 
   // A language change resets the document title (i18n), so the count is put back after it too.
   useEffect(() => {

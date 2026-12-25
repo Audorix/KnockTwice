@@ -164,6 +164,52 @@ describe('ConversationsPage', () => {
     expect(screen.queryByRole('button', { name: /Team/ })).not.toBeInTheDocument();
   });
 
+  it('archives for you only, with Undo, and shows the archive', async () => {
+    window.localStorage.setItem('chatx.lastConversation.u-ana', 'c-team');
+    window.history.replaceState(null, '', '/conversations?id=c-team');
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: true, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    let archived = false;
+    const now = () => ({ ...group, personallyArchived: archived });
+    mockFetch({
+      'GET /api/v1/auth/config': () => json(200, authConfig),
+      'GET /api/v1/users/me': () => json(200, me),
+      'GET /api/v1/auth/csrf': csrf,
+      'GET /api/v1/drafts': () => json(200, []),
+      'GET /api/v1/conversations/page?limit=50': () => json(200, { ...page(archived ? [] : [now()]), archivedCount: archived ? 1 : 0 }),
+      'GET /api/v1/conversations/page?limit=50&archived=true': () => json(200, { ...page(archived ? [now()] : []), archivedCount: archived ? 1 : 0 }),
+      'GET /api/v1/conversations/c-team': () =>
+        json(200, { conversation: now(), description: null, participants: [{ user: me, role: 'owner', joinedAtUtc: '2026-11-22T09:00:00Z' }] }),
+      'GET /api/v1/conversations/c-team/history': () => json(200, { items: [], nextCursor: null, hasMore: false }),
+      'PUT /api/v1/conversations/c-team/archived': (init: RequestInit | undefined) => {
+        archived = (JSON.parse(String(init?.body)) as { archived: boolean }).archived;
+        return json(200, now());
+      },
+    });
+    const u = userEvent.setup();
+    render(<AuthProvider><ConversationsPage /></AuthProvider>);
+    const archive = async () => {
+      await u.click(await screen.findByRole('button', { name: 'More actions' }));
+      await u.click(screen.getByRole('menuitem', { name: 'Archive conversation' }));
+      expect(await screen.findByText('“Team” is in your archive.')).toBeInTheDocument();
+      expect(window.location.search).toBe('');
+      expect(screen.queryByRole('button', { name: /Team/ })).not.toBeInTheDocument();
+    };
+
+    await archive();
+    await u.click(screen.getByRole('button', { name: 'Undo' }));
+    await u.click(await screen.findByRole('button', { name: /Team/ }));
+    await archive();
+
+    await u.click(await screen.findByRole('button', { name: 'Archive (1)' }));
+    expect(await screen.findByRole('heading', { name: 'Archive' })).toBeInTheDocument();
+    await u.click(await screen.findByRole('button', { name: /Team/ }));
+    expect(await screen.findByText('This conversation is in your archive.')).toBeInTheDocument();
+    await u.click(screen.getByRole('button', { name: 'Move out of archive' }));
+    expect(await screen.findByText('Your archive is empty.')).toBeInTheDocument();
+    await u.click(screen.getByRole('button', { name: 'Close archive' }));
+    expect(await screen.findByRole('button', { name: /Team/ })).toBeInTheDocument();
+  });
+
   it('loads the list a page at a time', async () => {
     window.history.replaceState(null, '', '/conversations');
     const older = { ...group, id: 'c-old', title: 'Old friends', unreadCount: 0 };
