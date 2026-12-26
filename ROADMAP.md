@@ -15,12 +15,14 @@ Knock Twice by Audorix is a self-hosted messaging platform for team conversation
 Alongside the releases: [Branding removal](#branding-removal), the paid key that hides the
 copyright notice the license requires.
 
+New name: Knock Twice will become [Ruentis](#renaming-to-ruentis) (Phases 147-154).
+
 After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), with
 direct chats, files and calls (Phases 112-124), a candidate that is not scheduled yet.
 
 Alongside Release 5: [One mobile app for every server](#one-mobile-app-for-every-server) (Phases
 125-129) and [Completing the mobile app](#completing-the-mobile-app) (Phases 130-146). Phases 125-126
-and 130-135 come before the public store release.
+and 130-135 come before the public store release, and so do 147 and 151 of the new name.
 
 ## Release 1: Company setup and access
 
@@ -240,7 +242,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 72 | Native app: files (view, download, send photos and files), threads, reactions, pins | **Done** |
 | 73 | Native app: search, Activity (unread, mentions, needs my reply), stored drafts and outbox | **Done** |
 | 74 | Native push notifications: Firebase Cloud Messaging and APNs, device registration on the server, quiet hours | **Done** |
-| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist ([guide](docs/mobile-release.md)) | **Built**; the first store builds wait for the Google and Apple developer accounts. The public release also needs Phases 125-126 and 130-135 |
+| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist ([guide](docs/mobile-release.md)) | **Built**; the first store builds wait for the Google and Apple developer accounts. The public release also needs Phases 125-126, 130-135, 147 and 151 |
 
 **Release gate checks (Phase 71, 2026-12-09).**
 
@@ -499,6 +501,31 @@ devices, offline delivery, search, and permissions depend on it.
 Audio calls (118-121) do not depend on direct file transfer (117) and can come first. Nothing is called
 end-to-end encrypted before the review in Phase 116. Group calls have no phase: they need a media
 server and a separate decision.
+
+## Renaming to Ruentis
+
+Knock Twice will become **Ruentis**, with the domains `ruentis.com` and `ruentis.app`. Until the
+phases below are done, the product, its packages and this roadmap keep the current name.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 147 | Name and domains secured: trademark and app store name search, both domains registered and renewed by the company, account names on GitHub, Docker Hub, npm and the stores, one agreed spelling, and a new logo and icon | Planned |
+| 148 | Websites and addresses: `ruentis.com` for the website, documentation, support and privacy policy; `ruentis.app` for app links and the push gateway (Phases 125 and 127). `.app` works only over HTTPS | Planned |
+| 149 | The new name people see: web app, website chat, emails, notifications, setup wizard, API reference and documentation, in English and Spanish, with the new logo; the sender name changes only where it was never customized | Planned |
+| 150 | License notice and branding keys: new wording for the copyright notice and its link after a legal review, and branding removal keys already issued keep working | Planned |
+| 151 | Mobile app: new name, icon, link scheme and store identifiers, with new Firebase, Apple and signing setup. The identifier is permanent after the first public release; test installations are installed again | Planned |
+| 152 | GitHub and Docker: rename the repository, publish images under the new name, and keep publishing the old image names for an announced period, with an upgrade guide | Planned |
+| 153 | Code and technical names: solution, projects and namespaces; new public names for the `ChatXWidget` script, `X-ChatX-*` headers, `CHATX_*` settings and `Audorix.ChatX.Api.dll` work next to the old ones, which are removed in 2.0 | Planned |
+| 154 | Upgrade check on copies of real installations: sign-ins, stored secrets, verified domains, website chats on customers' pages, webhooks, tickets, company drives, imports and exports still work | Planned |
+
+**Order.** Phases 147 and 151 come before the public store release, and Phase 148 before the push
+gateway and the setup links, so that no customer has to change addresses later. Phases 149, 150 and
+152 ship together in one announced release.
+
+**Values that keep the old name.** Some old names are not text but keys to stored data: the names that
+protect saved secrets (sign-in, SSO, webhooks, company drives, tickets, AI), the DNS record that proves
+a domain, the format name in exports, ticket references, and folders on company drives. They stay as
+they are, or the new name is accepted next to the old one. Docker volumes keep their names too.
 
 ## Branding removal
 
