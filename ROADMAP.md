@@ -26,6 +26,7 @@ page, not the order of the work; each section says what comes first.
 | **159-163** | [Encryption and security review](#encryption-and-security-review) | Protect stored secrets, files and backups, and have outside experts test the product. |
 | **164-167** | [Company accounts and compliance](#company-accounts-and-compliance) | Access that ends when someone leaves the company, personal data requests and legal hold. |
 | **168-171** | [Imports, bots and desktop app](#imports-bots-and-desktop-app-candidates) | Moving from Microsoft Teams, messages from other systems, and an app for Windows and Mac. Candidates, not scheduled yet. |
+| **172** | [Standby chat](#standby-chat) | Keep a company talking on its own server when its usual chat service is down. |
 | | [Branding removal](#branding-removal) | A paid key that hides the copyright notice the license requires. |
 | | [Plans](#plans-candidate) | Every feature free, with paid notifications for larger teams, support and hosting. A candidate, without prices yet. |
 
@@ -625,6 +626,24 @@ events (Phase 85). These would extend both.
 | 169 | Incoming messages: a secret web address per channel, so that another system can post there without programming; limits, a clear sender name, and a way to replace or remove the address | Candidate |
 | 170 | Bots: an account marked as a bot that is added to chosen conversations, reads and answers only there, and is approved by an administrator | Candidate |
 | 171 | Desktop app for Windows and Mac: start with the computer, notifications and an unread count, several servers, and automatic updates. The installable web app covers much of this today | Candidate |
+
+## Standby chat
+
+When a company's usual chat service is down, its people can keep talking on Knock Twice, running on the
+company's own server. It does not replace the usual service, so it is an easy way to start. It is not a
+backup of data.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 172 | Ready for an outage: a test of sign-in, messages, files and support with the internet cut; a setup guide for the office network, with addresses and HTTPS certificates that work without internet; administrators see who can sign in only through an outside service and has no password; a checklist for a practice run | Planned |
+
+**What to expect.** While the internet works, Knock Twice does not depend on the other chat service.
+Without internet, phones get messages only while the app is open on the office network, because
+notifications go through Google and Apple. AI, company drives, email from outside and sign-in with
+Google, Microsoft or another outside service stop too. If the company's own server or network is down,
+so is Knock Twice; keep it apart from the systems it stands in for.
+
+**Order.** Early: it is small. Working without internet is not promised before this test has passed.
 
 ## Branding removal
 

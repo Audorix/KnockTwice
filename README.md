@@ -54,6 +54,7 @@ Also planned, alongside the releases or after them:
 | **159-163** | [Encryption and security review](ROADMAP.md#encryption-and-security-review) | Protect stored secrets, files and backups, and have outside experts test the product. |
 | **164-167** | [Company accounts and compliance](ROADMAP.md#company-accounts-and-compliance) | Access that ends when someone leaves the company, personal data requests and legal hold. |
 | **168-171** | [Imports, bots and desktop app](ROADMAP.md#imports-bots-and-desktop-app-candidates) | Moving from Microsoft Teams, messages from other systems, and an app for Windows and Mac. Candidates, not scheduled yet. |
+| **172** | [Standby chat](ROADMAP.md#standby-chat) | Keep a company talking on its own server when its usual chat service is down. |
 | | [Branding removal](ROADMAP.md#branding-removal) | A paid key that hides the copyright notice the license requires. |
 | | [Plans](ROADMAP.md#plans-candidate) | Every feature free, with paid notifications for larger teams, support and hosting. A candidate, without prices yet. |
 
