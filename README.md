@@ -30,7 +30,7 @@ carry the original name ChatX, for compatibility with existing installations and
 `ChatXWidget` JavaScript API, `X-ChatX-*` headers, `CHATX_*` variables and the `Audorix.ChatX.Api.dll`
 file. They change in 2.0.
 
-> **Version 1.0.0.** Covered by automated tests on both databases. See the
+> **Version 1.2.1.** Covered by automated tests on both databases. See the
 > [changelog](CHANGELOG.md).
 
 ## What's next: the roadmap
