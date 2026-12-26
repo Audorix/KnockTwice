@@ -17,6 +17,8 @@ copyright notice the license requires.
 
 New name: Knock Twice will become [Ruentis](#renaming-to-ruentis) (Phases 147-154).
 
+Account security: [Two-step sign-in](#two-step-sign-in) (Phases 155-158).
+
 After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), with
 direct chats, files and calls (Phases 112-124), a candidate that is not scheduled yet.
 
@@ -501,6 +503,33 @@ devices, offline delivery, search, and permissions depend on it.
 Audio calls (118-121) do not depend on direct file transfer (117) and can come first. Nothing is called
 end-to-end encrypted before the review in Phase 116. Group calls have no phase: they need a media
 server and a separate decision.
+
+## Two-step sign-in
+
+Protect accounts when a password is stolen: signing in also needs something the person has, such as
+their phone. Knock Twice has no second step today.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 155 | Codes from an authenticator app: set up with a QR code after confirming the password, then a code at sign-in on the web and in the mobile app; one-time recovery codes for a lost phone; limited attempts, and an email when it is switched on or off | Planned |
+| 156 | Rules and help for administrators: require it for installation administrators or for an organization's members, with time to set it up; see who uses it; reset it for someone who lost their phone, with an audit entry and an email to that person | Planned |
+| 157 | Remembered devices and alerts: skip the code for a limited time on a trusted device, forget devices from the account page, and an email about a sign-in from a new device | Planned |
+| 158 | Passkeys and security keys: sign in with a fingerprint, face or hardware key instead of a password and code; several per person, with a name for each | Planned |
+
+**How it fits with other sign-ins.** People who sign in with Google, Microsoft or their organization's
+SSO use the second step of that service, so Knock Twice does not ask again. An organization can choose
+whether that is enough for its own rule.
+
+**In the mobile app.** Codes work in the app's own sign-in page. Passkeys belong to one domain, and the
+app serves many, so signing in with a passkey opens the phone's browser (Phase 134).
+
+**Order.** Phase 155 comes first and includes the mobile app, because an app that cannot ask for the
+code would lock people out. Codes by text message are not planned: they need a paid provider and are
+the weakest option.
+
+**Before release:** Check that a stolen password alone does not open an account by any route, including
+password reset and the API; that recovery codes work once; and that the last administrator can get back
+in without editing the database by hand.
 
 ## Renaming to Ruentis
 
