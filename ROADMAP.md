@@ -2,6 +2,22 @@
 
 Knock Twice by Audorix is a self-hosted messaging platform for team conversations, customer support, and collaboration with clients and partners. This roadmap describes the next five planned releases. The numbers show the order of delivery and are independent of software version tags. Scope and timing may change as we learn from pilots.
 
+## Next: the mobile app in the stores
+
+This comes before the rest of Release 5 (from Phase 92) and before peer-to-peer. The phases keep their
+numbers and are described in the linked sections.
+
+| Step | What | Phases |
+| :-- | :-- | :-- |
+| **1** | Secure the new name and its domains, and open the Google and Apple developer accounts | [147](#renaming-to-ruentis) |
+| **2** | The basics people miss first: start chats, block and report, edit, delete and copy, work offline, every way to sign in, and checks that app and server versions fit | [130-135](#completing-the-mobile-app) |
+| **3** | Notifications for every company's server, on the new addresses | [148](#renaming-to-ruentis), [125-126](#one-mobile-app-for-every-server) |
+| **4** | Protect the server's keys, and have outside experts test the product | [159, 163](#encryption-and-security-review) |
+| **5** | The new name, icon and identifier in the app, then the public release in both stores | [151](#renaming-to-ruentis), [75](#release-3-mobile-and-shared-media) |
+
+Steps can overlap: the name search, the accounts and finding a security tester take time but little
+development.
+
 ## Planned releases
 
 | Release | Focus | What it makes possible |
@@ -346,7 +362,8 @@ Give organizations AI tools for multilingual conversations, meeting follow-up, c
 Release 5 started on 2026-12-26. Already available from earlier phases: message translation on the web
 with the installation's provider, voice notes and audio and video playback (Phases 67 and 69), the
 customer portal (60), saved replies (58), and the Zendesk connector (86). The order after Phase 88 is
-a proposal and can change.
+a proposal and can change. The [mobile app in the stores](#next-the-mobile-app-in-the-stores) comes
+before Phase 92.
 
 - **5.1 Providers and translation:** Phases 88-90
 - **5.2 Transcription and meeting notes:** Phases 91-95
@@ -448,10 +465,11 @@ server and a separate decision.
 ## Mobile app
 
 What the Android and iOS app needs next, after the first version built in
-[Release 3](#release-3-mobile-and-shared-media) (Phases 63-75). This work runs alongside Release 5 and
-does not wait for the peer-to-peer phases.
+[Release 3](#release-3-mobile-and-shared-media) (Phases 63-75). What the store release needs is
+[next](#next-the-mobile-app-in-the-stores); the rest runs alongside Release 5 and does not wait for the
+peer-to-peer phases.
 
-- **Before the public store release:** Phases 125-126 and 130-135, 147 and 151 of the
+- **Before the public store release:** Phases 125-126 and 130-135, 147, 148 and 151 of the
   [new name](#renaming-to-ruentis), and 159 and 163 of the
   [security work](#encryption-and-security-review)
 - **After that:** Phases 127-129 and 136-146

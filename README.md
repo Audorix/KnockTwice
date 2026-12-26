@@ -38,6 +38,9 @@ file. They change in 2.0.
 The next five planned releases, in order of delivery. Read the full **[roadmap](ROADMAP.md)** for
 what each one includes, its release gate, and how to send feedback.
 
+**Next:** [the mobile app in the stores](ROADMAP.md#next-the-mobile-app-in-the-stores), before the rest of
+Release 5.
+
 | Release | Focus | What it makes possible |
 | :-- | :-- | :-- |
 | **1** | [Company setup and access](ROADMAP.md#release-1-company-setup-and-access) | Set up a workspace, control access, and send formatted messages and code snippets. |
