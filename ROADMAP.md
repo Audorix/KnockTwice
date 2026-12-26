@@ -15,8 +15,8 @@ Knock Twice by Audorix is a self-hosted messaging platform for team conversation
 Alongside the releases: [Branding removal](#branding-removal), the paid key that hides the
 copyright notice the license requires.
 
-After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), a
-candidate that is not scheduled yet.
+After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), with
+direct chats, files and calls (Phases 112-124), a candidate that is not scheduled yet.
 
 ## Release 1: Company setup and access
 
@@ -327,11 +327,55 @@ Give organizations AI tools for multilingual conversations, meeting follow-up, c
 
 **Release gate:** Check that translations preserve the original, transcripts and summaries inherit source access and retention rules, and source removal is reflected in derived results. Temporary private chats stay outside all AI processing. Verify that disabling a capability stops new or queued dispatches, credentials stay out of clients and logs, and provider failures leave core chat and support usable. Review translation and transcript quality, citation accuracy, draft acceptance, and cost before expanding each pilot. Verify that department assistants cannot read across organizations or share restricted records with unauthorized channel members.
 
+### Implementation sequence and current status
+
+Release 5 started on 2026-12-26. Already available from earlier phases: message translation on the web
+with the installation's provider, voice notes and audio and video playback (Phases 67 and 69), the
+customer portal (60), saved replies (58), and the Zendesk connector (86). The order after Phase 88 is
+a proposal and can change.
+
+- **5.1 Providers and translation:** Phases 88-90
+- **5.2 Transcription and meeting notes:** Phases 91-95
+- **5.3 AI support and ticketing:** Phases 96-105
+- **5.4 Department assistants:** Phases 106-110
+- **Release gate:** Phase 111
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 88 | AI providers per organization, with translation as the first use: off until an owner switches it on; the organization's own provider and key, or the installation's if its administrators offer it; OpenAI-compatible services, self-hosted ones and Claude; secret key storage, connection test and key replacement; which provider receives what; monthly limits with a warning at 80%; saved translations are removed with their message | **In progress** |
+| 89 | Translation across the apps: the translation beside the original in chats, threads and the native app, in each person's language; code, links and formatting unchanged | Planned |
+| 90 | Multilingual support cases: agents read a case in their own language and check a translated reply before sending it; both texts are kept; switched on per organization after a quality check with pilot users | Planned |
+| 91 | Speech-to-text and background AI jobs: a provider and model for speech, including self-hosted; a queue with progress, retry and cancel; switching a capability off stops waiting jobs | Planned |
+| 92 | Voice note transcripts: on request, under the voice note, on the web and in the native app; same access as the message, and removed with it | Planned |
+| 93 | Recording transcripts: long audio and video files already shared in a conversation, once the organization allows it; timestamps, speaker labels where the provider supports them, and a jump from a line to playback | Planned |
+| 94 | Transcript correction and search: authorized people correct and approve a transcript; approved ones are found by search within the conversation's access | Planned |
+| 95 | Meeting notes: a draft summary, decisions and action items with links to the moments they come from; a person corrects the draft before sharing it | Planned |
+| 96 | AI participants: assistants clearly labelled as AI, created by administrators and limited to chosen workspaces, channels or support; an audit entry for every change | Planned |
+| 97 | Help for support agents: a case summary, a reply draft and a handoff note on request; the agent edits and sends, nothing goes out by itself | Planned |
+| 98 | Approved knowledge: choose FAQs, help articles and documents an assistant may use; keep them up to date, and remove a source from every later answer when it is withdrawn | Planned |
+| 99 | Answers with sources: drafts based only on approved knowledge, with links, and a clear "no answer found"; a set of test questions to measure quality before and after changes | Planned |
+| 100 | Support insights: topic tags and trend reports on request, from cases the reader may see | Planned |
+| 101 | AI agent in the website chat, supervised: labelled as AI, always a way to reach a person, collects the details of the problem, and a human approves every answer; the case and a short summary go to the queue | Planned |
+| 102 | Automatic answers to routine questions: per topic, only after the supervised results are good enough; hands over when asked, when unsure or when a person is needed, also after hours; one switch turns it off | Planned |
+| 103 | Ticket drafts: the assistant prepares a ticket for the existing connector, a human approves creating or updating it; pending and failed actions are visible, and cases keep arriving when the connector is down | Planned |
+| 104 | Ticket status for customers: the assistant tells verified customers the public status of their own cases, never internal notes | Planned |
+| 105 | Support pilot from end to end: website question, answer draft, human takeover, ticket and status; no duplicates on retries, no ticket history for unverified visitors | Planned |
+| 106 | Department assistants: used by mention or in a direct chat, with their own sources and read-only tools; each request sees only what both the person and the assistant may see | Planned |
+| 107 | Sharing checks for assistants: before an answer is posted in a channel, check that everyone there may see its sources; record use and review decisions without the sensitive content | Planned |
+| 108 | Accounting assistant, policies: invoice and expense policy questions with citations, and draft month-end checklists | Planned |
+| 109 | Accounting assistant, invoices: read-only access to chosen invoice records, and missing fields flagged for review | Planned |
+| 110 | Finance assistant: summaries of approved budget and actual reports with links to the figures, their period and currency; the numbers are calculated by the server, not by the AI | Planned |
+| 111 | Release gate checks: access, deletion, limits, provider failures and quality for everything above, with a record of the results | Planned |
+
+Two steps wait for results. Phase 90 starts after pilot users confirm the translation quality of
+Phase 89, and Phase 102 after the supervised answers of Phase 101 prove reliable. Importing recordings
+from meeting platforms is evaluated after Phase 95 and has no phase yet.
+
 ## Peer-to-peer communication (candidate)
 
 Let two people exchange messages, files, voice, and video directly between their devices, without the
 content passing through the Knock Twice server in readable form. This is a candidate for after
-Release 5: it has no phase numbers or dates, and nothing is built.
+Release 5: the phases below show the order, but there are no dates and nothing is built.
 
 Today every message goes through the server. Temporary private chats are never saved, but the server
 still holds their text in memory while they last.
@@ -359,10 +403,33 @@ still holds their text in memory while they last.
 Ordinary conversations, channels, and support cases stay on the server, because history, several
 devices, offline delivery, search, and permissions depend on it.
 
-**Before scheduling:** Run a small trial of direct private chats between the web app and the mobile
-app, then of audio calls. Measure how often connections succeed directly, through a relay, or not at
-all, and check call quality and ringing on a locked phone. Have the security design reviewed before
-calling anything end-to-end encrypted.
+### Proposed sequence
+
+- **Foundation and direct private chats:** Phases 112-116
+- **Direct files:** Phase 117
+- **Audio calls:** Phases 118-121
+- **Video and screen sharing:** Phases 122-123
+- **Release gate:** Phase 124
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 112 | Direct connections on the web: an encrypted WebRTC connection between two people; the server introduces the devices and applies the same rules as for private chats, including blocks; off by default, switched on per installation and organization | Candidate |
+| 113 | Relay for blocked networks: a self-hosted TURN server in the Docker setup with short-lived access, a guide, a "direct" or "relayed" label, and a relay-only setting that hides network addresses | Candidate |
+| 114 | Direct private chats on the web: messages go from device to device, both people can compare a security code, and the chat says what the server cannot do for it | Candidate |
+| 115 | Direct private chats in the native app, and between the app and the web | Candidate |
+| 116 | Trial and security review: how often connections are direct, relayed or fail on real networks, and an outside review of the design. **Decision:** continue with files and calls, change the design, or stop | Candidate |
+| 117 | Direct file transfer: large files with progress, pause and resume, and a check that the file arrived complete; nothing in the installation's storage | Candidate |
+| 118 | Audio calls on the web: call from a direct conversation or a contact, ring on every signed-in device, accept, decline, hang up and mute | Candidate |
+| 119 | Audio call comfort: choose the microphone and speaker, call duration, connection quality, and reconnecting after a short network drop | Candidate |
+| 120 | Audio calls in the native app: ring on a locked phone with the phone's own call screen, and switch between earpiece, speaker and headset | Candidate |
+| 121 | Call history and rules: missed and finished calls in the conversation, a call back button, quiet hours, busy, and who may call whom | Candidate |
+| 122 | Video calls between two people: switch the camera on or off during an audio call, choose or flip the camera, and fall back to audio on a weak connection | Candidate |
+| 123 | Screen sharing in a one-to-one call: share a screen, window or tab from the web, and watch it on the web or in the native app | Candidate |
+| 124 | Release gate checks: call quality on Wi-Fi and mobile networks, ringing on a locked phone, blocked and removed people, relay-only, and what administrators are told | Candidate |
+
+Audio calls (118-121) do not depend on direct file transfer (117) and can come first. Nothing is called
+end-to-end encrypted before the review in Phase 116. Group calls have no phase: they need a media
+server and a separate decision.
 
 ## Branding removal
 
@@ -383,7 +450,7 @@ modelled on nopCommerce's copyright removal key.
 
 Temporary private chats stay outside persistent search, media indexing, offline storage, archive, recovery, export, and AI processing. Organization and conversation permissions apply to messages, attachments, search, integrations, and background jobs. Temporary private chat files stay out of persistent storage providers and company drives.
 
-Native mobile apps, federation, and unattended AI actions are candidates for later releases. So are audio calls, video calls, and screen sharing, described under [Peer-to-peer communication](#peer-to-peer-communication-candidate).
+Federation and unattended AI actions are candidates for later releases. So are audio calls, video calls, and screen sharing, described under [Peer-to-peer communication](#peer-to-peer-communication-candidate).
 
 ## Storage integration references
 
