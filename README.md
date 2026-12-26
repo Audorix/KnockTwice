@@ -209,5 +209,9 @@ and in the open website chat. A branding removal key from Audorix lifts this con
 domains it names; see [Branding removal](docs/branding-removal.md). Releases up to and including
 1.2.1 were published under the plain MIT license.
 
+The React package in [web/packages/chat-embed](web/packages/chat-embed) is plain MIT
+([its license](web/packages/chat-embed/LICENSE)), so it can be used in any website. The chat it opens
+comes from a Knock Twice installation and shows the notice.
+
 Third-party components are listed in
 [docs/third-party-licenses.md](docs/third-party-licenses.md).
