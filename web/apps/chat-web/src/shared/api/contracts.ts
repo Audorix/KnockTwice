@@ -1224,3 +1224,43 @@ export interface SupportNoteResponse {
   body: string;
   createdAtUtc: string;
 }
+
+/** Phase 86: what administrators may allow to be sent with a ticket. */
+export type TicketField = 'priority' | 'tags' | 'customerName' | 'customerEmail';
+
+export interface TicketSystemResponse {
+  provider: 'zendesk';
+  /** The Zendesk subdomain; null when there is no connection. */
+  account: string | null;
+  clientId: string | null;
+  fields: TicketField[];
+  /** Why statuses could not be read the last time. */
+  error: string | null;
+}
+
+export type TicketStatus = 'new' | 'open' | 'pending' | 'hold' | 'solved' | 'closed' | 'missing' | 'unknown';
+
+export interface ExternalTicketResponse {
+  state: 'creating' | 'linked';
+  number: string | null;
+  url: string | null;
+  status: TicketStatus | null;
+  /** False when it belongs to an earlier connection. */
+  updated: boolean;
+  checkedAtUtc: string | null;
+  error: string | null;
+  nextAttemptAtUtc: string | null;
+}
+
+export interface CaseTicketResponse {
+  available: boolean;
+  canManage: boolean;
+  provider: 'zendesk' | null;
+  ticket: ExternalTicketResponse | null;
+}
+
+export interface TicketDraftResponse {
+  subject: string;
+  summary: string;
+  fields: { name: 'source' | TicketField; value: string }[];
+}

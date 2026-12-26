@@ -103,6 +103,11 @@ public static class AuditActions
     public const string WebhookSecretReplaced = "organization.webhook_secret_replaced";
     public const string WebhookRemoved = "organization.webhook_removed";
     public const string WebhookReplayed = "organization.webhook_replayed";
+    public const string TicketSystemSet = "organization.ticket_system_set";
+    public const string TicketSystemRemoved = "organization.ticket_system_removed";
+    public const string TicketCreated = "organization.ticket_created";
+    public const string TicketLinked = "organization.ticket_linked";
+    public const string TicketUnlinked = "organization.ticket_unlinked";
     public const string ImportStarted = "organization.import_started";
     public const string ImportCompleted = "organization.import_completed";
     public const string ImportDeleted = "organization.import_deleted";

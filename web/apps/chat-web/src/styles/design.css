@@ -10180,6 +10180,15 @@ button.cx-person:hover .cx-person-name {
 }
 .cx-case-tag-input { width: 9rem; padding-top: 0.15rem; padding-bottom: 0.15rem; }
 .cx-support-tag-chip { opacity: 0.85; }
+/* Phase 86: the case's ticket in another system. */
+.cx-case-ticket { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0 1.25rem 0.5rem; font-size: 0.85rem; }
+.cx-case-ticket .btn-sm { padding-top: 0.1rem; padding-bottom: 0.1rem; }
+.cx-ticket-status { padding: 0 0.5rem; border: 1px solid var(--cx-border); border-radius: 999px; font-size: 0.8rem; background: var(--cx-surface-2, rgba(127, 127, 127, 0.15)); }
+.cx-ticket-dialog { padding: 1.5rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.cx-ticket-also { font-size: 0.9rem; margin-bottom: 0.4rem; }
+.cx-ticket-fields { font-size: 0.85rem; }
+.cx-ticket-fields dt { font-weight: 600; }
+.cx-ticket-fields dd { margin-bottom: 0.4rem; white-space: pre-line; overflow-wrap: anywhere; }
 .cx-saved-replies { position: relative; display: inline-flex; }
 .cx-saved-replies-panel {
   position: absolute;
@@ -10217,7 +10226,7 @@ button.cx-person:hover .cx-person-name {
   padding: 0.2rem 1.8rem 0.2rem 0.45rem;
   font-size: 0.75rem;
 }
-.cx-support-chat-pane .cx-case-tags { margin: 0 0.7rem 0.35rem; }
+.cx-support-chat-pane .cx-case-tags, .cx-support-chat-pane .cx-case-ticket { margin: 0 0.7rem 0.35rem; }
 .cx-support-chat-pane .cx-case-tag-input { font-size: 0.75rem; width: 7.5rem; }
 
 /* Phase 59: first-reply due times and the supervisor overview. */

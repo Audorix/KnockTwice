@@ -37,6 +37,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Zendesk tickets for support cases (Phase 86).** An agent can create a Zendesk ticket from a case or link an existing
+  one, and sees its number and status beside the conversation. Owners and administrators connect the organization once
+  and choose which fields may be sent. The agent checks the text first; private notes and the conversation are never
+  added. A request without an answer is repeated without creating a second ticket. Not yet tried with a real Zendesk
+  account ([record](docs/releases/phase-86-ticketing.md)).
 - **Service accounts and webhooks (Phase 85).** Other systems can read an organization's support cases with a key of
   their own, and get signed events when a case is created, assigned or changed, or gets a message. Events carry IDs
   and states only. Failed deliveries are repeated for 3 days; a history of 30 days shows them and can send them again.

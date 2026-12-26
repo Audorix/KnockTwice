@@ -3265,6 +3265,137 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.ToTable("user_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Tickets.ExternalTicket", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<long?>("CheckedAtTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("checked_at_ticks");
+
+                    b.Property<long>("CreatedAtTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at_ticks");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("error_code");
+
+                    b.Property<long>("NextAttemptTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("next_attempt_ticks");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("provider");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TicketId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ticket_id");
+
+                    b.HasKey("ConversationId")
+                        .HasName("pk_external_tickets");
+
+                    b.HasIndex("OrganizationId", "CheckedAtTicks")
+                        .HasDatabaseName("ix_external_tickets_organization_id_checked_at_ticks");
+
+                    b.HasIndex("State", "NextAttemptTicks")
+                        .HasDatabaseName("ix_external_tickets_state_next_attempt_ticks");
+
+                    b.ToTable("external_tickets", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Tickets.TicketConnection", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasMaxLength(63)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("Fields")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("fields");
+
+                    b.Property<long>("NotBeforeTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("not_before_ticks");
+
+                    b.Property<string>("ProtectedSecret")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("protected_secret");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("provider");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_ticket_connections");
+
+                    b.ToTable("ticket_connections", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Users.ProfileLink", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5304,6 +5435,26 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Tickets.ExternalTicket", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Conversations.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_external_tickets_conversations_conversation_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Tickets.TicketConnection", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ticket_connections_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Users.ProfileLink", b =>

@@ -33,6 +33,7 @@ import { ReactionPicker } from '../conversations/reactionsAndThreads';
 import { listMembers, listOrganizations } from '../organizations/organizationsApi';
 import { useRealtime } from '../realtime/RealtimeContext';
 import * as api from './businessApi';
+import { CaseTicket } from './CaseTicket';
 import { CaseTags, fillSavedReply, PriorityChip, PrioritySelect, SavedReplies } from './CaseTools';
 import { DueChip, SupportOverview } from './SupportOverview';
 
@@ -1018,6 +1019,7 @@ function SupportConversation({
         <DueChip due={c.firstResponseDueAtUtc} />
       </div>
       <CaseTags organizationId={organizationId} tags={c.tags ?? []} onChange={(tags) => act(() => api.setSupportTags(id, tags))} />
+      <CaseTicket key={id} conversationId={id} />
 
       {transferTo && (
         <ConfirmDialog

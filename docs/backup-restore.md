@@ -86,6 +86,12 @@ After a restore, webhook deliveries that were waiting at the time of the backup 
 `webhook-id`, so receivers can ignore them ([Phase 85](releases/phase-85-integrations.md)). Service account keys
 work as they did then: remove again those that were removed since.
 
+## Tickets
+
+Zendesk tickets created after the backup are not linked to their cases after a restore. Link them again by number
+([Phase 86](releases/phase-86-ticketing.md)). Requests that were not confirmed then are checked at Zendesk first, so
+they create no second ticket.
+
 ## Deleted data and backups
 
 Deleting an account, an organization or old messages (retention), and the end of the restore window

@@ -206,6 +206,7 @@ public static class ChatXApiComposition
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddChatXIdentity(configuration);
         Integrations.IntegrationSetup.AddChatXIntegrations(services);
+        services.AddHostedService<Tickets.TicketWorker>();
         return services;
     }
 

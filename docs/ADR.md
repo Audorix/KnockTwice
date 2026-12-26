@@ -786,6 +786,26 @@ See the [Phase 85 record](releases/phase-85-integrations.md).
 
 **Consequences:** Deliveries can arrive twice and out of order; receivers must expect that. Installations that want to reach internal systems must allow private networks for all organizations at once. Installations whose server reaches the internet only through a proxy cannot send webhooks.
 
+### ADR-050: Ticketing connector
+
+**Status:** Accepted — 2026-12-26, by the project owner, for Phase 86. A pilot with a real Zendesk account is open.
+
+**Context:** Support teams hand some cases to colleagues who work in a ticketing system. Until now they copied text by hand, and nobody saw in the case what became of it.
+
+**Decision:**
+
+- *Zendesk first,* behind an interface that other systems can implement later.
+- *One connection per organization,* set up by owners and administrators. Agents need no account there; the ticket names the agent. It uses an OAuth client, because Zendesk has deprecated API tokens.
+- *The agent sees and edits what is sent.* Administrators approve further fields one by one, all off at first. Private notes and the conversation are never added.
+- *One ticket per case,* enforced by the database.
+- *Saved before it is sent.* A request keeps its ID and exact content until the ticket is confirmed. Zendesk recognizes a repeated key for two hours only, so a repetition first looks for a ticket with the request's ID.
+- *The ticketing system owns the ticket's status.* It is read regularly and shown. It changes nothing in the case, and Knock Twice writes nothing to a ticket after creating it.
+- *Fixed host.* An account is a name under `zendesk.com`, so the connection cannot be used to reach other servers.
+
+See the [Phase 86 record](releases/phase-86-ticketing.md).
+
+**Consequences:** Statuses can be a few minutes old. Agents see the number and status of any ticket the connection's user can see, if they know its number, but not its content. Data sent to Zendesk is not deleted with the case.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

@@ -95,6 +95,15 @@ public static class DependencyInjection
                 ConnectCallback = (context, ct) => Integrations.PublicAddresses.ConnectAsync(
                     context.DnsEndPoint, sp.GetRequiredService<IOptions<Application.Integrations.IntegrationSettings>>().Value.AllowPrivateNetworks, ct),
             });
+        // Phase 86: tickets in the organization's Zendesk.
+        services.AddScoped<Application.Tickets.ITicketStore, EfTicketStore>();
+        services.AddSingleton<Application.Tickets.ITicketSecretProtector, Tickets.TicketSecretProtector>();
+        services.AddSingleton<Application.Tickets.ITicketProvider, Tickets.ZendeskTickets>();
+        services.AddHttpClient(Tickets.ZendeskTickets.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize = 8 * 1024 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddScoped<Application.Planning.IPlanningStore, EfPlanningStore>();
         services.AddScoped<Application.Search.ISavedSearchStore, EfSavedSearchStore>();
         services.AddScoped<Application.Realtime.IChangeFeedStore, EfChangeFeedStore>();

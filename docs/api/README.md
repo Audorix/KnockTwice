@@ -123,6 +123,12 @@ Other systems use a service account instead of a person's sign-in (Phase 85): `A
 changes. Owners and administrators set up both at `/api/v1/organizations/{id}/service-accounts` and `/webhooks`. The
 [Phase 85 record](../releases/phase-85-integrations.md) describes events, signatures and repetitions.
 
+A support case can have a ticket in the organization's Zendesk (Phase 86):
+`/api/v1/support/conversations/{id}/ticket` shows, creates (`POST`), links (`PUT`) and unlinks it, and `/ticket/draft`
+returns what would be sent. A ticket with `state: "creating"` got no answer yet and is tried again. Owners and
+administrators connect Zendesk at `/api/v1/organizations/{id}/ticket-system`. See the
+[Phase 86 record](../releases/phase-86-ticketing.md).
+
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
 an upload. `documents[].copied` is then `true`.
