@@ -36,8 +36,8 @@ Before saving, one word is translated. A provider that does not answer correctly
   `Integrations:AllowPrivateNetworks` is on.
 - **Switching off** stops every new request at once and deletes the key.
 
-People also need the permission **Translate messages** (`messages.translate`), which the installation's administrators
-give to groups, as before.
+People also needed the permission **Translate messages** (`messages.translate`). Since
+[Phase 89](phase-89-translation-across-apps.md) only personal chats need it.
 
 ## Who receives what
 

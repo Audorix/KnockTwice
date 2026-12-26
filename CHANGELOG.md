@@ -27,6 +27,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
+- **All members may translate in organizations with AI (Phase 89).** The permission `messages.translate` is only needed
+  for personal chats now. Messages can be translated into 40 listed languages; API clients get `language_invalid` for
+  others, and the reason `ai_not_allowed` instead of 403 when they ask whether a chat can be translated.
 - **AI translation is off for organizations until an owner switches it on (Phase 88).** It stops after the upgrade in
   channels, organization groups and support cases. Personal chats go on as before. To let organizations use the
   installation's provider, switch on `AI:OfferToOrganizations`. The error codes `translation_provider_…` and
@@ -41,6 +44,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Read chats in your language (Phase 89).** Translate a single message or switch on a whole chat for yourself, in chats
+  and threads, on the web and in the mobile app. The original is one click away with **Show original**. The language is
+  a setting of your account. Mentions stay unchanged, like code and links
+  ([record](docs/releases/phase-89-translation-across-apps.md)).
 - **AI providers per organization (Phase 88).** Owners decide whether messages may be translated with AI, and by whom:
   Claude, another service with an OpenAI-compatible interface, or the installation's provider if it is offered. The
   settings show who receives the text, usage, and a monthly limit with emails at 80% and 100%. Code and links are not

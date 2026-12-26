@@ -1,7 +1,7 @@
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ConversationEntryResponse, MessageAttachmentResponse } from '@contracts';
-import { t } from '@/i18n';
+import { languageName, t, webText } from '@/i18n';
 import { usePalette } from '@/theme';
 import { hasReacted, quickEmoji } from './rules';
 
@@ -9,6 +9,8 @@ export interface MessageActionHandlers {
   toggleReaction: (entry: ConversationEntryResponse, emoji: string) => void;
   /** Absent inside a thread or on a thread reply. */
   openThread?: (entry: ConversationEntryResponse) => void;
+  /** Phase 89: into the reader's language; absent when this message cannot be translated. */
+  translate?: { language: string; run: (entry: ConversationEntryResponse) => void };
   togglePin?: (entry: ConversationEntryResponse) => void;
   toggleFilePin?: (file: MessageAttachmentResponse) => void;
 }
@@ -56,6 +58,9 @@ export function MessageActions({
             })}
           </View>
           {handlers.openThread && !entry.threadRootId && <Row label={t.replyInThread} onPress={() => run(() => handlers.openThread!(entry))} />}
+          {handlers.translate && (
+            <Row label={webText('action', { language: languageName(handlers.translate.language) })} onPress={() => run(() => handlers.translate!.run(entry))} />
+          )}
           {handlers.togglePin && <Row label={entry.pinned ? t.unpin : t.pin} onPress={() => run(() => handlers.togglePin!(entry))} />}
           {handlers.toggleFilePin &&
             (entry.attachments ?? []).map((file) => (

@@ -131,11 +131,14 @@ public sealed class UserProfileService(
         }
     }
 
+    /// <summary>As a translation language: follow the display language.</summary>
+    public const string SameAsDisplay = "display";
+
     /// <summary>Updates the given preferences; null values are left unchanged.</summary>
     public async Task<CurrentUser> UpdatePreferencesAsync(
         Guid userId, string? uiLanguage, CancellationToken cancellationToken,
         string? theme = null, bool? desktopNotifications = null, bool? notificationPreviews = null, string? emailNotifications = null,
-        bool? shareEmailWithContacts = null, QuietHoursChange? quietHours = null, bool? supportAssignmentAlerts = null)
+        bool? shareEmailWithContacts = null, QuietHoursChange? quietHours = null, bool? supportAssignmentAlerts = null, string? translationLanguage = null)
     {
         var current = await GetCurrentAsync(userId, cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
@@ -148,6 +151,14 @@ public sealed class UserProfileService(
             }
 
             current.Profile.ChangeUiLanguage(normalized, now);
+        }
+
+        if (translationLanguage is not null)
+        {
+            current.Profile.ChangeTranslationLanguage(
+                translationLanguage == SameAsDisplay
+                    ? null
+                    : Translation.TranslationLanguages.Find(translationLanguage) ?? throw new RequestValidationException("translationLanguage", "language_invalid"), now);
         }
 
         if (theme is not null)

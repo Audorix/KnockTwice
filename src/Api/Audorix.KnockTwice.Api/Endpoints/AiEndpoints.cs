@@ -7,6 +7,7 @@ using Audorix.KnockTwice.Contracts.V1.Ai;
 using Audorix.KnockTwice.Contracts.V1.Conversations;
 using Audorix.KnockTwice.Domain.Ai;
 using Audorix.KnockTwice.Domain.Authorization;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Audorix.KnockTwice.Api.Endpoints;
 
@@ -36,20 +37,29 @@ internal static class AiEndpoints
             return TypedResults.NoContent();
         }).WithSummary("Switches translation off and removes the key (owners). Usage stays.");
 
-        var conversations = v1.MapGroup("/conversations/{conversationId:guid}").RequireAuthorization(Permissions.MessagesTranslate).WithTags("Messages");
-        conversations.MapGet("/translation", async (Guid conversationId, HttpContext http, MessageTranslationService service, CancellationToken ct) =>
-        {
-            var found = await service.FindProviderAsync(http.User.RequireUserId(), conversationId, ct);
-            return TypedResults.Ok(new TranslationAvailabilityResponse(found.Reason is null, found.Reason, ToReceiver(found.Provider)));
-        }).WithSummary("Whether messages of the conversation can be translated, and who would receive their text.");
+        // Phase 89: members of an organization need no permission; the service decides.
+        var conversations = v1.MapGroup("/conversations/{conversationId:guid}").RequireAuthorization().WithTags("Messages");
+        conversations.MapGet("/translation", async (Guid conversationId, HttpContext http, IAuthorizationService authorization, MessageTranslationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToAvailability(await service.FindAsync(http.User.RequireUserId(), conversationId, await HasPermissionAsync(http, authorization), ct))))
+            .WithSummary("Whether messages of the conversation can be translated, who would receive their text, and whether the caller has it translated automatically.");
+        conversations.MapPut("/translation", async (
+            Guid conversationId, SetAutomaticTranslationRequest request, HttpContext http, IAuthorizationService authorization, MessageTranslationService service, CancellationToken ct) =>
+            TypedResults.Ok(ToAvailability(await service.SetAutomaticAsync(http.User.RequireUserId(), conversationId, request.Automatic, await HasPermissionAsync(http, authorization), ct))))
+            .WithSummary("Automatic translation of the conversation for the caller only. The apps ask for the messages that come into view.");
         conversations.MapPost("/messages/{messageId:guid}/translate", async (
-            Guid conversationId, Guid messageId, TranslateMessageRequest request, HttpContext http, MessageTranslationService service, CancellationToken ct) =>
+            Guid conversationId, Guid messageId, TranslateMessageRequest request, HttpContext http, IAuthorizationService authorization, MessageTranslationService service, CancellationToken ct) =>
         {
-            var result = await service.TranslateAsync(http.User.RequireUserId(), conversationId, messageId, request.TargetLanguage, ct);
+            var result = await service.TranslateAsync(http.User.RequireUserId(), conversationId, messageId, request.TargetLanguage, await HasPermissionAsync(http, authorization), ct);
             return TypedResults.Ok(new TranslateMessageResponse(result.Text, result.Language));
         }).WithSummary("Translates a message the caller can read. The message is not changed; the translation is kept until it is edited or deleted.");
         return v1;
     }
+
+    private static async Task<bool> HasPermissionAsync(HttpContext http, IAuthorizationService authorization) =>
+        (await authorization.AuthorizeAsync(http.User, http, Permissions.MessagesTranslate)).Succeeded;
+
+    private static TranslationAvailabilityResponse ToAvailability(TranslationState state) =>
+        new(state.Provider.Reason is null, state.Provider.Reason, ToReceiver(state.Provider.Provider), state.Automatic);
 
     private static AiCapabilityResponse ToResponse(AiCapabilityView view)
     {

@@ -609,6 +609,8 @@ export interface UserPreferences {
   quietHours?: QuietHours;
   /** Phase 66: a separate alert when a support case is assigned to you (on by default). */
   supportAssignmentAlerts?: boolean;
+  /** Phase 89: into which language messages are translated; null is the display language (send "display"). */
+  translationLanguage?: string | null;
 }
 
 /** Phase 74: the phone platforms a server can push to (those it has FCM or APNs credentials for). */
@@ -1259,6 +1261,8 @@ export interface TranslationAvailability {
   available: boolean;
   reason: string | null;
   receiver: AiReceiver | null;
+  /** Phase 89: this person has the conversation translated as they read it. */
+  automatic?: boolean;
 }
 
 export interface TicketSystemResponse {

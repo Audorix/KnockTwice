@@ -15,6 +15,7 @@ internal sealed class UserProfileConfiguration : IEntityTypeConfiguration<UserPr
         builder.Property(p => p.UserId).ValueGeneratedNever();
         builder.Property(p => p.DisplayName).HasMaxLength(UserProfile.DisplayNameMaxLength).IsRequired();
         builder.Property(p => p.UiLanguage).HasMaxLength(8).IsRequired();
+        builder.Property(p => p.TranslationLanguage).HasMaxLength(8);
 
         // Phase 8 preferences. Existing rows get "system" and previews on in the migration.
         builder.Property(p => p.Theme).HasMaxLength(8).IsRequired();

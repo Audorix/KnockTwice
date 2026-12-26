@@ -8,6 +8,7 @@ import { Composer } from '@/chat/Composer';
 import { MessageActions } from '@/chat/MessageActions';
 import { MessageBubble } from '@/chat/MessageBubble';
 import { useMessageTools } from '@/chat/useMessageTools';
+import { TranslationNote } from '@/chat/useTranslator';
 import { CopyrightNotice, ErrorText, LinkButton } from '@/components';
 import { errorText, t } from '@/i18n';
 import { ConnectionBanner } from '@/realtime/ConnectionBanner';
@@ -28,7 +29,7 @@ export default function ThreadScreen() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastRead = useRef(0);
-  const tools = useMessageTools(id, setEntries, setError, { inThread: true });
+  const tools = useMessageTools(id, entries, setEntries, setError, { inThread: true, alwaysVisible: messageId });
 
   const markRead = useCallback(
     (list: readonly ConversationEntryResponse[]) => {
@@ -117,8 +118,10 @@ export default function ThreadScreen() {
           <ErrorText>{error}</ErrorText>
         </View>
       )}
+      <TranslationNote {...tools.translation} />
       <FlatList
         inverted
+        onViewableItemsChanged={tools.translation.onViewableItemsChanged}
         data={replies}
         keyExtractor={(e) => e.id}
         contentContainerStyle={{ padding: 12, gap: 8 }}

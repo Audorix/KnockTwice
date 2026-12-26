@@ -779,6 +779,7 @@ public sealed class ConversationParticipant
         LastDeliveredSequence = visibleFromSequence - 1;
         NotificationLevel = NotificationLevel.All;
         ArchivedAtUtc = null;
+        AutoTranslate = false;
     }
 
     public void Leave(DateTimeOffset nowUtc) => End(ParticipantStatus.Left, nowUtc);
@@ -829,6 +830,15 @@ public sealed class ConversationParticipant
     {
         RequireActive();
         NotificationLevel = Require.Defined(level);
+    }
+
+    /// <summary>Phase 89: messages are translated for the person as they read them. Personal: nobody else sees it.</summary>
+    public bool AutoTranslate { get; private set; }
+
+    public void SetAutoTranslate(bool automatic)
+    {
+        RequireActive();
+        AutoTranslate = automatic;
     }
 
     /// <summary>

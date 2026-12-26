@@ -65,6 +65,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
       'GET /api/v1/conversations/c1/history': () => {
         historyLoads++;
@@ -108,18 +109,40 @@ describe('ConversationView', () => {
     expect(historyLoads).toBe(loadsBefore);
   });
 
-  it('offers translation only where the organization allows it, and says who receives the text (Phase 88)', async () => {
-    let availability: unknown = { available: false, reason: 'ai_off', receiver: null };
-    let translate = () => json(200, { translation: 'Hola Ana', targetLanguage: 'en' });
+  describe('translation (Phases 88 and 89)', () => {
+    const receiver = { provider: 'Anthropic', host: 'api.anthropic.com', local: false, shared: false };
+    const asked: string[] = [];
+    let availability: Record<string, unknown>;
+    let translate: (id: string, language: string) => Response | Promise<Response>;
+    let preferences: Record<string, unknown>;
+    const root = { ...history.items[1]!, thread: { replyCount: 1, lastReplyAtUtc: '2026-11-22T09:05:00Z' } };
+    const reply = { ...history.items[1]!, id: 'r1', sequence: 3, body: 'Hasta luego', threadRootId: 'm1' };
+
     const show = () => {
+      const post = (id: string) => (init: RequestInit | undefined) => {
+        const { targetLanguage } = JSON.parse(String(init?.body)) as { targetLanguage: string };
+        asked.push(`${id} ${targetLanguage}`);
+        return translate(id, targetLanguage);
+      };
       mockFetch({
         'GET /api/v1/auth/config': () => json(200, authConfig),
-        'GET /api/v1/users/me': () => json(200, { ...me, permissions: ['messages.translate'] }),
+        'GET /api/v1/users/me': () => json(200, { ...me, preferences }),
+        'PUT /api/v1/users/me/preferences': (init) => {
+          preferences = { ...preferences, ...(JSON.parse(String(init?.body)) as object) };
+          return json(200, { ...me, preferences });
+        },
         'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
         'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
-        'GET /api/v1/conversations/c1/history': () => json(200, history),
+        'GET /api/v1/conversations/c1/history': () => json(200, { ...history, items: [history.items[0], root] }),
         'GET /api/v1/conversations/c1/translation': () => json(200, availability),
-        'POST /api/v1/conversations/c1/messages/m1/translate': () => translate(),
+        'PUT /api/v1/conversations/c1/translation': (init) => {
+          availability = { ...availability, ...(JSON.parse(String(init?.body)) as object) };
+          return json(200, availability);
+        },
+        'POST /api/v1/conversations/c1/messages/m1/translate': post('m1'),
+        'POST /api/v1/conversations/c1/messages/r1/translate': post('r1'),
+        'GET /api/v1/conversations/c1/messages/m1/thread': () => json(200, { root, items: [reply], nextCursor: null, hasMore: false, following: true, lastReadSequence: 3 }),
+        'GET /api/v1/drafts': () => json(200, []),
         'GET /api/v1/changes/cursor': () => json(200, { cursor: 'cur-1' }),
       });
       return render(
@@ -130,26 +153,119 @@ describe('ConversationView', () => {
         </AuthProvider>,
       );
     };
-    const first = show();
-    expect(await screen.findByText(/How are you\?/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Translate message' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Translation language')).not.toBeInTheDocument();
-    first.unmount();
 
-    availability = { available: true, reason: null, receiver: { provider: 'Anthropic', host: 'api.anthropic.com', local: false, shared: false } };
-    show();
-    const user = userEvent.setup();
-    const button = await screen.findByRole('button', { name: 'Translate message' });
-    expect(screen.getByText('Translating sends this message to Claude by Anthropic (api.anthropic.com). The original stays unchanged.')).toBeInTheDocument();
-    await user.click(button);
-    expect(await screen.findByText('Hola Ana')).toBeInTheDocument();
+    beforeEach(() => {
+      localStorage.clear();
+      asked.length = 0;
+      preferences = { uiLanguage: 'en', translationLanguage: null };
+      availability = { available: true, reason: null, receiver, automatic: false };
+      translate = (id, language) => json(200, { translation: `[${language}] ${id}`, targetLanguage: language });
+    });
 
-    // The limit is reached in the meantime: the button goes, and the reason is shown.
-    translate = () => json(409, { code: 'ai_limit_reached', status: 409 });
-    availability = { available: false, reason: 'ai_limit_reached', receiver: null };
-    await user.click(screen.getByRole('button', { name: 'Translate again' }));
-    expect(await screen.findByText('Translation is paused: this month’s limit is reached.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Translate/ })).not.toBeInTheDocument();
+    it('is offered only where it is possible', async () => {
+      availability = { available: false, reason: 'ai_off', receiver: null, automatic: false };
+      show();
+      expect(await screen.findByText(/How are you\?/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Translate/ })).not.toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.queryByRole('menuitem', { name: /Translate/ })).not.toBeInTheDocument();
+    });
+
+    it('asks once before text is sent, and shows the original when wanted', async () => {
+      const user = userEvent.setup();
+      show();
+      await user.click(await screen.findByRole('button', { name: 'Translate to English' }));
+      const dialog = screen.getByRole('alertdialog');
+      expect(within(dialog).getByText(/is sent to Claude by Anthropic \(api\.anthropic\.com\)/)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(asked).toEqual([]);
+
+      await user.click(screen.getByRole('button', { name: 'Translate to English' }));
+      await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Translate' }));
+      expect(await screen.findByText('[en] m1')).toBeInTheDocument();
+      expect(screen.getByText('Translated to English')).toBeInTheDocument();
+      expect(screen.queryByText(/How are you\?/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Show original' }));
+      expect(within(screen.getByRole('group', { name: 'Original message' })).getByText(/How are you\?/)).toBeInTheDocument();
+      expect(screen.getByText('[en] m1')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Hide original' }));
+      expect(screen.queryByText(/How are you\?/)).not.toBeInTheDocument();
+
+      // The thread shows the same translation; its replies are translated on request, without asking again.
+      await user.click(screen.getByRole('button', { name: /1 reply/ }));
+      const thread = await screen.findByRole('complementary');
+      expect(await within(thread).findByText('[en] m1')).toBeInTheDocument();
+      await user.click(within(thread).getByRole('button', { name: 'Translate to English' }));
+      expect(await within(thread).findByText('[en] r1')).toBeInTheDocument();
+      expect(asked).toEqual(['m1 en', 'r1 en']);
+    });
+
+    it('says why a message was not translated', async () => {
+      localStorage.setItem(`chatx.translation.receiver.${me.id}`, 'Claude by Anthropic (api.anthropic.com)');
+      translate = () => json(503, { code: 'ai_declined', status: 503 });
+      const user = userEvent.setup();
+      show();
+      await user.click(await screen.findByRole('button', { name: 'Translate to English' }));
+      expect(await screen.findByText('Not translated. The AI provider declined to translate this text.')).toBeInTheDocument();
+      translate = () => json(200, { translation: 'Hi Ana!\nHow are you?', targetLanguage: 'en' });
+      await user.click(screen.getByRole('button', { name: 'Translate to English' }));
+      expect(await screen.findByText('This message already is in English.')).toBeInTheDocument();
+    });
+
+    it('translates a whole chat for its reader, in the language of the account', async () => {
+      localStorage.setItem(`chatx.translation.receiver.${me.id}`, 'Claude by Anthropic (api.anthropic.com)');
+      const user = userEvent.setup();
+      show();
+      await screen.findByRole('button', { name: 'Translate to English' });
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Translate this chat for me' }));
+      expect(await screen.findByText('[en] m1')).toBeInTheDocument();
+      expect(availability.automatic).toBe(true);
+
+      await user.selectOptions(screen.getByLabelText('Translated to'), 'fr');
+      expect(await screen.findByText('[fr] m1')).toBeInTheDocument();
+      expect(preferences.translationLanguage).toBe('fr');
+
+      await user.click(screen.getByRole('button', { name: 'Stop translating' }));
+      expect(await screen.findByText(/How are you\?/)).toBeInTheDocument();
+      expect(availability.automatic).toBe(false);
+      expect(asked).toEqual(['m1 en', 'm1 fr']);
+    });
+
+    it('does not show a translation that arrives after switching it off', async () => {
+      localStorage.setItem(`chatx.translation.receiver.${me.id}`, 'Claude by Anthropic (api.anthropic.com)');
+      availability = { ...availability, automatic: true };
+      let answer: (response: Response) => void = () => undefined;
+      translate = () => new Promise((resolve) => { answer = resolve; });
+      const user = userEvent.setup();
+      show();
+      await waitFor(() => expect(asked).toEqual(['m1 en']));
+      await user.click(screen.getByRole('button', { name: 'Stop translating' }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop translating' })).not.toBeInTheDocument());
+      answer(json(200, { translation: 'Too late', targetLanguage: 'en' }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.queryByText('Too late')).not.toBeInTheDocument();
+      expect(screen.getByText(/How are you\?/)).toBeInTheDocument();
+    });
+
+    it('waits when the provider fails, and stops at the limit', async () => {
+      localStorage.setItem(`chatx.translation.receiver.${me.id}`, 'Claude by Anthropic (api.anthropic.com)');
+      availability = { ...availability, automatic: true };
+      translate = () => json(503, { code: 'ai_provider_unavailable', status: 503 });
+      const user = userEvent.setup();
+      show();
+      expect(await screen.findByText(/The AI provider did not answer/)).toBeInTheDocument();
+      expect(screen.getByText(/How are you\?/)).toBeInTheDocument();
+      expect(asked).toHaveLength(1);
+      translate = () => {
+        availability = { ...availability, available: false, reason: 'ai_limit_reached', receiver: null };
+        return json(409, { code: 'ai_limit_reached', status: 409 });
+      };
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByText('Translation is paused: this month’s limit is reached.')).toBeInTheDocument();
+      expect(asked).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'Stop translating' })).toBeInTheDocument();
+    });
   });
 
   it('restores a message you deleted, and erases one for good (Phase 78)', async () => {
@@ -166,6 +282,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(12, 12)),
       'GET /api/v1/conversations/c1/history': () =>
         json(200, { ...history, items: [...history.items, tombstone('d1', 10, ana), tombstone('d2', 11, ana), tombstone('d3', 12, ben)] }),
@@ -216,6 +333,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(3, benRead)),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'POST /api/v1/conversations/c1/messages': (init) => {
@@ -272,6 +390,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
       'GET /api/v1/attachments/limits': () =>
         json(200, { maxFileSize: 1024 * 1024, maxPerMessage: 10, userQuota: 0, allowedExtensions: ['pdf', 'png', 'txt'], scanningEnabled: false }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(3, 3)),
       'GET /api/v1/conversations/c1/history': () => json(200, withFiles),
       'POST /api/v1/conversations/c1/attachments': (init) => {
@@ -321,6 +440,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'POST /api/v1/conversations/c1/messages': (init) => {
@@ -363,6 +483,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'GET /api/v1/drafts': () => json(200, []),
@@ -410,6 +531,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, groupDetail),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'PUT /api/v1/conversations/c1/settings': (init) => {
@@ -457,6 +579,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(3, 3)),
       'GET /api/v1/conversations/c1/history': () =>
         json(200, { ...history, items: [history.items[0], pinned ? pinnedEntry : history.items[1]] }),
@@ -528,6 +651,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(3, 3)),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'GET /api/v1/conversations/c1/pins': () => json(200, []),
@@ -567,6 +691,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(3, 3)),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'POST /api/v1/conversations/c1/messages': (init) => {
@@ -617,6 +742,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(3, 3)),
       'GET /api/v1/conversations/c1/history': () => json(200, withThread),
       'PUT /api/v1/conversations/c1/messages/m1/reactions': (init) => {
@@ -675,6 +801,7 @@ describe('ConversationView', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me),
       'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      'GET /api/v1/conversations/c1/translation': () => json(200, { available: false, reason: 'ai_not_allowed', receiver: null, automatic: false }),
       'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
       'GET /api/v1/conversations/c1/history': () => json(200, history),
       'GET /api/v1/conversations/c2': () => json(200, group),

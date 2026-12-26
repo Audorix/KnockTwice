@@ -164,7 +164,8 @@ internal static class UserEndpoints
             user.Profile.EmailNotifications, user.Profile.ShareEmailWithContacts,
             new QuietHoursResponse(user.Profile.QuietHoursEnabled, Application.Users.UserProfileService.FormatTime(user.Profile.QuietHoursStart),
                 Application.Users.UserProfileService.FormatTime(user.Profile.QuietHoursEnd), user.Profile.QuietHoursTimeZone),
-            user.Profile.SupportAssignmentAlerts),
+            user.Profile.SupportAssignmentAlerts,
+            user.Profile.TranslationLanguage),
         user.Account.HasPassword,
         user.Account.ExternalProviders.Select(p => ExternalProviders.FindByScheme(p)?.Name ?? p.ToLowerInvariant()).ToList(),
         user.Account.Roles,
@@ -198,7 +199,7 @@ internal static class UserEndpoints
         var user = await profiles.UpdatePreferencesAsync(
             userId,
             // An empty request is still a (failed) language change, as before Phase 8.
-            request is { Theme: null, DesktopNotifications: null, NotificationPreviews: null, EmailNotifications: null, ShareEmailWithContacts: null, QuietHours: null, SupportAssignmentAlerts: null } ? request.UiLanguage ?? string.Empty : request.UiLanguage,
+            request is { Theme: null, DesktopNotifications: null, NotificationPreviews: null, EmailNotifications: null, ShareEmailWithContacts: null, QuietHours: null, SupportAssignmentAlerts: null, TranslationLanguage: null } ? request.UiLanguage ?? string.Empty : request.UiLanguage,
             cancellationToken,
             request.Theme,
             request.DesktopNotifications,
@@ -206,7 +207,8 @@ internal static class UserEndpoints
             request.EmailNotifications,
             request.ShareEmailWithContacts,
             request.QuietHours is { } quiet ? new Application.Users.QuietHoursChange(quiet.Enabled, quiet.Start, quiet.End, quiet.TimeZone) : null,
-            request.SupportAssignmentAlerts).ConfigureAwait(false);
+            request.SupportAssignmentAlerts,
+            request.TranslationLanguage).ConfigureAwait(false);
         return TypedResults.Ok(ToResponse(user, await permissions.GetEffectivePermissionsAsync(userId, cancellationToken).ConfigureAwait(false)));
     }
 

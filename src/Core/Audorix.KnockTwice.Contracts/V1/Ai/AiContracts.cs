@@ -38,5 +38,8 @@ public sealed record AiUsageResponse(string Month, long InputTokens, long Output
 public sealed record SetAiCapabilityRequest(string? Source, string? Provider, string? Endpoint, string? Model, string? Key, long? MonthlyTokenLimit);
 
 /// <summary>Whether messages of a conversation can be translated.</summary>
-/// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>.</param>
-public sealed record TranslationAvailabilityResponse(bool Available, string? Reason, AiReceiverResponse? Receiver);
+/// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>, or <c>ai_not_allowed</c>.</param>
+/// <param name="Automatic">The caller has the conversation translated as they read it (Phase 89).</param>
+public sealed record TranslationAvailabilityResponse(bool Available, string? Reason, AiReceiverResponse? Receiver, bool Automatic = false);
+
+public sealed record SetAutomaticTranslationRequest(bool Automatic);

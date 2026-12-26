@@ -56,12 +56,17 @@ describe('Account preferences', () => {
     expect(await screen.findByRole('button', { name: 'Dark', pressed: true })).toBeInTheDocument();
     expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark');
 
+    // Phase 89: the language messages are translated into.
+    expect(screen.getByLabelText('Translate messages into')).toHaveDisplayValue('Same as display language');
+    await actor.selectOptions(screen.getByLabelText('Translate messages into'), 'Français');
+    expect(await screen.findByDisplayValue('Français')).toBeInTheDocument();
+
     await actor.click(screen.getByRole('tab', { name: 'Notifications' }));
     await actor.click(await screen.findByRole('switch', { name: /Desktop notifications/ }));
     expect(requestPermission).toHaveBeenCalledOnce();
     expect(await screen.findByRole('switch', { name: /Desktop notifications/ })).toBeChecked();
     expect(screen.getByRole('switch', { name: /Show message text/ })).toBeEnabled();
-    expect(saved).toEqual([{ theme: 'dark' }, { desktopNotifications: true }]);
+    expect(saved).toEqual([{ theme: 'dark' }, { translationLanguage: 'fr' }, { desktopNotifications: true }]);
   });
 
   it("saves quiet hours with this browser's time zone, and the support assignment alert", async () => {

@@ -16,6 +16,8 @@ What the first version does (Release 3, Phase 63):
   shows "Not sent. Tap to try again." and retries with the same id).
 - A banner while live updates are reconnecting or offline; after a reconnect, the screen reloads
   what it shows.
+- Translation (Phase 89): hold a message to translate it, or tap 🌐 to have the chat translated; **Show original** is on
+  every translation, and the language is in the settings. Threads too.
 - English and Spanish (from the device language); error messages are the web app's translations.
 - The copyright notice the license requires, on every screen (hidden when the server has a
   branding removal key).

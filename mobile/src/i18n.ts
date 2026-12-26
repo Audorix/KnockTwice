@@ -1,6 +1,7 @@
 import webEn from '../../web/apps/chat-web/src/i18n/locales/en.json';
 import webEs from '../../web/apps/chat-web/src/i18n/locales/es.json';
-import type { ConversationEntryResponse, ConversationSummaryResponse } from '@contracts';
+import languageNames from '../../web/apps/chat-web/src/shared/translationLanguages.json';
+import type { AiReceiver, ConversationEntryResponse, ConversationSummaryResponse } from '@contracts';
 import { ApiError } from './api/client';
 
 /** The app's own texts; error messages come from the web app's translations. */
@@ -291,6 +292,25 @@ export function errorText(error: unknown, lang: Language = language): string {
     if (error.kind === 'network' || error.kind === 'timeout') return errors.network ?? errors.unexpected!;
   }
   return errors.unexpected!;
+}
+
+const fillIn = (text: string, values: Record<string, string>) => text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name] ?? '');
+
+/** The web app's texts about translation (Phase 89). */
+export function webText(key: keyof typeof webEn.translation, values: Record<string, string> = {}, lang: Language = language): string {
+  return fillIn((lang === 'es' ? webEs : webEn).translation[key], values);
+}
+
+/** The languages messages can be translated into, in their own words. */
+export const translationLanguages = Object.entries(languageNames);
+export const languageName = (code: string) => (languageNames as Record<string, string>)[code] ?? code;
+
+/** Who receives text for translation, as the web app names them. */
+export function receiverText(receiver: AiReceiver | null, lang: Language = language): string {
+  if (!receiver) return '';
+  const names = (lang === 'es' ? webEs : webEn).ai.receiver;
+  if (receiver.local) return names.local;
+  return receiver.provider === 'Anthropic' ? fillIn(names.claude, { host: receiver.host ?? '' }) : (receiver.host ?? '');
 }
 
 export function formatTime(iso: string, lang: Language = language): string {

@@ -8,6 +8,7 @@ import { Composer } from '@/chat/Composer';
 import { MessageActions } from '@/chat/MessageActions';
 import { MessageBubble } from '@/chat/MessageBubble';
 import { useMessageTools } from '@/chat/useMessageTools';
+import { TranslateButton, TranslationNote } from '@/chat/useTranslator';
 import { CopyrightNotice, ErrorText, LinkButton } from '@/components';
 import { errorText, t } from '@/i18n';
 import { ConnectionBanner } from '@/realtime/ConnectionBanner';
@@ -30,7 +31,7 @@ export default function ConversationScreen() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastRead = useRef(0);
-  const tools = useMessageTools(id, setEntries, setError);
+  const tools = useMessageTools(id, entries, setEntries, setError);
   const list = useRef<FlatList<ConversationEntryResponse>>(null);
   const jump = useRef<{ message: string; tries: number } | null>(messageId ? { message: messageId, tries: 0 } : null);
   const [highlight, setHighlight] = useState<string | null>(null);
@@ -145,6 +146,7 @@ export default function ConversationScreen() {
           title: title ?? tools.conversation?.title ?? t.chats,
           headerRight: () => (
             <View style={{ flexDirection: 'row', gap: 4 }}>
+              {tools.conversation && tools.conversation.type !== 'website' && <TranslateButton {...tools.translation} />}
               {tools.conversation && tools.conversation.type !== 'website' && (
                 <LinkButton title={tools.conversation.personallyArchived ? t.archiveRestore : t.archiveAdd} onPress={() => void toggleArchived()} />
               )}
@@ -162,9 +164,11 @@ export default function ConversationScreen() {
       {tools.conversation?.partnerRoom && (
         <Text style={{ color: palette.muted, fontSize: 12, paddingHorizontal: 12, paddingTop: 6 }}>{t.partnerRoomNotice}</Text>
       )}
+      <TranslationNote {...tools.translation} />
       <FlatList
         ref={list}
         inverted
+        onViewableItemsChanged={tools.translation.onViewableItemsChanged}
         onScrollToIndexFailed={(info) => {
           // Rows have different heights: get close first, then try again once they are measured.
           list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });

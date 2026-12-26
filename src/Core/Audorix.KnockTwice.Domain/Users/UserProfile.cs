@@ -31,6 +31,9 @@ public sealed partial class UserProfile
     /// </summary>
     public string UiLanguage { get; private set; }
 
+    /// <summary>The language messages are translated into for this person (Phase 89); null follows <see cref="UiLanguage"/>.</summary>
+    public string? TranslationLanguage { get; private set; }
+
     /// <summary>Colour theme: <c>system</c> (follow the device), <c>light</c> or <c>dark</c> (Phase 8, owner decision).</summary>
     public string Theme { get; private set; } = SystemTheme;
 
@@ -81,6 +84,12 @@ public sealed partial class UserProfile
     public void ChangeUiLanguage(string uiLanguage, DateTimeOffset nowUtc)
     {
         UiLanguage = NormalizeLanguage(uiLanguage);
+        Touch(nowUtc);
+    }
+
+    public void ChangeTranslationLanguage(string? language, DateTimeOffset nowUtc)
+    {
+        TranslationLanguage = language is null ? null : NormalizeLanguage(language);
         Touch(nowUtc);
     }
 
@@ -300,6 +309,7 @@ public sealed partial class UserProfile
         var utc = EnsureUtc(nowUtc);
         DisplayName = DeletedDisplayName;
         Theme = SystemTheme;
+        TranslationLanguage = null;
         EmailNotifications = EmailOff;
         DesktopNotifications = false;
         NotificationPreviews = true;

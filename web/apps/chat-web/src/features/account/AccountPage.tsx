@@ -10,6 +10,7 @@ import { useAuth } from '../auth/AuthContext';
 import * as api from '../auth/authApi';
 import { errorMessage, fieldErrors } from '../auth/errors';
 import { LanguageSelector } from '../language/LanguageSelector';
+import { TranslationLanguageSetting } from '../conversations/translation';
 import { desktopNotificationsSupported } from '../notifications/NotificationsContext';
 import { currentSubscription, disablePush, enablePush, getPushConfiguration, pushSupported, type PushConfiguration } from '../notifications/pushApi';
 import { ProfileLinksTab } from './ProfileLinks';
@@ -353,6 +354,9 @@ function AppearanceSection() {
       </div>
       <div className="cx-preferences-language mt-3">
         <LanguageSelector />
+      </div>
+      <div className="cx-preferences-language mt-3">
+        <TranslationLanguageSetting onError={setError} />
       </div>
     </section>
   );

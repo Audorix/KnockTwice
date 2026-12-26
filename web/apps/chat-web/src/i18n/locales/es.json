@@ -667,7 +667,8 @@
     "ai_key_rejected": "El proveedor de IA no aceptó la clave de API.",
     "ai_rate_limited": "El proveedor de IA recibe demasiadas solicitudes. Inténtelo más tarde.",
     "ai_response_invalid": "No se pudo usar la respuesta del proveedor de IA.",
-    "ai_declined": "El proveedor de IA no quiso traducir este texto."
+    "ai_declined": "El proveedor de IA no quiso traducir este texto.",
+    "ai_not_allowed": "No tiene permiso para traducir chats personales."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1219,16 +1220,6 @@
     "discard": "Descartar",
     "retry": "Reintentar",
     "reply": "Responder",
-    "translate": "Traducir mensaje",
-    "translateAgain": "Traducir de nuevo",
-    "translationLanguage": "Idioma de traducción",
-    "translationDisclosure": "Al traducir, este mensaje se envía a {{receiver}}. El original no cambia.",
-    "autoTranslateSupport": "Traducir siempre los mensajes de soporte",
-    "autoTranslateSupportHint": "Los mensajes entrantes visibles y nuevos se traducen al idioma que elija. Su texto se envía a {{receiver}}.",
-    "translatedTo": "Traducido al {{language}}",
-    "showOriginal": "Mostrar mensaje original",
-    "translating": "Traduciendo…",
-    "translationFailed": "No se tradujo.",
     "edit": "Editar",
     "delete": "Eliminar",
     "deleted": "Este mensaje se eliminó.",
@@ -2911,7 +2902,7 @@
   },
   "ai": {
     "title": "Traducción con IA",
-    "hint": "Traduce mensajes de esta organización para las personas que tienen permiso para traducir. Está desactivada hasta que un propietario la active. Los chats privados temporales no se envían nunca.",
+    "hint": "Cuando un propietario la activa, todos los miembros e invitados pueden traducir los mensajes de esta organización, hasta el límite mensual. Los chats privados temporales no se envían nunca.",
     "isOff": "Desactivada: no se envían mensajes a ningún proveedor de IA.",
     "isOn": "Activada: el texto de los mensajes traducidos se envía a {{receiver}}.",
     "isStopped": "En pausa: se ha alcanzado el límite de este mes.",
@@ -2952,5 +2943,28 @@
       "local": "un servidor de IA en la red de esta instalación",
       "claude": "Claude de Anthropic ({{host}})"
     }
+  },
+  "translation": {
+    "title": "Traducción",
+    "action": "Traducir a: {{language}}",
+    "done": "Traducido a: {{language}}",
+    "showOriginal": "Ver original",
+    "hideOriginal": "Ocultar original",
+    "original": "Mensaje original",
+    "same": "Este mensaje ya está en: {{language}}.",
+    "working": "Traduciendo…",
+    "failed": "No se tradujo.",
+    "consentTitle": "¿Enviar mensajes para traducirlos?",
+    "consentText": "El texto que haga traducir se envía a {{receiver}}. No se incluyen personas mencionadas, código ni enlaces. El mensaje original no cambia. No se le volverá a preguntar para este destinatario.",
+    "consentAction": "Traducir",
+    "into": "Traducido a",
+    "sentTo": "El texto se envía a {{receiver}}.",
+    "startMenu": "Traducir este chat para mí",
+    "stopMenu": "Dejar de traducir este chat",
+    "startSupport": "Traducir siempre los mensajes de soporte",
+    "stop": "Dejar de traducir",
+    "setting": "Traducir los mensajes a",
+    "sameAsDisplay": "Igual que el idioma de la interfaz",
+    "settingHint": "Se usa donde se pueden traducir mensajes, en la web y en la aplicación."
   }
 }

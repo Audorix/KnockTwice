@@ -8,16 +8,18 @@ import { useSession } from '@/session';
 import type { BubbleActions } from './MessageBubble';
 import type { MessageActionHandlers } from './MessageActions';
 import { canPinIn, hasReacted, withReactions } from './rules';
+import { useTranslator } from './useTranslator';
 
 /**
  * What a message can do in a conversation or thread screen: open files, react, pin for everyone
- * and open its thread. Live reaction changes update the entries too.
+ * translate and open its thread. Live reaction changes update the entries too.
  */
 export function useMessageTools(
   conversationId: string,
+  entries: readonly ConversationEntryResponse[],
   setEntries: Dispatch<SetStateAction<ConversationEntryResponse[]>>,
   setError: (message: string | null) => void,
-  options: { inThread?: boolean } = {},
+  options: { inThread?: boolean; alwaysVisible?: string } = {},
 ) {
   const { api, realtime, user } = useSession();
   const [conversation, setConversation] = useState<ConversationSummaryResponse | null>(null);
@@ -45,6 +47,9 @@ export function useMessageTools(
   }, [realtime, conversationId, setEntries]);
 
   const fail = useCallback((err: unknown) => setError(errorText(err)), [setError]);
+
+  const translation = useTranslator(conversationId, entries, fail, options.alwaysVisible);
+  const { translator } = translation;
 
   const toggleReaction = useCallback(
     (entry: ConversationEntryResponse, emoji: string) => {
@@ -85,17 +90,19 @@ export function useMessageTools(
       },
       toggleReaction,
       showActions: setSelected,
+      translation: (entry) => translator.find(entry),
       ...(options.inThread ? {} : { openThread }),
       ...(conversation ? { conversationType: conversation.type } : {}),
     }),
-    [api, fail, toggleReaction, openThread, options.inThread, conversation],
+    [api, fail, toggleReaction, openThread, options.inThread, conversation, translator],
   );
 
   const handlers: MessageActionHandlers = {
     toggleReaction,
     ...(options.inThread ? {} : { openThread }),
+    ...(selected && translator.canTranslate(selected) && !translator.find(selected)?.text ? { translate: { language: translator.language, run: translation.translate } } : {}),
     ...(canPin ? { togglePin, toggleFilePin } : {}),
   };
 
-  return { conversation, canPin, bubble, handlers, pinnedFileIds, selected, closeActions: () => setSelected(null), userId: user?.id };
+  return { translation, conversation, canPin, bubble, handlers, pinnedFileIds, selected, closeActions: () => setSelected(null), userId: user?.id };
 }

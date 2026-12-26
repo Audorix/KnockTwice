@@ -36,6 +36,32 @@ public sealed class MessageTranslationTests
     }
 
     [Fact]
+    public void The_apps_offer_the_languages_the_server_accepts()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(directory!.FullName, "global.json")))
+        {
+            directory = directory.Parent;
+        }
+
+        using var shown = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory.FullName, "web", "apps", "chat-web", "src", "shared", "translationLanguages.json")));
+        Assert.Equal(TranslationLanguages.All, shown.RootElement.EnumerateObject().Select(l => l.Name));
+        Assert.Equal("es", MessageTranslationService.RequireLanguage(" ES "));
+        Assert.Throws<RequestValidationException>(() => MessageTranslationService.RequireLanguage("xx"));
+    }
+
+    [Fact]
+    public void Mentioned_people_are_not_sent_and_come_back_unchanged()
+    {
+        const string Original = "Hola @Ana López y @Ana, @everyone: escriba a mailto:a@b.es o x@Ana.es, @Anabel";
+        var text = ProtectedText.From(Original, ["Ana", "Ana López", "everyone"]);
+        Assert.Equal("Hola ⟦1⟧ y ⟦2⟧, ⟦3⟧: escriba a ⟦4⟧ o x@Ana.es, @Anabel", text.Text);
+        Assert.Equal("Hello @Ana, @Ana López and @everyone mailto:a@b.es", text.Restore("Hello ⟦2⟧, ⟦1⟧ and ⟦3⟧ ⟦4⟧"));
+        Assert.False(ProtectedText.From("@Ana López 👍", ["Ana López"]).HasWords);
+        Assert.Equal("a ⟦1⟧", ProtectedText.From("a @C (++", ["C (++"]).Text); // Names are not patterns.
+    }
+
+    [Fact]
     public void Translation_permission_is_available_for_group_roles()
     {
         Assert.Contains(PermissionCatalog.Available, permission => permission.Key == Permissions.MessagesTranslate);

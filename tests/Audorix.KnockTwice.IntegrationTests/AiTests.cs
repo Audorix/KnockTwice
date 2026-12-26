@@ -122,7 +122,12 @@ public sealed class AiTests
         Assert.Equal(("shared.example.org", "Bearer shared-key", "shared-model"), ai.Last);
         var receiver = (await JsonAsync(await team.Ana.GetAsync($"/api/v1/conversations/{direct}/translation"))).GetProperty("receiver");
         Assert.Equal(("shared.example.org", true), (receiver.GetProperty("host").GetString(), receiver.GetProperty("shared").GetBoolean()));
-        Assert.Equal(HttpStatusCode.Forbidden, (await team.Ben.GetAsync($"/api/v1/conversations/{direct}/translation")).StatusCode); // Without the permission.
+
+        // Personal chats cost the installation, so they need its permission.
+        var ben = await JsonAsync(await team.Ben.GetAsync($"/api/v1/conversations/{direct}/translation"));
+        Assert.Equal((false, "ai_not_allowed"), (ben.GetProperty("available").GetBoolean(), ben.GetProperty("reason").GetString()));
+        Assert.Equal(HttpStatusCode.Forbidden, (await team.Ben.PostAsync($"/api/v1/conversations/{direct}/messages/{personal}/translate", new { targetLanguage = "en" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await team.Ben.SendAsync(HttpMethod.Put, $"/api/v1/conversations/{direct}/translation", new { automatic = true })).StatusCode);
 
         // Offered by the installation's administrators, while the server runs.
         AssertStatus(HttpStatusCode.OK, await team.Ana.SendAsync(HttpMethod.Put, "/api/v1/admin/settings", new { values = new Dictionary<string, object?> { ["AI:OfferToOrganizations"] = true } }));
@@ -256,6 +261,49 @@ public sealed class AiTests
         await Team.AllowAsync(team.Ana, eveId);
         Assert.Equal(HttpStatusCode.NotFound, (await eve.PostAsync(team.Message(kept) + "/translate", new { targetLanguage = "en" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await eve.GetAsync(team.Ai)).StatusCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Every_member_reads_in_their_own_language_and_decides_for_themselves(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        var ai = new FakeAi();
+        await using var api = await StartAiAsync(db, ai, new AdjustableTime());
+        using var team = await Team.OpenAsync(api);
+        var translation = $"/api/v1/conversations/{team.Channel}/translation";
+        Assert.Equal("ai_off", await ErrorCodeAsync(await team.Ben.SendAsync(HttpMethod.Put, translation, new { automatic = true })));
+        AssertStatus(HttpStatusCode.OK, await team.SetAsync(Own()));
+
+        // Ben has no permission from the installation, and needs none here. Threads work like the chat.
+        var message = (await JsonAsync(await team.Ana.PostAsync($"/api/v1/conversations/{team.Channel}/messages",
+            new { clientMessageId = "m1", body = "Hola @Ben, mira", mentionUserIds = new[] { team.BenId } }))).GetProperty("id").GetGuid();
+        var reply = (await JsonAsync(await team.Ana.PostAsync($"/api/v1/conversations/{team.Channel}/messages",
+            new { clientMessageId = "m2", body = "Otra", threadRootId = message }))).GetProperty("id").GetGuid();
+        Assert.Equal("[en] Hola @Ben, mira", await TranslatedAsync(team.Ben, team.Channel, message));
+        Assert.DoesNotContain("Ben", ai.Requests.Last().Body, StringComparison.Ordinal);
+        Assert.Equal("[en] Otra", await TranslatedAsync(team.Ben, team.Channel, reply));
+        await AssertFieldAsync("language_invalid", await team.Ben.PostAsync(team.Message(message) + "/translate", new { targetLanguage = "xx" }));
+
+        // Automatic for Ben only, on all his devices, until he leaves.
+        async Task<bool> AutomaticAsync(ApiSession who) => (await JsonAsync(await who.GetAsync(translation))).GetProperty("automatic").GetBoolean();
+        Assert.False(await AutomaticAsync(team.Ben));
+        Assert.True((await JsonAsync(await team.Ben.SendAsync(HttpMethod.Put, translation, new { automatic = true }))).GetProperty("automatic").GetBoolean());
+        Assert.Equal((true, false), (await AutomaticAsync(team.Ben), await AutomaticAsync(team.Ana)));
+
+        // It can be switched off in every state.
+        AssertStatus(HttpStatusCode.NoContent, await team.Ana.SendAsync(HttpMethod.Delete, team.Ai));
+        AssertStatus(HttpStatusCode.OK, await team.Ben.SendAsync(HttpMethod.Put, translation, new { automatic = false }));
+        Assert.False(await AutomaticAsync(team.Ben));
+
+        // The reading language belongs to the account and follows the display language at first.
+        const string Preferences = "/api/v1/users/me/preferences";
+        static string? Language(JsonElement me) => me.GetProperty("preferences").GetProperty("translationLanguage").GetString();
+        Assert.Null(Language(await JsonAsync(await team.Ben.GetAsync("/api/v1/users/me"))));
+        Assert.Equal("fr", Language(await JsonAsync(await team.Ben.SendAsync(HttpMethod.Put, Preferences, new { translationLanguage = "fr" }))));
+        await AssertFieldAsync("language_invalid", await team.Ben.SendAsync(HttpMethod.Put, Preferences, new { translationLanguage = "xx" }));
+        Assert.Equal("fr", Language(await JsonAsync(await team.Ben.SendAsync(HttpMethod.Put, Preferences, new { uiLanguage = "es" }))));
+        Assert.Null(Language(await JsonAsync(await team.Ben.SendAsync(HttpMethod.Put, Preferences, new { translationLanguage = "display" }))));
     }
 
     [Theory]

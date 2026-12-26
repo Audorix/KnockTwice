@@ -876,6 +876,14 @@ public sealed partial class ConversationService(
         return await SummaryAsync(userId, conversation, me, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Phase 89: whether the conversation is translated for the caller as they read it, on all their devices.</summary>
+    public async Task SetAutoTranslateAsync(Guid userId, Guid conversationId, bool automatic, CancellationToken cancellationToken)
+    {
+        var (_, me) = await RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
+        me.SetAutoTranslate(automatic);
+        await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Files shared in the conversation that the caller may see (redesign 2026-11), newest first, a
     /// page at a time by message position. A page boundary inside one message's files never splits it:

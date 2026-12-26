@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Audorix.KnockTwice.Application.Translation;
 
 /// <summary>
-/// Keeps code and links out of a translation (Phase 88): they are replaced by numbered marks before
+/// Keeps code, links and mentioned people out of a translation (Phases 88 and 89): they are replaced by numbered marks before
 /// the text is sent, and put back afterwards, so that no model can change them.
 /// </summary>
 public sealed partial class ProtectedText
@@ -14,20 +14,26 @@ public sealed partial class ProtectedText
 
     private ProtectedText(string text, IReadOnlyList<string> parts) => (Text, _parts) = (text, parts);
 
-    /// <summary>With marks instead of code and links.</summary>
+    /// <summary>With marks instead of code, links and mentions.</summary>
     public string Text { get; }
 
-    /// <summary>Nothing is left to translate when there are no letters outside of code and links.</summary>
+    /// <summary>Nothing is left to translate when there are no letters outside of them.</summary>
     public bool HasWords => Mark().Replace(Text, string.Empty).Any(char.IsLetter);
 
-    public static ProtectedText From(string text)
+    /// <param name="mentioned">The names behind an @ that mention somebody.</param>
+    public static ProtectedText From(string text, IReadOnlyCollection<string>? mentioned = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // Longest first, as the apps do, so that "Ana López" is not taken for "Ana".
+        var names = (mentioned ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).OrderByDescending(n => n.Length).Select(Regex.Escape).ToList();
+        var untouched = names.Count == 0
+            ? Untouched()
+            : new Regex($@"{Untouched()}|(?<![\p{{L}}\p{{N}}_])@(?:{string.Join('|', names)})(?![\p{{L}}\p{{N}}_])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         var parts = new List<string>();
-        return new ProtectedText(Untouched().Replace(text, match =>
+        return new ProtectedText(untouched.Replace(text, match =>
         {
             // Punctuation after a link belongs to the sentence.
-            var part = match.Value.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? match.Value.TrimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'') : match.Value;
+            var part = match.Value.StartsWith("http", StringComparison.OrdinalIgnoreCase) || match.Value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? match.Value.TrimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'') : match.Value;
             parts.Add(part);
             return string.Create(CultureInfo.InvariantCulture, $"⟦{parts.Count}⟧") + match.Value[part.Length..];
         }), parts);
@@ -55,7 +61,7 @@ public sealed partial class ProtectedText
     }
 
     // Blocks of code, code in a line, links, and marks somebody wrote themself.
-    [GeneratedRegex(@"```[\s\S]*?(?:```|\z)|`[^`\n]+`|https?://[^\s<>]+|⟦[0-9]+⟧", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    [GeneratedRegex(@"```[\s\S]*?(?:```|\z)|`[^`\n]+`|(?:https?://|mailto:)[^\s<>]+|⟦[0-9]+⟧", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Untouched();
 
     [GeneratedRegex("⟦([0-9]+)⟧", RegexOptions.CultureInvariant, 1000)]

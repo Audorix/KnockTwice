@@ -1140,6 +1140,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("archived_at_utc");
 
+                    b.Property<bool>("AutoTranslate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("auto_translate");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid")
                         .HasColumnName("conversation_id");
@@ -3736,6 +3740,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)")
                         .HasColumnName("theme");
+
+                    b.Property<string>("TranslationLanguage")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("translation_language");
 
                     b.Property<string>("UiLanguage")
                         .IsRequired()

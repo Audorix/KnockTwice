@@ -30,7 +30,7 @@ public static class PermissionCatalog
     [
         new(Permissions.InstallationRead, "installation", PermissionScopes.Installation, Implemented, "Read installation metadata and configuration with secrets masked."),
         new(Permissions.InstallationManage, "installation", PermissionScopes.Installation, Implemented, "Manage current installation settings and provider configuration."),
-        new(Permissions.MessagesTranslate, "messages", PermissionScopes.Installation, Implemented, "Translate incoming messages using the configured translation provider."),
+        new(Permissions.MessagesTranslate, "messages", PermissionScopes.Installation, Implemented, "Translate messages in personal chats with the installation's AI provider. Organizations decide for their own chats."),
         new(Permissions.DemoDataManage, "installation", PermissionScopes.Installation, Implemented, "Load or clear demo data when that feature is enabled."),
         new(Permissions.UsersRead, "installation", PermissionScopes.Installation, Implemented, "Search and view user accounts."),
         new(Permissions.UsersManage, "installation", PermissionScopes.Installation, Implemented, "Manage accounts and installation access-control assignments."),

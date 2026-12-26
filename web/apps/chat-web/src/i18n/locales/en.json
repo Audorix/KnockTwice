@@ -667,7 +667,8 @@
     "ai_key_rejected": "The AI provider did not accept the API key.",
     "ai_rate_limited": "The AI provider is receiving too many requests. Try again later.",
     "ai_response_invalid": "The answer of the AI provider could not be used.",
-    "ai_declined": "The AI provider declined to translate this text."
+    "ai_declined": "The AI provider declined to translate this text.",
+    "ai_not_allowed": "You do not have permission to translate personal chats."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1219,16 +1220,6 @@
     "discard": "Discard",
     "retry": "Retry",
     "reply": "Reply",
-    "translate": "Translate message",
-    "translateAgain": "Translate again",
-    "translationLanguage": "Translation language",
-    "translationDisclosure": "Translating sends this message to {{receiver}}. The original stays unchanged.",
-    "autoTranslateSupport": "Always translate support messages",
-    "autoTranslateSupportHint": "Visible and new incoming messages are translated to your selected language. Their text is sent to {{receiver}}.",
-    "translatedTo": "Translated to {{language}}",
-    "showOriginal": "Show original message",
-    "translating": "Translating…",
-    "translationFailed": "Not translated.",
     "edit": "Edit",
     "delete": "Delete",
     "deleted": "This message was deleted.",
@@ -2911,7 +2902,7 @@
   },
   "ai": {
     "title": "AI translation",
-    "hint": "Translates messages of this organization for people who have the permission to translate. It is off until an owner switches it on. Temporary private chats are never sent.",
+    "hint": "Once an owner switches it on, every member and guest can have messages of this organization translated, up to the monthly limit. Temporary private chats are never sent.",
     "isOff": "Off: no messages are sent to an AI provider.",
     "isOn": "On: the text of translated messages is sent to {{receiver}}.",
     "isStopped": "Paused: this month’s limit is reached.",
@@ -2952,5 +2943,28 @@
       "local": "an AI server in this installation’s own network",
       "claude": "Claude by Anthropic ({{host}})"
     }
+  },
+  "translation": {
+    "title": "Translation",
+    "action": "Translate to {{language}}",
+    "done": "Translated to {{language}}",
+    "showOriginal": "Show original",
+    "hideOriginal": "Hide original",
+    "original": "Original message",
+    "same": "This message already is in {{language}}.",
+    "working": "Translating…",
+    "failed": "Not translated.",
+    "consentTitle": "Send messages for translation?",
+    "consentText": "The text you have translated is sent to {{receiver}}. Mentioned people, code and links are left out. The original message does not change. You are not asked again for this receiver.",
+    "consentAction": "Translate",
+    "into": "Translated to",
+    "sentTo": "Text is sent to {{receiver}}.",
+    "startMenu": "Translate this chat for me",
+    "stopMenu": "Stop translating this chat",
+    "startSupport": "Always translate support messages",
+    "stop": "Stop translating",
+    "setting": "Translate messages into",
+    "sameAsDisplay": "Same as display language",
+    "settingHint": "Used wherever messages can be translated, on the web and in the app."
   }
 }

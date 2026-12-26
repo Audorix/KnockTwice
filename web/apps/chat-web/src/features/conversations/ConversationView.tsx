@@ -14,7 +14,6 @@ import type {
   PinnedMessageResponse,
   SharedFileResponse,
   UserSummary,
-  TranslationAvailability,
 } from '../../shared/api/contracts';
 import { mentionCandidates, useMentionAutocomplete } from './mentions';
 import { ExportDialog } from './ExportDialog';
@@ -52,8 +51,8 @@ import { getStatus as getDriveStatus } from '../drives/drivesApi';
 import { LinkedDocuments } from '../drives/LinkedDocuments';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
-import { receiverName } from '../organizations/aiApi';
 import { useRealtime } from '../realtime/RealtimeContext';
+import { canTranslate, languageName, MessageText, TranslationBar, useTranslations, type Translations } from './translation';
 import * as api from './conversationsApi';
 import { describeEntry, GroupDetails, messageHref } from './conversationParts';
 import { isRetryable, readLocalDraft, readOutbox, writeLocalDraft, writeOutbox } from '../../shared/localDrafts';
@@ -66,11 +65,6 @@ import { startPrivateChat } from '../private/privateChatsApi';
 const editWindowMs = 15 * 60 * 1000;
 const maxLength = 4000;
 const typingRenewMs = 3000;
-const translationLanguages = [
-  ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano'],
-  ['ro', 'Română'], ['sv', 'Svenska'], ['pl', 'Polski'],
-] as const;
-
 interface PendingMessage {
   clientMessageId: string;
   body: string;
@@ -94,24 +88,6 @@ const inMainTimeline = (entry: ConversationEntryResponse) => !entry.threadRootId
 const attachmentLink = (item: Pick<MessageAttachmentResponse, 'id'>, download: boolean) => files.attachmentUrl(item.id, download);
 
 const formatLimit = (bytes: number, language: string) => formatBytes(bytes, language);
-
-const automaticTranslationQueue: (() => Promise<void>)[] = [];
-let activeAutomaticTranslations = 0;
-function queueAutomaticTranslation(task: () => Promise<void>) {
-  automaticTranslationQueue.push(task);
-  queueAutomaticTranslationPump();
-}
-
-function queueAutomaticTranslationPump() {
-  while (activeAutomaticTranslations < 2 && automaticTranslationQueue.length > 0) {
-    const next = automaticTranslationQueue.shift()!;
-    activeAutomaticTranslations++;
-    void Promise.resolve().then(next).catch(() => undefined).finally(() => {
-      activeAutomaticTranslations--;
-      queueAutomaticTranslationPump();
-    });
-  }
-}
 
 function newClientId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -146,24 +122,6 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   const [showPins, setShowPins] = useState(false);
   // Redesign 2026-11: Messages / Shared files, and where "new messages" began when this was opened.
   const [view, setView] = useState<'messages' | 'files'>('messages');
-  // Phase 88: the organization decides whether text may go to an AI provider, and to which.
-  const mayTranslate = Boolean(user?.permissions.includes('messages.translate'));
-  const [translationSetup, setTranslationSetup] = useState<{ conversationId: string; value: TranslationAvailability } | null>(null);
-  const checkTranslation = useCallback(async () => {
-    if (!mayTranslate) return;
-    const value = await api.getTranslationAvailability(conversationId).catch(() => null);
-    setTranslationSetup(value && { conversationId, value });
-  }, [conversationId, mayTranslate]);
-  useEffect(() => void checkTranslation(), [checkTranslation]);
-  const translationState = mayTranslate && translationSetup?.conversationId === conversationId ? translationSetup.value : null;
-  const canUseTranslation = translationState?.available === true;
-  const translationReceiver = translationState?.receiver ? receiverName(translationState.receiver, t) : '';
-  const [translationTarget, setTranslationTarget] = useState(() => {
-    try { return localStorage.getItem('chatx.translation.targetLanguage') ?? 'en'; } catch { return 'en'; }
-  });
-  const [autoTranslateSupport, setAutoTranslateSupport] = useState(() => {
-    try { return localStorage.getItem('chatx.translation.autoSupport') === 'true'; } catch { return false; }
-  });
   const firstUnread = useRef<number | null>(null);
   if (detail && firstUnread.current === null) {
     firstUnread.current = detail.conversation.lastSequence > detail.conversation.lastReadSequence ? detail.conversation.lastReadSequence + 1 : Number.POSITIVE_INFINITY;
@@ -614,6 +572,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   };
 
   const [confirm, confirmDialog] = useConfirm();
+  const translations = useTranslations(conversationId, detail?.conversation.type === 'website', setError);
   const act = async (action: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -890,6 +849,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   return (
     <section className="cx-card cx-conversation-view" aria-labelledby="conversation-title">
       {confirmDialog}
+      {translations.dialog}
       {showExports && <ExportDialog conversationId={conversationId} onClose={() => setShowExports(false)} />}
       {showDeleted && deletedMessages && (
         <DeletedMessagesDialog
@@ -982,6 +942,8 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
             archived={!!c.personallyArchived}
             deletedCount={deletedMessages?.items.length ?? 0}
             onShowDeleted={() => setShowDeleted(true)}
+            translated={translations.automatic}
+            onToggleTranslated={!isWebsite && (translations.available || translations.automatic) ? () => translations.setAutomatic(!translations.automatic) : undefined}
             onExport={canExport ? () => setShowExports(true) : undefined}
             isChannel={isChannel}
             onToggleArchived={isWebsite ? undefined : () => void setArchived(!c.personallyArchived)}
@@ -1041,42 +1003,8 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
             </option>
           ))}
         </select>
-        {canUseTranslation && view === 'messages' && (
-          <div className="cx-translation-preference">
-            <label className="cx-translation-target">
-              <span className="visually-hidden">{t('messages.translationLanguage')}</span>
-              <select
-                className="form-select form-select-sm"
-                aria-label={t('messages.translationLanguage')}
-                value={translationTarget}
-                onChange={(event) => {
-                  const language = event.target.value;
-                  setTranslationTarget(language);
-                  try { localStorage.setItem('chatx.translation.targetLanguage', language); } catch { /* preference remains available for this view */ }
-                }}
-              >
-                {translationLanguages.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </select>
-            </label>
-            {isWebsite && (
-              <label className="cx-auto-translate-control">
-                <input
-                  type="checkbox"
-                  className="form-check-input"
-                  checked={autoTranslateSupport}
-                  onChange={(event) => {
-                    const enabled = event.target.checked;
-                    setAutoTranslateSupport(enabled);
-                    try { localStorage.setItem('chatx.translation.autoSupport', String(enabled)); } catch { /* preference remains available for support */ }
-                  }}
-                />
-                <span><strong>{t('messages.autoTranslateSupport')}</strong><small>{t('messages.autoTranslateSupportHint', { receiver: translationReceiver })}</small></span>
-              </label>
-            )}
-          </div>
-        )}
       </div>
-      {translationState?.reason === 'ai_limit_reached' && view === 'messages' && <p className="cx-meta">{t('errors.ai_limit_reached')}</p>}
+      {view === 'messages' && <TranslationBar translations={translations} isWebsite={isWebsite} />}
       {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
       {fileNotice && <FormAlert tone="info">{fileNotice}</FormAlert>}
       {notice && (
@@ -1134,18 +1062,13 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
               )}
             {entry.kind === 'message' ? (
               <MessageItem
-                conversationId={c.id}
                 entry={entry}
                 mine={entry.actor?.id === me}
                 showAuthor={isGroup || isWebsite || isChannel}
                 receipt={entry.actor?.id === me && !entry.deletedAtUtc ? receipt(entry) : null}
                 canEdit={entry.actor?.id === me && !entry.deletedAtUtc && Date.now() - Date.parse(entry.createdAtUtc) < editWindowMs}
                 canDelete={!entry.deletedAtUtc && (entry.actor?.id === me || canModerate)}
-                canTranslate={!entry.deletedAtUtc && entry.actor?.id !== me && canUseTranslation}
-                autoTranslate={isWebsite && autoTranslateSupport && canUseTranslation && entry.actor?.id !== me && !entry.deletedAtUtc}
-                translationTarget={translationTarget}
-                translationReceiver={translationReceiver}
-                onTranslationFailed={checkTranslation}
+                translations={translations}
                 language={i18n.language}
                 me={me}
                 names={names}
@@ -1387,6 +1310,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
           language={i18n.language}
           onClose={() => setThreadRoot(null)}
           onReaction={toggleReaction}
+          translations={translations}
           onRead={threadRead}
         />
       )}
@@ -1441,7 +1365,10 @@ function ParticipantStack({ participants }: { participants: UserSummary[] }) {
  * The conversation's "…" menu: pin or unpin it in your list, and start a private chat. A private
  * chat is always between two people, so in a group or channel it first asks with whom.
  */
-function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, onExport, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
+function ConversationMenu({ translated, onToggleTranslated, pinned, onTogglePin, deletedCount, onShowDeleted, onExport, archived, isChannel, onToggleArchived, privateWith, onStartPrivate }: {
+  /** Phase 89: this person has the chat translated; left out where that is not possible. */
+  translated: boolean;
+  onToggleTranslated: (() => void) | undefined;
   pinned: boolean;
   onTogglePin: () => void;
   /** Messages this person deleted and can still restore (Phase 78). */
@@ -1484,6 +1411,12 @@ function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, on
             <NavIcon name="pin" size={18} />
             {t(pinned ? 'conversations.unpin' : 'conversations.pin')}
           </button>
+          {onToggleTranslated && (
+            <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onToggleTranslated(); }}>
+              <NavIcon name="globe" size={18} />
+              {t(translated ? 'translation.stopMenu' : 'translation.startMenu')}
+            </button>
+          )}
           {onToggleArchived && (
             <button type="button" role="menuitem" className="cx-menu-item" onClick={() => { setOpen(false); onToggleArchived(); }}>
               <NavIcon name="archive" size={18} />
@@ -1532,18 +1465,13 @@ function ConversationMenu({ pinned, onTogglePin, deletedCount, onShowDeleted, on
 }
 
 function MessageItem({
-  conversationId,
   entry,
   mine,
   showAuthor,
   receipt,
   canEdit,
   canDelete,
-  canTranslate,
-  autoTranslate,
-  translationTarget,
-  translationReceiver,
-  onTranslationFailed,
+  translations,
   language,
   me,
   names,
@@ -1559,7 +1487,6 @@ function MessageItem({
   onEdit,
   onDelete,
 }: {
-  conversationId: string;
   tools: MessageTools;
   highlighted: boolean;
   /** Set on a message this person deleted and can still restore (Phase 78). */
@@ -1572,12 +1499,7 @@ function MessageItem({
   receipt: string | null;
   canEdit: boolean;
   canDelete: boolean;
-  canTranslate: boolean;
-  autoTranslate: boolean;
-  translationTarget: string;
-  translationReceiver: string;
-  /** The reason may concern every message: look again whether translating is possible. */
-  onTranslationFailed: () => void;
+  translations: Translations;
   language: string;
   me: string;
   names: Map<string, string>;
@@ -1590,76 +1512,9 @@ function MessageItem({
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
-  const [translation, setTranslation] = useState<{ language: string; text: string; sourceBody: string } | null>(null);
-  const [translationBusy, setTranslationBusy] = useState(false);
-  const [translationError, setTranslationError] = useState<unknown>(null);
-  const automaticRequest = useRef<string | null>(null);
-  const desiredAutomaticRequest = useRef<string | null>(null);
-  const automaticEnabled = useRef(autoTranslate);
-  automaticEnabled.current = autoTranslate;
-  const messageElement = useRef<HTMLLIElement>(null);
-  const [autoVisible, setAutoVisible] = useState(false);
-  useEffect(() => {
-    automaticEnabled.current = autoTranslate;
-    return () => {
-      automaticEnabled.current = false;
-      desiredAutomaticRequest.current = null;
-    };
-  }, [autoTranslate]);
-  const translate = useCallback(async () => {
-    setTranslationBusy(true);
-    setTranslationError(null);
-    try {
-      const result = await api.translateMessage(conversationId, entry.id, translationTarget);
-      setTranslation({ language: result.targetLanguage, text: result.translation, sourceBody: entry.body ?? '' });
-    } catch (reason) {
-      setTranslationError(reason);
-      onTranslationFailed();
-    } finally {
-      setTranslationBusy(false);
-    }
-  }, [conversationId, entry.body, entry.id, onTranslationFailed, translationTarget]);
-  useEffect(() => {
-    if (!autoTranslate) {
-      setAutoVisible(false);
-      automaticRequest.current = null;
-      desiredAutomaticRequest.current = null;
-      return;
-    }
-    const element = messageElement.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setAutoVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver((observed) => {
-      if (observed.some(item => item.isIntersecting)) {
-        setAutoVisible(true);
-        observer.disconnect();
-      }
-    }, { root: element.closest('.cx-timeline'), threshold: 0.1 });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [autoTranslate, entry.id]);
-  useEffect(() => {
-    if (!autoTranslate || !autoVisible || !canTranslate || entry.deletedAtUtc || !entry.body) {
-      if (!autoTranslate) {
-        automaticRequest.current = null;
-        desiredAutomaticRequest.current = null;
-      }
-      return;
-    }
-    const requestKey = `${entry.id}:${entry.editedAtUtc ?? ''}:${translationTarget}:${entry.body}`;
-    if (automaticRequest.current === requestKey || (translation?.language === translationTarget && translation.sourceBody === entry.body)) return;
-    automaticRequest.current = requestKey;
-    desiredAutomaticRequest.current = requestKey;
-    setTranslationError(null);
-    queueAutomaticTranslation(() => desiredAutomaticRequest.current === requestKey && automaticEnabled.current ? translate() : Promise.resolve());
-  }, [autoTranslate, autoVisible, canTranslate, entry.body, entry.deletedAtUtc, entry.editedAtUtc, entry.id, translate, translation, translationTarget]);
-  const visibleTranslation = translation?.language === translationTarget && translation.sourceBody === (entry.body ?? '') ? translation.text : null;
   const deleted = Boolean(entry.deletedAtUtc);
   return (
-    <li ref={messageElement} id={`msg-${entry.id}`} className={`cx-message${mine ? ' is-mine' : ''}${deleted ? ' is-deleted' : ''}${highlighted ? ' is-highlighted' : ''}`}>
+    <li id={`msg-${entry.id}`} className={`cx-message${mine ? ' is-mine' : ''}${deleted ? ' is-deleted' : ''}${highlighted ? ' is-highlighted' : ''}`}>
       {!mine && entry.actor && <Avatar user={entry.actor} size="sm" />}
       <div className="cx-message-stack">
         <div className="cx-message-head">
@@ -1703,14 +1558,7 @@ function MessageItem({
             </p>
           ) : (
             <>
-              {entry.body && <RichText className="cx-message-body" text={entry.body} mentions={mentionsOf(entry, names, me)} />}
-              {visibleTranslation && (
-                <div className="cx-message-translation">
-                  <span className="cx-message-translation-label"><NavIcon name="globe" size={14} />{t('messages.translatedTo', { language: translationTarget })}</span>
-                  <RichText className="cx-message-body" text={visibleTranslation} />
-                  <details><summary>{t('messages.showOriginal')}</summary><RichText className="cx-message-body" text={entry.body ?? ''} mentions={mentionsOf(entry, names, me)} /></details>
-                </div>
-              )}
+              {entry.body && <MessageText entry={entry} me={me} mentions={mentionsOf(entry, names, me)} translations={translations} />}
               <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
               <LinkedDocuments items={entry.documents} onSaveCopy={mine ? onSaveCopy : undefined} />
             </>
@@ -1729,19 +1577,14 @@ function MessageItem({
         // Shown on hover and keyboard focus (always on touch screens); the buttons keep their words as names.
         <div className="cx-message-tools" role="toolbar" aria-label={t('messages.actions')}>
           <ToolButton icon="reply" label={t('messages.reply')} onClick={onReply} />
-          {canTranslate && <ToolButton icon="globe" label={visibleTranslation ? t('messages.translateAgain') : t('messages.translate')} disabled={translationBusy} onClick={() => void translate()} />}
+          {canTranslate(entry, me, translations) && !translations.find(entry)?.text && (
+            <ToolButton icon="globe" label={t('translation.action', { language: languageName(translations.language) })} onClick={() => translations.translate(entry)} />
+          )}
           {canReact && <ReactionPicker compact onPick={(emoji) => onReact(emoji, true)} />}
           {onOpenThread && !entry.threadRootId && <ToolButton icon="thread" label={t('messages.replyInThread')} onClick={onOpenThread} />}
           {canEdit && <ToolButton icon="edit" label={t('messages.edit')} onClick={onEdit} />}
           {canDelete && <ToolButton icon="trash" label={t('messages.delete')} danger onClick={onDelete} />}
           <MessageMenu compact entry={entry} tools={tools} />
-        </div>
-      )}
-      {canTranslate && (
-        <div className="cx-message-translation-controls">
-          <span className="cx-meta">{t('messages.translationDisclosure', { receiver: translationReceiver })}</span>
-          {translationBusy && <span className="cx-meta">{t('messages.translating')}</span>}
-          {translationError !== null && <span className="cx-meta text-danger">{t('messages.translationFailed')} {errorMessage(translationError, t)}</span>}
         </div>
       )}
     </li>

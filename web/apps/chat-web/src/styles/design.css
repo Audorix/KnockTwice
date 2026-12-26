@@ -1003,34 +1003,69 @@ h3,
   box-shadow: var(--cx-shadow-pop);
 }
 
-.cx-message-translation {
-  margin: 0.65rem 0 0;
-  padding: 0.5rem 0.65rem;
-  border-inline-start: 2px solid var(--cx-accent);
-  background: color-mix(in srgb, var(--cx-accent) 7%, transparent);
-  border-radius: 0.25rem;
+/* Phase 89: a translated message, and its original when somebody wants to see it. */
+.cx-translated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+  margin: 0.25rem 0 0;
 }
 
-.cx-message-translation-label {
+.cx-translated .btn-link {
+  font-size: inherit;
+}
+
+.cx-original {
+  margin-top: 0.4rem;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid var(--cx-accent);
+  color: var(--cx-text-muted);
+}
+
+.cx-translation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding: 0.35rem 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+  .cx-translation-bar {
+    padding-inline: 0.75rem;
+  }
+
+  .cx-translation-language {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cx-translation-language .form-select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .cx-translation-language span {
+    white-space: nowrap;
+  }
+
+  /* Who receives the text goes below, so the language and the button share a row. */
+  .cx-translation-bar > .cx-meta {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+.cx-translation-language {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  color: var(--cx-text-muted);
-  font-size: 0.75rem;
-}
-
-.cx-message-translation details {
-  margin-top: 0.35rem;
-  color: var(--cx-text-muted);
+  gap: 0.5rem;
   font-size: 0.8rem;
 }
 
-.cx-message-translation-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0 0.25rem 0.25rem 2rem;
-  width: min(13rem, 75%);
+.cx-translation-language .form-select {
+  width: auto;
 }
 
 .cx-message.is-mine .cx-message-tools .cx-reaction-menu {
@@ -1408,69 +1443,12 @@ h3,
   width: auto;
 }
 
-.cx-translation-preference {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  min-width: 0;
-  margin-left: auto;
-}
-
-.cx-translation-target select {
-  width: auto;
-  min-width: 8rem;
-}
-
-.cx-auto-translate-control {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 24rem;
-  cursor: pointer;
-}
-
-.cx-auto-translate-control .form-check-input {
-  flex: none;
-  margin: 0;
-}
-
-.cx-auto-translate-control span {
-  display: grid;
-  gap: 0.1rem;
-}
-
-.cx-auto-translate-control strong {
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.cx-auto-translate-control small {
-  color: var(--cx-text-muted);
-  font-size: 0.7rem;
-  line-height: 1.25;
-}
-
 @media (max-width: 767.98px) {
   .cx-chat-tabs {
     flex-wrap: wrap;
     justify-content: flex-start;
     row-gap: 0.65rem;
     padding-block: 0.5rem;
-  }
-
-  .cx-translation-preference {
-    flex: 1 1 100%;
-    align-items: flex-start;
-    justify-content: flex-start;
-    flex-direction: column;
-    max-width: none;
-    margin-left: 0;
-  }
-
-  .cx-auto-translate-control {
-    flex: 1 1 100%;
-    max-width: none;
   }
 }
 

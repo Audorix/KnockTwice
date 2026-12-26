@@ -1,9 +1,10 @@
 import { Redirect, Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CopyrightNotice, ErrorText, Field, LinkButton, PrimaryButton } from '@/components';
 import { knockTwice } from '@/api/knockTwice';
-import { errorText, t } from '@/i18n';
+import { errorText, languageName, t, translationLanguages, webText } from '@/i18n';
 import { disablePush, enablePush, phoneTimeZone, quietTime } from '@/push';
 import { useSession } from '@/session';
 import { usePalette } from '@/theme';
@@ -19,14 +20,16 @@ export default function SettingsScreen() {
   const [quietOn, setQuietOn] = useState(quiet?.enabled ?? false);
   const [from, setFrom] = useState(quiet?.start ?? '22:00');
   const [to, setTo] = useState(quiet?.end ?? '07:00');
-  const [busy, setBusy] = useState<'push' | 'quiet' | 'previews' | null>(null);
+  const [busy, setBusy] = useState<'push' | 'quiet' | 'previews' | 'language' | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const insets = useSafeAreaInsets();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!user || !api || !server) return <Redirect href="/" />;
   const host = server.replace(/^https?:\/\//, '');
 
-  async function run(kind: 'push' | 'quiet' | 'previews', action: () => Promise<void>) {
+  async function run(kind: 'push' | 'quiet' | 'previews' | 'language', action: () => Promise<void>) {
     setBusy(kind);
     setError(null);
     setSaved(false);
@@ -114,6 +117,44 @@ export default function SettingsScreen() {
       <PrimaryButton title={t.save} busy={busy === 'quiet'} onPress={() => saveQuiet(quietOn)} />
       {saved && <Text style={{ color: palette.text }}>{t.saved}</Text>}
       {error && <ErrorText>{error}</ErrorText>}
+
+      {/* Servers before Phase 89 do not know this setting. */}
+      {user.preferences.translationLanguage !== undefined && (
+        <>
+          <Text style={section}>{webText('title')}</Text>
+          <Pressable accessibilityRole="button" disabled={busy === 'language'} onPress={() => setChoosing(true)} style={row}>
+            <Text style={{ color: palette.text, fontSize: 16, flex: 1 }}>{webText('setting')}</Text>
+            <Text style={{ color: palette.primary, fontWeight: '600' }}>
+              {user.preferences.translationLanguage ? languageName(user.preferences.translationLanguage) : webText('sameAsDisplay')}
+            </Text>
+          </Pressable>
+          <Text style={help}>{webText('settingHint')}</Text>
+          <Modal visible={choosing} animationType="slide" onRequestClose={() => setChoosing(false)}>
+            <View style={{ flex: 1, backgroundColor: palette.bg, paddingTop: insets.top }}>
+              <LinkButton title={t.cancel} onPress={() => setChoosing(false)} />
+              <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}>
+                {[['display', webText('sameAsDisplay')] as const, ...translationLanguages].map(([code, name]) => {
+                  const selected = code === (user.preferences.translationLanguage ?? 'display');
+                  return (
+                    <Pressable
+                      key={code}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                      onPress={() => {
+                        setChoosing(false);
+                        void run('language', async () => setUser(await knockTwice.savePreferences(api, { translationLanguage: code })));
+                      }}
+                      style={{ paddingVertical: 14, paddingHorizontal: 20 }}
+                    >
+                      <Text style={{ color: selected ? palette.primary : palette.text, fontSize: 16, fontWeight: selected ? '700' : '400' }}>{name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </Modal>
+        </>
+      )}
 
       <Text style={section}>{t.account}</Text>
       <Text style={{ color: palette.text }}>{t.signedInAs(user.displayName, host)}</Text>

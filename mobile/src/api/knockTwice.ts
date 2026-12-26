@@ -16,6 +16,7 @@ import type {
   ReactionResponse,
   SearchResponse,
   ThreadResponse,
+  TranslationAvailability,
 } from '@contracts';
 import { ApiError, type ApiClient } from './client';
 
@@ -116,6 +117,16 @@ export const knockTwice = {
   setFilePinned: (api: ApiClient, conversationId: string, attachmentId: string, pinned: boolean) =>
     api.send('PUT', `${conversation(conversationId)}/files/${encodeURIComponent(attachmentId)}/pin`, { pinned }),
 
+  // Translation (Phases 88 and 89).
+  translation: async (api: ApiClient, conversationId: string) => (await api.get<TranslationAvailability>(`${conversation(conversationId)}/translation`)) ?? null,
+
+  /** For this person only, on all their devices. */
+  setAutomaticTranslation: async (api: ApiClient, conversationId: string, automatic: boolean) =>
+    (await api.send<TranslationAvailability>('PUT', `${conversation(conversationId)}/translation`, { automatic }))!,
+
+  translate: async (api: ApiClient, conversationId: string, messageId: string, targetLanguage: string) =>
+    (await api.send<{ translation: string }>('POST', `${message(conversationId, messageId)}/translate`, { targetLanguage }))!.translation,
+
   // Drafts (Phase 20): one per conversation and thread, shared by every device.
   drafts: async (api: ApiClient) => (await api.get<DraftResponse[]>('/api/v1/drafts')) ?? [],
 
@@ -146,8 +157,8 @@ export const knockTwice = {
 
   unregisterDevice: (api: ApiClient, platform: 'android' | 'ios', token: string) => api.send('POST', '/api/v1/notifications/devices/remove', { platform, token }),
 
-  /** Quiet hours and previews (Phases 15 and 66); returns the updated user. */
-  savePreferences: async (api: ApiClient, change: { quietHours?: QuietHours; notificationPreviews?: boolean }) =>
+  /** Quiet hours, previews and the reading language (Phases 15, 66 and 89); returns the updated user. */
+  savePreferences: async (api: ApiClient, change: { quietHours?: QuietHours; notificationPreviews?: boolean; translationLanguage?: string }) =>
     (await api.send<CurrentUserResponse>('PUT', '/api/v1/users/me/preferences', change))!,
 
   /** Marks what you were sent, up to the sequence, as answered without a reply. */

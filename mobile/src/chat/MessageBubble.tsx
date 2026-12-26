@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import type { ConversationEntryResponse, LinkedDocumentResponse, MessageAttachmentResponse } from '@contracts';
 import { formatSize, isImage } from '@/files';
-import { describeEntry, formatTime, t } from '@/i18n';
+import { describeEntry, errorText, formatTime, languageName, t, webText } from '@/i18n';
 import { usePalette } from '@/theme';
 import { hasReacted } from './rules';
+import type { Translated } from './translator';
 
 export interface BubbleActions {
   /** Full URL of a file's content (images load with the cookie session). */
@@ -11,6 +13,8 @@ export interface BubbleActions {
   openFile: (file: MessageAttachmentResponse) => void;
   toggleReaction: (entry: ConversationEntryResponse, emoji: string) => void;
   showActions: (entry: ConversationEntryResponse) => void;
+  /** Phase 89: the message in the reader's language, once there is one. */
+  translation?: (entry: ConversationEntryResponse) => Translated | undefined;
   /** Absent inside a thread. */
   openThread?: (entry: ConversationEntryResponse) => void;
   /** For event lines ("started the conversation" reads differently in a direct chat). */
@@ -62,11 +66,7 @@ export function MessageBubble({
         {deleted ? (
           <Text style={{ color: palette.muted, fontStyle: 'italic' }}>{t.deleted}</Text>
         ) : (
-          !!entry.body && (
-            <Text style={{ color: palette.text, fontSize: 16 }} selectable>
-              {entry.body}
-            </Text>
-          )
+          !!entry.body && <MessageText body={entry.body} translation={actions.translation?.(entry)} />
         )}
         {files.map((file) => (
           <FileItem key={file.id} file={file} url={actions.contentUrl(file.id)} onOpen={() => actions.openFile(file)} />
@@ -109,6 +109,49 @@ export function MessageBubble({
         </Pressable>
       )}
     </View>
+  );
+}
+
+/** A message's text: as written, or translated with the original one tap away. */
+function MessageText({ body, translation }: { body: string; translation: Translated | undefined }) {
+  const palette = usePalette();
+  const [showOriginal, setShowOriginal] = useState(false);
+  const small = { color: palette.muted, fontSize: 12 };
+  const text = (value: string) => (
+    <Text style={{ color: palette.text, fontSize: 16 }} selectable>
+      {value}
+    </Text>
+  );
+  const same = translation?.text?.trim() === body.trim();
+  if (!translation?.text || same) {
+    return (
+      <>
+        {text(body)}
+        {translation && !translation.automatic && same && <Text style={small}>{webText('same', { language: languageName(translation.language) })}</Text>}
+        {translation && !translation.automatic && translation.text === undefined && translation.error === undefined && <Text style={small}>{webText('working')}</Text>}
+        {translation?.error !== undefined && (
+          <Text accessibilityRole="alert" style={{ color: palette.danger, fontSize: 12 }}>
+            {webText('failed')} {errorText(translation.error)}
+          </Text>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      {text(translation.text)}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+        <Text style={small}>🌐 {webText('done', { language: languageName(translation.language) })}</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showOriginal }} hitSlop={8} onPress={() => setShowOriginal((shown) => !shown)}>
+          <Text style={{ color: palette.primary, fontSize: 12, fontWeight: '600' }}>{webText(showOriginal ? 'hideOriginal' : 'showOriginal')}</Text>
+        </Pressable>
+      </View>
+      {showOriginal && (
+        <View accessibilityLabel={webText('original')} style={{ borderStartWidth: 2, borderColor: palette.primary, paddingStart: 8 }}>
+          {text(body)}
+        </View>
+      )}
+    </>
   );
 }
 

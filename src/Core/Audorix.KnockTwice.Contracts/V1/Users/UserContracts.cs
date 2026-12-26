@@ -54,9 +54,10 @@ public sealed record ProfileLinkRequest(string? Platform, string? Url, string? V
 /// <param name="ShareEmailWithContacts">Contacts see the email address in your profile drawer (off by default).</param>
 /// <param name="QuietHours">Phase 66: when push and desktop notifications stay silent and unread-message emails wait.</param>
 /// <param name="SupportAssignmentAlerts">Phase 66: a separate alert when a support case is assigned to you.</param>
+/// <param name="TranslationLanguage">Phase 89: the language messages are translated into; null is the display language.</param>
 public sealed record UserPreferencesResponse(
     string UiLanguage, string Theme = "system", bool DesktopNotifications = false, bool NotificationPreviews = true, string EmailNotifications = "batched",
-    bool ShareEmailWithContacts = false, QuietHoursResponse? QuietHours = null, bool SupportAssignmentAlerts = true);
+    bool ShareEmailWithContacts = false, QuietHoursResponse? QuietHours = null, bool SupportAssignmentAlerts = true, string? TranslationLanguage = null);
 
 /// <param name="Start">Local time <c>HH:mm</c>; a period that ends before it starts runs past midnight.</param>
 /// <param name="TimeZone">IANA time zone id, for example <c>Europe/Madrid</c>.</param>
@@ -71,8 +72,9 @@ public sealed record QuietHoursRequest(bool Enabled, string? Start, string? End,
 public sealed record UpdateProfileRequest(string? DisplayName, string? Handle = null);
 
 /// <summary>Null fields are left unchanged.</summary>
+/// <param name="TranslationLanguage">A listed language, or <c>display</c> to follow the display language.</param>
 public sealed record UpdatePreferencesRequest(
     string? UiLanguage, string? Theme = null, bool? DesktopNotifications = null, bool? NotificationPreviews = null, string? EmailNotifications = null,
-    bool? ShareEmailWithContacts = null, QuietHoursRequest? QuietHours = null, bool? SupportAssignmentAlerts = null);
+    bool? ShareEmailWithContacts = null, QuietHoursRequest? QuietHours = null, bool? SupportAssignmentAlerts = null, string? TranslationLanguage = null);
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);

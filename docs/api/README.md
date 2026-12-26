@@ -133,8 +133,9 @@ administrators connect Zendesk at `/api/v1/organizations/{id}/ticket-system`. Se
 operator commands only. See the [Phase 87 record](../releases/phase-87-recovery-tools.md).
 
 Owners choose an organization's AI provider for translation at `/api/v1/organizations/{id}/ai/translation` (Phase 88).
-`GET /api/v1/conversations/{id}/translation` says whether messages can be translated and who receives their text. See the
-[Phase 88 record](../releases/phase-88-ai-providers.md).
+`GET /api/v1/conversations/{id}/translation` says whether messages can be translated, who receives their text, and
+whether the caller has the chat translated automatically; `PUT` with `{ automatic }` changes that (Phase 89). See the
+[Phase 88](../releases/phase-88-ai-providers.md) and [Phase 89](../releases/phase-89-translation-across-apps.md) records.
 
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
@@ -387,13 +388,14 @@ inbox; responders see the conversations they take part in.
 
 ## Message translation
 
-- Users granted `messages.translate` through the installation group-to-role access model may request
+- Everyone who can read a chat of an organization with AI switched on may request, and in personal chats users
+  granted `messages.translate`,
   `POST /api/v1/conversations/{conversationId}/messages/{messageId}/translate` with
   `{ targetLanguage: "en" }`. The response is `{ translation, targetLanguage }`; the original message
   is not changed. The translation is saved until the message is edited or deleted. The caller must already be able to read the message.
-- The web client also offers authorized support agents an opt-in browser preference that requests
-  translations for support messages as they become visible. It uses the same endpoint and permission
-  check; translation remains off by default.
+  Only listed languages are accepted; the caller's own is `preferences.translationLanguage`, or else `uiLanguage`.
+- Automatic translation is off by default. Clients request the messages that become visible, with the same endpoint
+  and checks. For support cases it is a preference in the browser.
 - Administrators with `providers.read` can list named provider profiles at
   `GET /api/v1/admin/providers/ai/translation`. With `providers.manage`, they can create a profile
   (`POST`), update one (`PUT /{profileId}`), test one (`POST /{profileId}/test`), select the active

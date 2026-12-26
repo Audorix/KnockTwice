@@ -844,6 +844,23 @@ See the [Phase 88 record](releases/phase-88-ai-providers.md).
 
 **Consequences:** Organizations that used translation have to switch it on after the upgrade. The permission `messages.translate` is still given by the installation's administrators. The Anthropic package is a new dependency.
 
+## ADR-053: Translation for each reader
+
+**Status:** Accepted (Phase 89, 2026-12-26)
+
+**Context:** Translation worked message by message, on the web only, for people with a permission from the installation. Phase 89 brings it to threads and the mobile app, for reading whole chats.
+
+**Decision:**
+
+- *Each reader decides, chat by chat.* Automatic translation belongs to the person's participation in the conversation and is off at first. Nobody's choice changes what others see.
+- *The apps ask for what is on the screen.* The server does not translate messages when they are sent. That would pay for text nobody reads.
+- *In an organization that switched AI on, everyone who can read the chat may translate.* The owner decides and pays, and has a limit. Personal chats still need `messages.translate`, because the installation pays there.
+- *One reading language per account,* the display language unless changed. The list is fixed: every additional language is another paid request for the same message, and any member can now ask.
+- *The translation comes first, clearly marked, and the original stays one click away.*
+- *Mentions are kept out like code and links,* so that names are neither sent nor translated.
+
+**Consequences:** More people can use an organization's limit after the upgrade. Consent to a receiver is kept on each device, so it is asked again on a new one. Support cases keep their earlier switch until Phase 90.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

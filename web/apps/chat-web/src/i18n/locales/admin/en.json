@@ -491,7 +491,7 @@
         "scanning": "Check uploaded files for malware before anyone can download them.",
         "search": "Where messages are indexed for search.",
         "queue": "The database is the active provider today. Redis settings can be validated and saved here; Redis routing activates when its worker is installed.",
-        "ai": "Configure an OpenAI-compatible or Ollama provider. A user with the translate permission must request translation before message text is sent to this provider. Original messages remain unchanged."
+        "ai": "Configure Claude, an OpenAI-compatible provider or Ollama. It translates personal chats for people with the translate permission, and chats of organizations if you offer it to them. The text of a message is sent when someone has it translated. Original messages remain unchanged."
       },
       "sections": {
         "Smtp": "SMTP connection",

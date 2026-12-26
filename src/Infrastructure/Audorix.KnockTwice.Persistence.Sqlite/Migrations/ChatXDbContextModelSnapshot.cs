@@ -1135,6 +1135,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("archived_at_utc");
 
+                    b.Property<bool>("AutoTranslate")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("auto_translate");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("TEXT")
                         .HasColumnName("conversation_id");
@@ -3731,6 +3735,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("TEXT")
                         .HasColumnName("theme");
+
+                    b.Property<string>("TranslationLanguage")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("translation_language");
 
                     b.Property<string>("UiLanguage")
                         .IsRequired()

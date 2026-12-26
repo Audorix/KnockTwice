@@ -491,7 +491,7 @@
         "scanning": "Analice los archivos subidos antes de que alguien pueda descargarlos.",
         "search": "Dónde se indexan los mensajes para la búsqueda.",
         "queue": "La base de datos es el proveedor activo actualmente. Aquí se pueden validar y guardar los ajustes de Redis; el enrutamiento con Redis se activará cuando se instale su trabajador.",
-        "ai": "Configure un proveedor compatible con OpenAI u Ollama. Un usuario con permiso de traducción debe solicitarla antes de enviar el texto al proveedor. Los mensajes originales no se modifican."
+        "ai": "Configure Claude, un proveedor compatible con OpenAI u Ollama. Traduce los chats personales de quienes tengan permiso para traducir, y los de las organizaciones si se lo ofrece. El texto de un mensaje se envía cuando alguien lo hace traducir. Los mensajes originales no cambian."
       },
       "sections": {
         "Smtp": "Conexión SMTP",

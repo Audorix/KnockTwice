@@ -13,7 +13,7 @@ import * as api from './conversationsApi';
 import { useMentionAutocomplete, type MentionCandidate } from './mentions';
 import { useFormatting } from './formatting';
 import * as planning from '../planning/planningApi';
-import { RichText } from '../../shared/richText';
+import { canTranslate, languageName, MessageText, type Translations } from './translation';
 import { ToolButton } from '../../shared/components/ToolButton';
 
 /** Phase 16: emoji reactions and threads (ADR-030). */
@@ -209,6 +209,7 @@ export function ThreadPanel({
   onClose,
   onReaction,
   onRead,
+  translations,
 }: {
   conversationId: string;
   rootId: string;
@@ -222,6 +223,7 @@ export function ThreadPanel({
   onClose: () => void;
   onReaction: (messageId: string, emoji: string, reacted: boolean) => Promise<void>;
   onRead: () => void;
+  translations: Translations;
 }) {
   const { t } = useTranslation();
   const [root, setRoot] = useState<ConversationEntryResponse | null>(null);
@@ -423,18 +425,19 @@ export function ThreadPanel({
           ) : (
             <>
               {entry.body && (
-                <RichText
-                  className="cx-message-body"
-                  text={entry.body}
-                  {...(entry.mentions
-                    ? {
-                        mentions: {
+                <MessageText
+                  entry={entry}
+                  me={me}
+                  translations={translations}
+                  mentions={
+                    entry.mentions
+                      ? {
                           names: entry.mentions.userIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n)),
                           everyone: entry.mentions.everyone,
                           here: entry.mentions.here,
-                        },
-                      }
-                    : {})}
+                        }
+                      : undefined
+                  }
                 />
               )}
               <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
@@ -447,10 +450,15 @@ export function ThreadPanel({
                 } : undefined}
               />
               <ReactionBar entry={entry} me={me} names={names} canReact={canReact} onToggle={(emoji, reacted) => void react(entry.id, emoji, reacted)} />
-              {canReact && (
+              {(canReact || canTranslate(entry, me, translations)) && (
                 <div className="cx-message-meta">
                   <span className="cx-message-actions">
-                    <ReactionPicker onPick={(emoji) => void react(entry.id, emoji, true)} />
+                    {canReact && <ReactionPicker onPick={(emoji) => void react(entry.id, emoji, true)} />}
+                    {canTranslate(entry, me, translations) && !translations.find(entry)?.text && (
+                      <button type="button" className="btn btn-sm btn-link p-0" onClick={() => translations.translate(entry)}>
+                        {t('translation.action', { language: languageName(translations.language) })}
+                      </button>
+                    )}
                   </span>
                 </div>
               )}

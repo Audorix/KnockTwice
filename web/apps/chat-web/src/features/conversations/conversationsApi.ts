@@ -201,6 +201,11 @@ export async function getTranslationAvailability(conversationId: string): Promis
   return (await getJson<TranslationAvailability>(`${base(conversationId)}/translation`)).body!;
 }
 
+/** Phase 89: for the caller only, on all their devices. */
+export async function setAutomaticTranslation(conversationId: string, automatic: boolean): Promise<TranslationAvailability> {
+  return (await sendJson<TranslationAvailability>('PUT', `${base(conversationId)}/translation`, { automatic }))!;
+}
+
 export async function translateMessage(conversationId: string, messageId: string, targetLanguage: string): Promise<{ translation: string; targetLanguage: string }> {
   return (await sendJson<{ translation: string; targetLanguage: string }>('POST', `${messageUrl(conversationId, messageId)}/translate`, { targetLanguage }))!;
 }
