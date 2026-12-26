@@ -12,19 +12,18 @@ Knock Twice by Audorix is a self-hosted messaging platform for team conversation
 | **4** | [Partner collaboration and data control](#release-4-partner-collaboration-and-data-control) | Work with external partners, connect company drives and business systems, and move or recover conversation data. |
 | **5** | [AI for conversations and business teams](#release-5-ai-for-conversations-and-business-teams) | Translate messages, turn recordings into searchable notes, and give teams specialized assistants, including a support agent that can work with tickets. |
 
-Alongside the releases: [Branding removal](#branding-removal), the paid key that hides the
-copyright notice the license requires.
+## More planned work
 
-New name: Knock Twice will become [Ruentis](#renaming-to-ruentis) (Phases 147-154).
+These run alongside the releases or after them. The phase numbers show where to find each part on this
+page, not the order of the work; each section says what comes first.
 
-Account security: [Two-step sign-in](#two-step-sign-in) (Phases 155-158).
-
-After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), with
-direct chats, files and calls (Phases 112-124), a candidate that is not scheduled yet.
-
-Alongside Release 5: [One mobile app for every server](#one-mobile-app-for-every-server) (Phases
-125-129) and [Completing the mobile app](#completing-the-mobile-app) (Phases 130-146). Phases 125-126
-and 130-135 come before the public store release, and so do 147 and 151 of the new name.
+| Phases | Focus | What it makes possible |
+| :-- | :-- | :-- |
+| **112-124** | [Peer-to-peer communication](#peer-to-peer-communication-candidate) | Direct chats, files, audio and video calls between two people. A candidate, not scheduled yet. |
+| **125-146** | [Mobile app](#mobile-app) | One app for every company's server, with notifications, and the features the app still lacks. |
+| **147-154** | [Renaming to Ruentis](#renaming-to-ruentis) | The new name and domains, without breaking existing installations. |
+| **155-158** | [Two-step sign-in](#two-step-sign-in) | Protect accounts with codes from an app, recovery codes and passkeys. |
+| | [Branding removal](#branding-removal) | A paid key that hides the copyright notice the license requires. |
 
 ## Release 1: Company setup and access
 
@@ -265,70 +264,7 @@ message id with a Retry button, full-text search with attachment file names, and
   has been run. The native app gets the same gate: reconnect and retry, and no deleted or revoked
   content shown.
 
-### One mobile app for every server
-
-Knock Twice is published in the stores once. Each person connects the app to their own company's
-server, so no domain is built in. Already available: the app asks for the server address on first
-start, checks it, remembers it, and can change it (Phase 63).
-
-Push notifications do not work that way yet. Google and Apple accept them only with the credentials
-of whoever published the app, so today only servers that hold those credentials can notify phones
-(Phase 74), and they are secrets that cannot be handed to every customer.
-
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 125 | Push gateway: a small service run by Audorix that passes notifications from customers' servers to Google and Apple; it gets a device token and a message ID, never message text or names; each server has its own key and limits, and tokens that no longer work are reported back | Planned |
-| 126 | Servers use the gateway: administrators choose the gateway, their own credentials (for their own build of the app) or no push, and see what each choice sends where; the phone gets the text from its own server, and shows "New message" when it cannot | Planned |
-| 127 | Setup without typing: the web app shows a QR code and an "Open in the app" link that fill in the server address, or lead to the store when the app is not installed; the person confirms the server before signing in | Planned |
-| 128 | Several servers in one app: add, switch and remove servers, with separate sign-ins, drafts and unsent messages, and notifications from all of them | Planned |
-| 129 | Links into the app: "Open in the app" for messages and invitations on any server | Planned |
-
-The numbers continue after the peer-to-peer phases, but the work does not wait for them: Phases 125 and
-126 should be done before the public store release, and 127-129 can follow at any time. Ordinary
-`https://` links to a customer's domain cannot open the app by themselves, because the stores need
-every such domain built into the app. An app with a customer's own name and logo is a separate app
-with its own store entry, part of the white-label tier under [Branding removal](#branding-removal).
-
-### Completing the mobile app
-
-A review on 2026-12-26 compared the app with the web app. It can read and answer existing chats, with
-files, threads, reactions, pins, search, Activity, drafts and notifications (Phases 63-74). These
-parts are missing.
-
-**Before the public store release**
-
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 130 | Start conversations: find people, start a direct chat, see contacts, and send and answer contact requests. Today chats can only be started on the web | Planned |
-| 131 | Block and report: block a person in the app, report a message or a person, and a place for administrators to review reports, on the web too. Both stores expect this | Planned |
-| 132 | Message basics: edit and delete your own messages, copy text, forward, and answer with a quote; quoted replies show what they answer | Planned |
-| 133 | Offline and ended sessions: opening the app without a connection shows the last chats instead of the sign-in page, and a session ended elsewhere leads to sign-in with an explanation | Planned |
-| 134 | Every way to sign in: Google, Microsoft and organization SSO through the phone's browser, and password reset. Check Apple's rule on third-party sign-in; if sign-up is offered in the app, deleting the account must be too | Planned |
-| 135 | App and server versions: one app meets servers of many versions, so it checks what a server supports, hides what it lacks, and says when the app or the server is too old; a rule for how long old versions work | Planned |
-
-**Next, for daily use**
-
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 136 | Groups, channels and invitations: create a group, see and manage participants, browse and join channels, accept organization and guest invitations, leave, and mute | Planned |
-| 137 | Formatted messages and mentions: show bold, lists, links and code as on the web, and suggest people after @; today the markup shows as plain characters | Planned |
-| 138 | Better notifications: a banner and sound for other chats while the app is open, the unread count on the app icon, and answering or marking as read from the notification | Planned |
-| 139 | Photos, sound and video: a full-screen picture viewer, playing audio and video in the chat, taking a photo, and recording voice notes. Today everything opens in another app | Planned |
-| 140 | Faces and activity: profile photos, who is online, who is typing, and delivered and read marks | Planned |
-
-**Later**
-
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 141 | Support desk on the phone: availability, queue, claiming, customer replies, internal notes, handoffs and closing | Planned |
-| 142 | Sharing into the app: send a photo, file or link from another app to a chat | Planned |
-| 143 | Profile and security: name and photo, password, signed-in devices, a lock with fingerprint or face, and chats hidden in the app switcher | Planned |
-| 144 | Temporary private chats in the app | Planned |
-| 145 | Saved messages, scheduled messages and reminders | Planned |
-| 146 | Release quality: tablet layout, checks with screen readers and large text, and crash reports only when the person agrees | Planned |
-
-Some later phases build on these: voice note transcripts in the app (92) and audio calls (120) need the
-recording and playback of Phase 139, and direct private chats in the app (115) need Phase 144.
+The next mobile phases (125-146) are in their own section: [Mobile app](#mobile-app).
 
 ## Release 4: Partner collaboration and data control
 
@@ -504,6 +440,106 @@ Audio calls (118-121) do not depend on direct file transfer (117) and can come f
 end-to-end encrypted before the review in Phase 116. Group calls have no phase: they need a media
 server and a separate decision.
 
+## Mobile app
+
+What the Android and iOS app needs next, after the first version built in
+[Release 3](#release-3-mobile-and-shared-media) (Phases 63-75). This work runs alongside Release 5 and
+does not wait for the peer-to-peer phases.
+
+- **Before the public store release:** Phases 125-126 and 130-135, and 147 and 151 of the
+  [new name](#renaming-to-ruentis)
+- **After that:** Phases 127-129 and 136-146
+
+### One mobile app for every server
+
+Knock Twice is published in the stores once. Each person connects the app to their own company's
+server, so no domain is built in. Already available: the app asks for the server address on first
+start, checks it, remembers it, and can change it (Phase 63).
+
+Push notifications do not work that way yet. Google and Apple accept them only with the credentials
+of whoever published the app, so today only servers that hold those credentials can notify phones
+(Phase 74), and they are secrets that cannot be handed to every customer.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 125 | Push gateway: a small service run by Audorix that passes notifications from customers' servers to Google and Apple; it gets a device token and a message ID, never message text or names; each server has its own key and limits, and tokens that no longer work are reported back | Planned |
+| 126 | Servers use the gateway: administrators choose the gateway, their own credentials (for their own build of the app) or no push, and see what each choice sends where; the phone gets the text from its own server, and shows "New message" when it cannot | Planned |
+| 127 | Setup without typing: the web app shows a QR code and an "Open in the app" link that fill in the server address, or lead to the store when the app is not installed; the person confirms the server before signing in | Planned |
+| 128 | Several servers in one app: add, switch and remove servers, with separate sign-ins, drafts and unsent messages, and notifications from all of them | Planned |
+| 129 | Links into the app: "Open in the app" for messages and invitations on any server | Planned |
+
+Phases 125 and 126 should be done before the public store release, and 127-129 can follow at any time.
+Ordinary
+`https://` links to a customer's domain cannot open the app by themselves, because the stores need
+every such domain built into the app. An app with a customer's own name and logo is a separate app
+with its own store entry, part of the white-label tier under [Branding removal](#branding-removal).
+
+### Completing the mobile app
+
+A review on 2026-12-26 compared the app with the web app. It can read and answer existing chats, with
+files, threads, reactions, pins, search, Activity, drafts and notifications (Phases 63-74). These
+parts are missing.
+
+**Before the public store release**
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 130 | Start conversations: find people, start a direct chat, see contacts, and send and answer contact requests. Today chats can only be started on the web | Planned |
+| 131 | Block and report: block a person in the app, report a message or a person, and a place for administrators to review reports, on the web too. Both stores expect this | Planned |
+| 132 | Message basics: edit and delete your own messages, copy text, forward, and answer with a quote; quoted replies show what they answer | Planned |
+| 133 | Offline and ended sessions: opening the app without a connection shows the last chats instead of the sign-in page, and a session ended elsewhere leads to sign-in with an explanation | Planned |
+| 134 | Every way to sign in: Google, Microsoft and organization SSO through the phone's browser, and password reset. Check Apple's rule on third-party sign-in; if sign-up is offered in the app, deleting the account must be too | Planned |
+| 135 | App and server versions: one app meets servers of many versions, so it checks what a server supports, hides what it lacks, and says when the app or the server is too old; a rule for how long old versions work | Planned |
+
+**Next, for daily use**
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 136 | Groups, channels and invitations: create a group, see and manage participants, browse and join channels, accept organization and guest invitations, leave, and mute | Planned |
+| 137 | Formatted messages and mentions: show bold, lists, links and code as on the web, and suggest people after @; today the markup shows as plain characters | Planned |
+| 138 | Better notifications: a banner and sound for other chats while the app is open, the unread count on the app icon, and answering or marking as read from the notification | Planned |
+| 139 | Photos, sound and video: a full-screen picture viewer, playing audio and video in the chat, taking a photo, and recording voice notes. Today everything opens in another app | Planned |
+| 140 | Faces and activity: profile photos, who is online, who is typing, and delivered and read marks | Planned |
+
+**Later**
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 141 | Support desk on the phone: availability, queue, claiming, customer replies, internal notes, handoffs and closing | Planned |
+| 142 | Sharing into the app: send a photo, file or link from another app to a chat | Planned |
+| 143 | Profile and security: name and photo, password, signed-in devices, a lock with fingerprint or face, and chats hidden in the app switcher | Planned |
+| 144 | Temporary private chats in the app | Planned |
+| 145 | Saved messages, scheduled messages and reminders | Planned |
+| 146 | Release quality: tablet layout, checks with screen readers and large text, and crash reports only when the person agrees | Planned |
+
+Some later phases build on these: voice note transcripts in the app (92) and audio calls (120) need the
+recording and playback of Phase 139, and direct private chats in the app (115) need Phase 144.
+
+## Renaming to Ruentis
+
+Knock Twice will become **Ruentis**, with the domains `ruentis.com` and `ruentis.app`. Until the
+phases below are done, the product, its packages and this roadmap keep the current name.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 147 | Name and domains secured: trademark and app store name search, both domains registered and renewed by the company, account names on GitHub, Docker Hub, npm and the stores, one agreed spelling, and a new logo and icon | Planned |
+| 148 | Websites and addresses: `ruentis.com` for the website, documentation, support and privacy policy; `ruentis.app` for app links and the push gateway (Phases 125 and 127). `.app` works only over HTTPS | Planned |
+| 149 | The new name people see: web app, website chat, emails, notifications, setup wizard, API reference and documentation, in English and Spanish, with the new logo; the sender name changes only where it was never customized | Planned |
+| 150 | License notice and branding keys: new wording for the copyright notice and its link after a legal review, and branding removal keys already issued keep working | Planned |
+| 151 | Mobile app: new name, icon, link scheme and store identifiers, with new Firebase, Apple and signing setup. The identifier is permanent after the first public release; test installations are installed again | Planned |
+| 152 | GitHub and Docker: rename the repository, publish images under the new name, and keep publishing the old image names for an announced period, with an upgrade guide | Planned |
+| 153 | Code and technical names: solution, projects and namespaces; new public names for the `ChatXWidget` script, `X-ChatX-*` headers, `CHATX_*` settings and `Audorix.ChatX.Api.dll` work next to the old ones, which are removed in 2.0 | Planned |
+| 154 | Upgrade check on copies of real installations: sign-ins, stored secrets, verified domains, website chats on customers' pages, webhooks, tickets, company drives, imports and exports still work | Planned |
+
+**Order.** Phases 147 and 151 come before the public store release, and Phase 148 before the push
+gateway and the setup links, so that no customer has to change addresses later. Phases 149, 150 and
+152 ship together in one announced release.
+
+**Values that keep the old name.** Some old names are not text but keys to stored data: the names that
+protect saved secrets (sign-in, SSO, webhooks, company drives, tickets, AI), the DNS record that proves
+a domain, the format name in exports, ticket references, and folders on company drives. They stay as
+they are, or the new name is accepted next to the old one. Docker volumes keep their names too.
+
 ## Two-step sign-in
 
 Protect accounts when a password is stolen: signing in also needs something the person has, such as
@@ -530,31 +566,6 @@ the weakest option.
 **Before release:** Check that a stolen password alone does not open an account by any route, including
 password reset and the API; that recovery codes work once; and that the last administrator can get back
 in without editing the database by hand.
-
-## Renaming to Ruentis
-
-Knock Twice will become **Ruentis**, with the domains `ruentis.com` and `ruentis.app`. Until the
-phases below are done, the product, its packages and this roadmap keep the current name.
-
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 147 | Name and domains secured: trademark and app store name search, both domains registered and renewed by the company, account names on GitHub, Docker Hub, npm and the stores, one agreed spelling, and a new logo and icon | Planned |
-| 148 | Websites and addresses: `ruentis.com` for the website, documentation, support and privacy policy; `ruentis.app` for app links and the push gateway (Phases 125 and 127). `.app` works only over HTTPS | Planned |
-| 149 | The new name people see: web app, website chat, emails, notifications, setup wizard, API reference and documentation, in English and Spanish, with the new logo; the sender name changes only where it was never customized | Planned |
-| 150 | License notice and branding keys: new wording for the copyright notice and its link after a legal review, and branding removal keys already issued keep working | Planned |
-| 151 | Mobile app: new name, icon, link scheme and store identifiers, with new Firebase, Apple and signing setup. The identifier is permanent after the first public release; test installations are installed again | Planned |
-| 152 | GitHub and Docker: rename the repository, publish images under the new name, and keep publishing the old image names for an announced period, with an upgrade guide | Planned |
-| 153 | Code and technical names: solution, projects and namespaces; new public names for the `ChatXWidget` script, `X-ChatX-*` headers, `CHATX_*` settings and `Audorix.ChatX.Api.dll` work next to the old ones, which are removed in 2.0 | Planned |
-| 154 | Upgrade check on copies of real installations: sign-ins, stored secrets, verified domains, website chats on customers' pages, webhooks, tickets, company drives, imports and exports still work | Planned |
-
-**Order.** Phases 147 and 151 come before the public store release, and Phase 148 before the push
-gateway and the setup links, so that no customer has to change addresses later. Phases 149, 150 and
-152 ship together in one announced release.
-
-**Values that keep the old name.** Some old names are not text but keys to stored data: the names that
-protect saved secrets (sign-in, SSO, webhooks, company drives, tickets, AI), the DNS record that proves
-a domain, the format name in exports, ticket references, and folders on company drives. They stay as
-they are, or the new name is accepted next to the old one. Docker volumes keep their names too.
 
 ## Branding removal
 

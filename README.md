@@ -43,6 +43,16 @@ what each one includes, its release gate, and how to send feedback.
 | **4** | [Partner collaboration and data control](ROADMAP.md#release-4-partner-collaboration-and-data-control) | Work with external partners, connect company drives and business systems, and move or recover conversation data. |
 | **5** | [AI for conversations and business teams](ROADMAP.md#release-5-ai-for-conversations-and-business-teams) | Translate messages, turn recordings into searchable notes, and give teams specialized assistants, including a support agent that can work with tickets. |
 
+Also planned, alongside the releases or after them:
+
+| Phases | Focus | What it makes possible |
+| :-- | :-- | :-- |
+| **112-124** | [Peer-to-peer communication](ROADMAP.md#peer-to-peer-communication-candidate) | Direct chats, files, audio and video calls between two people. A candidate, not scheduled yet. |
+| **125-146** | [Mobile app](ROADMAP.md#mobile-app) | One app for every company's server, with notifications, and the features the app still lacks. |
+| **147-154** | [Renaming to Ruentis](ROADMAP.md#renaming-to-ruentis) | The new name and domains, without breaking existing installations. |
+| **155-158** | [Two-step sign-in](ROADMAP.md#two-step-sign-in) | Protect accounts with codes from an app, recovery codes and passkeys. |
+| | [Branding removal](ROADMAP.md#branding-removal) | A paid key that hides the copyright notice the license requires. |
+
 Have a use case or a gap to report? [Open an issue](https://github.com/Audorix/KnockTwice/issues).
 
 ## Features
