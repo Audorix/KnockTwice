@@ -82,7 +82,7 @@ public sealed class CommandLineTests
         }
     }
 
-    private static async Task<(int ExitCode, string Output)> RunApiAsync(
+    internal static async Task<(int ExitCode, string Output)> RunApiAsync(
         string[] args, Dictionary<string, string?> environment, string[]? stopWhenOutputContains = null)
     {
         var apiAssembly = typeof(Program).Assembly.Location;

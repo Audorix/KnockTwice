@@ -100,6 +100,47 @@ by default) and of uploaded Slack files (Phase 80, 7 days at most), removes them
 installation only. Older backups still contain them until they expire, so keep backups only as
 long as you need them and include their lifetime in your privacy notice.
 
+## Members removed after the backup
+
+A restore brings back access as it was at the time of the backup. Members and guests removed since then are members again,
+people signed out are signed in again, and service accounts and invitations revoked since then work again. When you go
+back to an older backup, use the audit log of the old installation, if you still have it, to remove them again **before**
+you let people in.
+
+## Reporting backups
+
+Let your backup script report how it went. Administrators then see the last good backup under **Admin → Overview** and
+get one email when backups fail or stop ([Phase 87](releases/phase-87-recovery-tools.md)):
+
+```sh
+cd /opt/chatx/api
+if /opt/chatx/backup.sh; then
+  dotnet Audorix.ChatX.Api.dll report-backup ok
+else
+  dotnet Audorix.ChatX.Api.dll report-backup failed all "see /var/log/chatx-backup.log"
+fi
+```
+
+Use `database` or `files` in place of `all` when they are backed up separately. `Backup:MaxAge` sets how old the last
+good backup may be, 2 days by default. The command needs the same configuration as the API, including environment variables.
+
+## Checking a restored copy
+
+1. Restore the backup to a separate place, never over the live installation: another folder or machine, an **empty
+   database** and, with S3 or Azure, a copy of the bucket or container.
+2. Point the configuration there to the copy. **The settings file from the backup still names the live database and
+   storage.** Change it, or set `Database__ConnectionString` and `Storage__…`, before you run anything.
+3. Run `migrate` if the backup is from an older version, then the check. Do not start the API: it would send waiting
+   emails and webhooks a second time.
+4. Take the result to the live installation and record it there.
+
+```sh
+dotnet Audorix.ChatX.Api.dll verify-restore restore-check.json     # on the copy
+dotnet Audorix.ChatX.Api.dll report-restore restore-check.json     # in the live installation
+```
+
+The check reads every file and changes nothing. [What it checks](releases/phase-87-recovery-tools.md#what-is-checked-in-a-restored-copy).
+
 ## Practising a restore
 
 To practise an upgrade and the recovery from a failed one (restore the pre-upgrade backup and run
@@ -107,8 +148,8 @@ the previous version again), use `scripts/upgrade-drill.ps1`. It runs in Docker 
 see the script header for how to build the previous version's image.
 
 `scripts/restore-drill.ps1` runs the procedure above on throwaway data: it creates accounts, a
-conversation, a message and an attachment, takes a backup, restores it into a new location and
-checks that people sign in, the history and contacts are there and the attachment downloads
+conversation, a message and an attachment, takes a backup, restores it into a new location, runs
+`verify-restore` there and checks that members have the access they had, people sign in, the history and contacts are there and the attachment downloads
 unchanged (SHA-256).
 
 ```powershell

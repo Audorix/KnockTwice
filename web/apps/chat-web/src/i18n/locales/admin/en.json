@@ -82,6 +82,43 @@
       "auditText": "Review administrative actions",
       "footnote": "Installation-wide settings apply across all organizations."
     },
+    "recovery": {
+      "title": "Backup and recovery",
+      "subtitle": "Backups are made by your own tools, which report the result here.",
+      "database": "Database backup",
+      "files": "Files backup",
+      "restore": "Restore check",
+      "states": {
+        "unknown": "Not reported yet",
+        "good": "Up to date",
+        "overdue": "Overdue",
+        "failed": "The last one failed"
+      },
+      "lastGood": "Last good one: {{when}}",
+      "restoreGood": "Passed on {{when}}",
+      "restoreBad": "Problems found on {{when}}",
+      "contents": "{{messages}} messages, {{files}} files ({{size}}).",
+      "dataUntil": "Data until {{when}}.",
+      "elsewhere_one": "{{count}} file on a company drive was not checked.",
+      "elsewhere_other": "{{count}} files on company drives were not checked.",
+      "warningTitle": "Check your backups",
+      "warningText": "The last backup failed, or none was reported within {{hours}} hours.",
+      "problems": {
+        "database_unreadable": "The database could not be read",
+        "database_damaged": "The database is damaged",
+        "migrations_pending": "Migrations missing",
+        "schema_incomplete": "Constraints or indexes missing",
+        "broken_references": "Records that refer to missing ones",
+        "no_administrator": "No active installation administrator",
+        "accounts_without_profile": "Accounts without a profile",
+        "workspace_access_without_membership": "Workspace access without membership of the organization",
+        "organizations_without_owner": "Organizations without an owner",
+        "secrets_unreadable": "Stored secrets that can no longer be read",
+        "files_missing": "Files missing",
+        "files_changed": "Files with different content",
+        "files_unavailable": "Files that could not be read"
+      }
+    },
     "users": {
       "search": "Search by name or email",
       "disabled": "Disabled",

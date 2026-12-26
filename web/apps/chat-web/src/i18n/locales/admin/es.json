@@ -82,6 +82,43 @@
       "auditText": "Revise las acciones de administración",
       "footnote": "La configuración de la instalación se aplica a todas las organizaciones."
     },
+    "recovery": {
+      "title": "Copias de seguridad y recuperación",
+      "subtitle": "Las copias las hacen sus propias herramientas, que comunican aquí el resultado.",
+      "database": "Copia de la base de datos",
+      "files": "Copia de los archivos",
+      "restore": "Prueba de restauración",
+      "states": {
+        "unknown": "Aún no se ha comunicado",
+        "good": "Al día",
+        "overdue": "Atrasada",
+        "failed": "La última falló"
+      },
+      "lastGood": "Última correcta: {{when}}",
+      "restoreGood": "Superada el {{when}}",
+      "restoreBad": "Problemas encontrados el {{when}}",
+      "contents": "{{messages}} mensajes, {{files}} archivos ({{size}}).",
+      "dataUntil": "Datos hasta {{when}}.",
+      "elsewhere_one": "{{count}} archivo en una unidad de empresa no se comprobó.",
+      "elsewhere_other": "{{count}} archivos en unidades de empresa no se comprobaron.",
+      "warningTitle": "Revise sus copias de seguridad",
+      "warningText": "La última copia falló, o no se comunicó ninguna en {{hours}} horas.",
+      "problems": {
+        "database_unreadable": "No se pudo leer la base de datos",
+        "database_damaged": "La base de datos está dañada",
+        "migrations_pending": "Faltan migraciones",
+        "schema_incomplete": "Faltan restricciones o índices",
+        "broken_references": "Registros que remiten a otros que faltan",
+        "no_administrator": "Ningún administrador de la instalación activo",
+        "accounts_without_profile": "Cuentas sin perfil",
+        "workspace_access_without_membership": "Acceso a espacios sin pertenecer a la organización",
+        "organizations_without_owner": "Organizaciones sin propietario",
+        "secrets_unreadable": "Secretos guardados que ya no se pueden leer",
+        "files_missing": "Archivos que faltan",
+        "files_changed": "Archivos con otro contenido",
+        "files_unavailable": "Archivos que no se pudieron leer"
+      }
+    },
     "users": {
       "search": "Buscar por nombre o correo",
       "disabled": "Desactivado",

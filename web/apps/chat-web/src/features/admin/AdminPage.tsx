@@ -11,6 +11,7 @@ import { useConfirm } from '../../shared/components/ConfirmDialog';
 import { OrganizationMark } from '../organizations/OrganizationMark';
 import { formatDateTime } from '../../shared/format';
 import { formatBytes } from '../attachments/Attachments';
+import { RecoveryPanel } from './RecoveryPanel';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
 import { RequireUser } from '../auth/RequireUser';
@@ -251,6 +252,8 @@ function Overview({ available }: { available: readonly Tab[] }) {
               </div>
             </section>
           </div>
+
+          <RecoveryPanel />
 
           <h2 className="cx-admin-heading">{t('admin.overview.shortcutsTitle')}</h2>
           <div className="cx-admin-shortcuts">

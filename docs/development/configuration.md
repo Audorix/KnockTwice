@@ -401,6 +401,7 @@ settings.
 | `Exports:AvailableDays` | `7` | Phase 79: a finished conversation export can be downloaded for this many days (1–90), then it is erased. A lower value also applies to existing exports. |
 | `Exports:MaxFileBytes` | `1073741824` | Phase 79: total size of the attached files in one export, at most 4 GB; files beyond it are listed but left out. |
 | `Imports:MaxFileBytes` | `1073741824` | Phase 80: largest Slack export that organization owners can upload, at most 10 GB; 0 turns importing off. |
+| `Backup:MaxAge` | `2.00:00:00` | Phase 87: administrators are warned when the last good backup reported with `report-backup` is older (1 hour to 90 days). Without any report nothing is expected. |
 | `Integrations:AllowPrivateNetworks` | `false` | Phase 85: lets webhooks reach private and local addresses, also with plain http. Only for installations whose organizations are all trusted with the server's internal network. |
 | `Integrations:RetryWindow` | `3.00:00:00` | Phase 85: how long a failed webhook delivery is repeated (1 minute to 14 days). |
 | `Integrations:HistoryRetention` | `30.00:00:00` | Phase 85: how long webhook deliveries stay in the history, at least `RetryWindow`. |

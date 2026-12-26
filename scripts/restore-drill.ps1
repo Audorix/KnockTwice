@@ -6,13 +6,15 @@
   Follows docs/backup-restore.md end to end on throwaway data, never on a real installation:
 
     1. Starts the API on a new database and attachment folder in a temporary directory.
-    2. Creates two accounts, a contact, a direct conversation, a message and an attachment.
+    2. Creates three accounts, an organization, a contact, a direct conversation, a message and an attachment.
     3. Stops the API and takes a backup: the SQLite file, or pg_dump --format=custom, plus the
        attachment folder.
     4. Restores the backup into a different location (a new SQLite file or a new PostgreSQL
        database, and a new attachment folder), runs "migrate" as after any restore, and starts the
        API on the restored copy.
-    5. Checks that the accounts sign in with their passwords, the contact and the history are
+    5. Runs "verify-restore" on the copy, records the result in the original with "report-restore", and
+       checks that a missing file is noticed.
+    6. Checks that members have the access they had, that the accounts sign in with their passwords, the contact and the history are
        there, and the attachment downloads with the same SHA-256 as the uploaded file.
 
   Requires a Release build (dotnet build -c Release). PostgreSQL needs the CHATX_TEST_POSTGRES
@@ -175,6 +177,11 @@ function Connect-Person([string] $email) {
     return $browser
 }
 
+# The command has to fail with the exit code for "failed", not for a wrong call.
+function Test-ApiFails([string] $where, [string[]] $command) {
+    try { Invoke-Api $where $command; return $false } catch { return "$_" -like '*failed; see*' }
+}
+
 function Assert-That([bool] $condition, [string] $what) {
     if (-not $condition) { throw "FAILED: $what" }
     $checks.Add($what)
@@ -196,6 +203,17 @@ try {
     $ben = Connect-Person 'ben@drill.test'
     Send-Request $ana 'POST' '/api/v1/contacts/requests' @{ userId = $ben.Id } | Out-Null
     Send-Request $ben 'POST' '/api/v1/contacts/requests' @{ userId = $ana.Id } | Out-Null
+    # An organization with one member who stays and one who is removed before the backup.
+    Send-Request (New-Browser) 'POST' '/api/v1/auth/register' @{ email = 'cleo@drill.test'; password = $password; displayName = 'Cleo Drill'; captchaToken = 't' } | Out-Null
+    $cleo = Connect-Person 'cleo@drill.test'
+    $organization = Send-Request $ana 'POST' '/api/v1/organizations' @{ name = 'Drill' }
+    foreach ($person in @(@($ben, 'ben@drill.test'), @($cleo, 'cleo@drill.test'))) {
+        Send-Request $ana 'POST' "/api/v1/organizations/$($organization.id)/invitations" @{ email = $person[1]; role = 'member' } | Out-Null
+        $invitation = @(Send-Request $person[0] 'GET' '/api/v1/organizations/invitations')[0]
+        Send-Request $person[0] 'POST' "/api/v1/organizations/invitations/$($invitation.id)/accept" | Out-Null
+    }
+    Send-Request $ana 'DELETE' "/api/v1/organizations/$($organization.id)/members/$($cleo.Id)" | Out-Null
+
     $direct = Send-Request $ana 'POST' '/api/v1/conversations/direct' @{ userId = $ben.Id }
 
     $png = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
@@ -209,6 +227,7 @@ try {
 
     # 3. Backup: stop, then copy the database and the attachment folder (docs/backup-restore.md).
     Stop-Api $apiProcess; $apiProcess = $null
+    Invoke-Api $live @('grant-role', 'ana@drill.test', 'InstallationAdministrator')
     if ($Provider -eq 'Sqlite') {
         Copy-Item (Join-Path $live 'chatx.db*') $backup
     } else {
@@ -228,6 +247,16 @@ try {
     }
     Copy-Item -Recurse (Join-Path $backup 'attachments') (Join-Path $restored 'attachments')
     Invoke-Api $restored @('migrate')
+    $result = Join-Path $work 'restore-check.json'
+    Invoke-Api $restored @('verify-restore', $result)
+    Assert-That $true 'verify-restore finds the restored copy complete'
+    Invoke-Api $live @('report-backup', 'ok')
+    Invoke-Api $live @('report-restore', $result)
+    Assert-That $true 'The live installation records the backup and the restore check'
+    $stored = Get-ChildItem -Recurse -File (Join-Path $restored 'attachments') | Select-Object -First 1
+    Rename-Item $stored.FullName "$($stored.Name).away"
+    Assert-That (Test-ApiFails $restored @('verify-restore')) 'verify-restore notices a missing file'
+    Rename-Item "$($stored.FullName).away" $stored.Name
     $apiProcess = Start-Api $restored
     Write-Host '  restored; checking'
 
@@ -235,6 +264,10 @@ try {
     $ana = Connect-Person 'ana@drill.test'
     Assert-That ($null -ne $ana.Id) 'Accounts sign in with their passwords after the restore'
     $ben = Connect-Person 'ben@drill.test'
+    Assert-That (@(Send-Request $ben 'GET' '/api/v1/organizations' | Where-Object { $_.id -eq $organization.id }).Count -eq 1) 'A member still has access to the organization'
+    $cleo = Connect-Person 'cleo@drill.test'
+    $refused = $cleo.Client.GetAsync("/api/v1/organizations/$($organization.id)").GetAwaiter().GetResult()
+    Assert-That ([int]$refused.StatusCode -eq 404) 'A member removed before the backup still has no access'
     $contacts = @(Send-Request $ben 'GET' '/api/v1/contacts')
     Assert-That (@($contacts | Where-Object { $_.user.id -eq $ana.Id }).Count -eq 1) 'Contacts are restored'
     $history = Send-Request $ben 'GET' "/api/v1/conversations/$($direct.id)/history"

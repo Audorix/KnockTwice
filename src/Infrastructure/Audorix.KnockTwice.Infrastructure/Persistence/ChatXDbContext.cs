@@ -86,6 +86,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Organizations.OrganizationFileStore> OrganizationFileStores => Set<Domain.Organizations.OrganizationFileStore>();
 
+    // Phase 87: reported backups and restore checks.
+    public DbSet<Domain.Recovery.RecoveryReport> RecoveryReports => Set<Domain.Recovery.RecoveryReport>();
+
     // Phase 86: ticketing systems and the tickets of support cases.
     public DbSet<Domain.Tickets.TicketConnection> TicketConnections => Set<Domain.Tickets.TicketConnection>();
 

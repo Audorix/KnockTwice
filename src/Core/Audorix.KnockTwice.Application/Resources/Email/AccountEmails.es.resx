@@ -16,6 +16,15 @@
   <data name="ExistingAction" xml:space="preserve"><value>Iniciar sesión</value></data>
   <data name="ExistingReset" xml:space="preserve"><value>Si olvidó su contraseña, puede restablecerla aquí: {0}</value></data>
   <data name="LinkExpiry" xml:space="preserve"><value>Este enlace caduca en {0} horas y solo puede usarse una vez.</value></data>
+  <data name="BackupSubject" xml:space="preserve"><value>Knock Twice: revise sus copias de seguridad</value></data>
+  <data name="BackupDatabaseFailed" xml:space="preserve"><value>La última copia de seguridad de la base de datos falló.</value></data>
+  <data name="BackupDatabaseOverdue" xml:space="preserve"><value>Hace demasiado tiempo que no se comunica una copia de seguridad de la base de datos.</value></data>
+  <data name="BackupFilesFailed" xml:space="preserve"><value>La última copia de seguridad de los archivos falló.</value></data>
+  <data name="BackupFilesOverdue" xml:space="preserve"><value>Hace demasiado tiempo que no se comunica una copia de seguridad de los archivos.</value></data>
+  <data name="BackupLastGood" xml:space="preserve"><value>La última correcta se comunicó el {0} UTC.</value></data>
+  <data name="BackupNeverGood" xml:space="preserve"><value>Hasta ahora no se ha comunicado ninguna correcta.</value></data>
+  <data name="BackupAction" xml:space="preserve"><value>Abrir la administración</value></data>
+  <data name="BackupOnce" xml:space="preserve"><value>Recibe este correo una sola vez. La administración muestra el estado actual.</value></data>
   <data name="IgnoreNotice" xml:space="preserve"><value>Si no lo ha solicitado, puede ignorar este correo.</value></data>
   <data name="Signature" xml:space="preserve"><value>— Knock Twice</value></data>
 </root>

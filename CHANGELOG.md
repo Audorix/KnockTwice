@@ -37,6 +37,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Backup status and restore checks (Phase 87).** A backup script reports its result with `report-backup`; the
+  administration shows the last good backup, and administrators get one email when backups fail or stop
+  (`Backup:MaxAge`, 2 days by default). `verify-restore` checks a restored copy without changing it: the database, who
+  has access, stored secrets, and every file's size and SHA-256. `report-restore` records the result
+  ([record](docs/releases/phase-87-recovery-tools.md)).
 - **Zendesk tickets for support cases (Phase 86).** An agent can create a Zendesk ticket from a case or link an existing
   one, and sees its number and status beside the conversation. Owners and administrators connect the organization once
   and choose which fields may be sent. The agent checks the text first; private notes and the conversation are never

@@ -36,6 +36,16 @@ public sealed class AccountEmailComposer
         Compose(language, "already-registered", to, "ExistingSubject", displayName,
             [Text("ExistingBody"), Format("ExistingReset", resetLink.AbsoluteUri)], (Text("ExistingAction"), signInLink), null);
 
+    /// <summary>Phase 87. <paramref name="lastGood"/> is null when there never was a good backup.</summary>
+    public EmailMessage BackupWarning(string to, string displayName, string language, Domain.Recovery.RecoveryReportKind kind, Recovery.BackupState state, DateTimeOffset? lastGood, Uri link)
+    {
+        var files = kind == Domain.Recovery.RecoveryReportKind.FilesBackup;
+        return Compose(language, "backup-warning", to, "BackupSubject", displayName,
+            [Text((files ? "BackupFiles" : "BackupDatabase") + (state == Recovery.BackupState.Failed ? "Failed" : "Overdue")),
+                lastGood is { } time ? Format("BackupLastGood", time.UtcDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)) : Text("BackupNeverGood")],
+            (Text("BackupAction"), link), Text("BackupOnce"), requested: false);
+    }
+
     private EmailMessage Compose(
         string language,
         string tag,
@@ -44,7 +54,8 @@ public sealed class AccountEmailComposer
         string displayName,
         Func<string>[] paragraphs,
         (Func<string> Label, Uri Url) action,
-        Func<string>? footnote)
+        Func<string>? footnote,
+        bool requested = true)
     {
         var previousCulture = CultureInfo.CurrentUICulture;
         try
@@ -62,7 +73,7 @@ public sealed class AccountEmailComposer
                 .Concat(body)
                 .Append($"{actionLabel}: {action.Url.AbsoluteUri}")
                 .Concat(note is null ? [] : [note])
-                .Append(ignore)
+                .Concat(requested ? [ignore] : [])
                 .Append(signature));
 
             var html =
@@ -71,7 +82,7 @@ public sealed class AccountEmailComposer
                 string.Concat(body.Select(p => $"<p>{Encode(p)}</p>")) +
                 $"<p><a href=\"{Encode(action.Url.AbsoluteUri)}\" style=\"display:inline-block;padding:10px 18px;background:#0b6e66;color:#ffffff;border-radius:6px;text-decoration:none\">{Encode(actionLabel)}</a></p>" +
                 (note is null ? string.Empty : $"<p style=\"color:#56635f\">{Encode(note)}</p>") +
-                $"<p style=\"color:#56635f\">{Encode(ignore)}</p><p>{Encode(signature)}</p></body></html>";
+                (requested ? $"<p style=\"color:#56635f\">{Encode(ignore)}</p>" : string.Empty) + $"<p>{Encode(signature)}</p></body></html>";
 
             return new EmailMessage(to, subject, text, html, tag);
         }

@@ -806,6 +806,24 @@ See the [Phase 86 record](releases/phase-86-ticketing.md).
 
 **Consequences:** Statuses can be a few minutes old. Agents see the number and status of any ticket the connection's user can see, if they know its number, but not its content. Data sent to Zendesk is not deleted with the case.
 
+### ADR-051: Operator recovery tools
+
+**Status:** Accepted — 2026-12-26, by the project owner, for Phase 87.
+
+**Context:** Operators back up with their own tools. Nobody noticed when a backup stopped, and a restore could only be judged by looking around in it.
+
+**Decision:**
+
+- *Operators' own tools make the backups* and report the result with a command. It works with every database and storage, and Knock Twice needs no rights to dump databases or write to backup places.
+- *A restore is checked on the copy,* by a command that reads only. It does not use the Data Protection keys, because that could create a new one; it compares key identifiers.
+- *Every file is read.* Its size and SHA-256 have been stored since it was uploaded.
+- *Results are recorded in the live installation* through a file, so the copy needs no connection to it.
+- *One email per problem* to installation administrators, and a warning in the administration as long as it lasts. Before the first report nothing is expected.
+
+See the [Phase 87 record](releases/phase-87-recovery-tools.md).
+
+**Consequences:** The status is as honest as the script that reports it: a wrong "ok" is only found by checking a restored copy. Checking reads every file, which takes time and may cost money with cloud storage.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

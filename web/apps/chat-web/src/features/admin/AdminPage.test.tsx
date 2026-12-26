@@ -482,6 +482,15 @@ describe('AdminPage', () => {
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me(allPermissions, ['InstallationAdministrator'])),
       'GET /api/v1/admin/overview': () => json(200, overview),
+      'GET /api/v1/admin/recovery': () => json(200, {
+        maxAgeHours: 48, recent: [],
+        database: { state: 'good', lastReportAtUtc: '2026-12-26T02:00:00Z', lastGoodAtUtc: '2026-12-26T02:00:00Z', note: null },
+        files: { state: 'failed', lastReportAtUtc: '2026-12-26T02:00:00Z', lastGoodAtUtc: null, note: 'disk full' },
+        lastRestoreCheck: {
+          succeeded: false, reportedAtUtc: '2026-12-20T02:00:00Z', checkedAtUtc: '2026-12-20T02:00:00Z', dataUntilUtc: '2026-12-19T23:00:00Z',
+          messages: 12, files: 3, fileBytes: 2048, filesElsewhere: 0, problems: [{ code: 'files_missing', blocking: true, count: 2 }],
+        },
+      }),
     });
     render(
       <AuthProvider>
@@ -498,7 +507,9 @@ describe('AdminPage', () => {
     expect(screen.getByText('SQLite')).toBeInTheDocument();
     expect(screen.getByText('Local')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View provider: Database' })).toHaveAttribute('href', '/admin?tab=providers');
-    expect(screen.getByRole('note')).toHaveTextContent('Malware scanning is off');
+    expect(await screen.findByText('disk full')).toBeInTheDocument();
+    expect(screen.getByText('Files missing: 2')).toBeInTheDocument();
+    expect(screen.getAllByRole('note').map((n) => n.textContent)).toEqual([expect.stringContaining('Malware scanning is off'), expect.stringContaining('within 48 hours')]);
     expect(screen.getAllByText('Development').length).toBeGreaterThanOrEqual(2); // header badge and details
     expect(screen.getByText('v0.1.0')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Roles & permissions/ })).toHaveAttribute('href', '/admin?tab=roles');

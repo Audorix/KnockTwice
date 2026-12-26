@@ -205,6 +205,16 @@ docker run --rm -v chatx_api-data:/data -v "$PWD":/backup alpine tar czf /backup
 The Data Protection keys (they protect sign-in cookies and widget secrets) are stored in the
 database, so the database backup includes them.
 
+Report the result, so that administrators are warned when backups fail or stop
+([how it works](backup-restore.md#reporting-backups)):
+
+```sh
+docker compose -f docker/compose.production.yaml --env-file docker/.env.production run --rm migrate report-backup ok
+```
+
+`verify-restore` checks a restored copy in the same way. Run it in a separate deployment, never against the live one
+([steps](backup-restore.md#checking-a-restored-copy)).
+
 **Restore** into a fresh deployment: start only `postgres`, restore with
 `pg_restore -U chatx -d chatx --clean`, unpack the data archive into the `chatx_api-data` volume,
 then run `migrate` and start the rest. The general procedure, and a script that practises it on

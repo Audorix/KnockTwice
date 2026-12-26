@@ -129,6 +129,9 @@ returns what would be sent. A ticket with `state: "creating"` got no answer yet 
 administrators connect Zendesk at `/api/v1/organizations/{id}/ticket-system`. See the
 [Phase 86 record](../releases/phase-86-ticketing.md).
 
+`GET /api/v1/admin/recovery` returns the reported backups and the last restore check (Phase 87). Reports are made with
+operator commands only. See the [Phase 87 record](../releases/phase-87-recovery-tools.md).
+
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
 an upload. `documents[].copied` is then `true`.

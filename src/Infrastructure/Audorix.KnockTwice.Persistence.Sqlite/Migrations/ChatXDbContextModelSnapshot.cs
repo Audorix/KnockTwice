@@ -3220,6 +3220,49 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.ToTable("workspace_members", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Recovery.RecoveryReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("details");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("note");
+
+                    b.Property<long>("ReportedAtTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reported_at_ticks");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("succeeded");
+
+                    b.Property<long?>("WarnedAtTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("warned_at_ticks");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recovery_reports");
+
+                    b.HasIndex("Kind", "ReportedAtTicks")
+                        .HasDatabaseName("ix_recovery_reports_kind_reported_at_ticks");
+
+                    b.ToTable("recovery_reports", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Sessions.UserSession", b =>
                 {
                     b.Property<Guid>("Id")

@@ -11,6 +11,7 @@ namespace Audorix.KnockTwice.Api.Hosting;
 /// <item><c>migrate</c> — apply pending migrations and initialize installation metadata.</item>
 /// <item><c>grant-role &lt;email&gt; &lt;role&gt;</c> — add an existing account to an active role
 /// (for example the first <c>InstallationAdministrator</c>).</item>
+/// <item><c>report-backup</c>, <c>verify-restore</c>, <c>report-restore</c> — backup status and restore checks (Phase 87).</item>
 /// </list>
 /// Configuration errors end the process with exit code 2 and a concise message that never
 /// includes secret values.
@@ -22,7 +23,7 @@ internal static class ChatXHost
     public const int UsageErrorExitCode = 64;
 
     public static bool IsCommand(string[] args) =>
-        args.Length > 0 && args[0].ToUpperInvariant() is "MIGRATE" or "GRANT-ROLE";
+        args.Length > 0 && args[0].ToUpperInvariant() is "MIGRATE" or "GRANT-ROLE" or "REPORT-BACKUP" or "VERIFY-RESTORE" or "REPORT-RESTORE";
 
     public static async Task<int> RunAsync(WebApplication app, string[] args)
     {
@@ -36,6 +37,8 @@ internal static class ChatXHost
                     return await MigrateAsync(app, logger).ConfigureAwait(false);
                 case "GRANT-ROLE":
                     return await GrantRoleAsync(app, logger, args).ConfigureAwait(false);
+                case "REPORT-BACKUP" or "VERIFY-RESTORE" or "REPORT-RESTORE":
+                    return await Recovery.RecoveryCommands.RunAsync(app, command, args, logger).ConfigureAwait(false);
             }
 
             await PrepareSchemaAsync(app, logger).ConfigureAwait(false);
@@ -92,7 +95,8 @@ internal static class ChatXHost
 
     private static async Task<int> GrantRoleAsync(WebApplication app, ILogger logger, string[] args)
     {
-        if (args.Length != 3)
+        // Settings can follow as --Name=value.
+        if (args.TakeWhile(a => !a.StartsWith("--", StringComparison.Ordinal)).Count() != 3)
         {
             logger.LogError("Usage: grant-role <email> <role>. Active roles: {Roles}.", string.Join(", ", Domain.Authorization.Roles.Active));
             return UsageErrorExitCode;

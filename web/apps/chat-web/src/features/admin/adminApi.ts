@@ -198,6 +198,37 @@ const q = (params: Record<string, string | number | boolean | null | undefined>)
   return text ? `?${text}` : '';
 };
 
+/** Phase 87. */
+export interface BackupStatus {
+  state: 'unknown' | 'good' | 'overdue' | 'failed';
+  lastReportAtUtc: string | null;
+  lastGoodAtUtc: string | null;
+  note: string | null;
+}
+
+export type RestoreProblemCode = 'database_unreadable' | 'database_damaged' | 'migrations_pending' | 'schema_incomplete' | 'broken_references' | 'no_administrator'
+  | 'accounts_without_profile' | 'workspace_access_without_membership' | 'organizations_without_owner' | 'secrets_unreadable' | 'files_missing' | 'files_changed' | 'files_unavailable';
+
+export interface RecoveryStatus {
+  maxAgeHours: number;
+  database: BackupStatus;
+  files: BackupStatus;
+  lastRestoreCheck: {
+    succeeded: boolean;
+    reportedAtUtc: string;
+    checkedAtUtc: string;
+    dataUntilUtc: string | null;
+    messages: number;
+    files: number;
+    fileBytes: number;
+    filesElsewhere: number;
+    problems: { code: RestoreProblemCode; blocking: boolean; count: number }[];
+  } | null;
+  recent: { kind: 'database' | 'files' | 'restore'; succeeded: boolean; reportedAtUtc: string; note: string | null }[];
+}
+
+export const getRecovery = async () => (await getJson<RecoveryStatus>('/api/v1/admin/recovery')).body!;
+
 export const getOverview = async () => (await getJson<AdminOverview>('/api/v1/admin/overview')).body!;
 
 /** Defaults (role "all", sort "nameAsc") are left out of the address. */

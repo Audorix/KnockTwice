@@ -4316,6 +4316,29 @@ button.cx-person:hover .cx-person-name {
   font-weight: 650;
 }
 
+.cx-admin-recovery {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: start;
+  margin-bottom: 1rem;
+}
+
+.cx-admin-recovery .cx-muted,
+.cx-admin-recovery li {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+  .cx-admin-recovery {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .cx-admin-recovery dd {
+    margin-bottom: 0.75rem;
+  }
+}
+
 .cx-admin-detail-links {
   display: flex;
   flex-direction: column;

@@ -288,7 +288,7 @@ were already available. The order after Phase 76 is a proposal and can change.
 | 84 | Company drive migration: move an organization's documents to its company drive and back, and save a copy of a linked document in the chat; a check with a real tenant and Workspace is open ([record](docs/releases/phase-84-company-drive-move.md)) | **Done** |
 | 85 | Service accounts and signed outbound webhooks: other systems read support cases and get signed events, with repetitions, history and sending again; a pilot with a customer's system is open ([record](docs/releases/phase-85-integrations.md)) | **Done** |
 | 86 | Ticketing connector for Zendesk: create or link a ticket from a support case and see its number and status; a pilot with a real account is open ([record](docs/releases/phase-86-ticketing.md)) | **Done** |
-| 87 | Operator recovery tools; release gate checks | Planned |
+| 87 | Operator recovery tools: reported backups with a warning, checking a restored copy ([record](docs/releases/phase-87-recovery-tools.md)); release gate checks ([record](docs/releases/release-4-gate-checks.md)) | **Done** |
 
 ## Release 5: AI for conversations and business teams
 

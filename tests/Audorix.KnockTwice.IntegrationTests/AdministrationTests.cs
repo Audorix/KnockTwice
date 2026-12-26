@@ -625,7 +625,7 @@ public sealed class AdministrationTests
 
     // ---- helpers -------------------------------------------------------------------------------
 
-    private static async Task GrantAsync(ChatXApiFactory api, Guid userId, string role)
+    internal static async Task GrantAsync(ChatXApiFactory api, Guid userId, string role)
     {
         await using var scope = api.Services.CreateAsyncScope();
         Assert.True((await scope.ServiceProvider.GetRequiredService<IUserAccountManager>().AddToRoleAsync(userId, role, Ct)).Succeeded);

@@ -6,7 +6,7 @@ namespace Audorix.KnockTwice.Api.Hosting;
 /// Chooses the host for this process. Until <c>Setup:Completed</c> is true (written by the setup
 /// wizard into the settings file) the API runs the setup host; after a successful setup it
 /// restarts in-process into the normal host, which reads the new settings file. Operator
-/// commands (<c>migrate</c>, <c>grant-role</c>) always use the normal host and its validation.
+/// commands (<c>migrate</c>, <c>grant-role</c>, <c>verify-restore</c> and others) always use the normal host and its validation.
 /// </summary>
 internal static class ChatXProgram
 {

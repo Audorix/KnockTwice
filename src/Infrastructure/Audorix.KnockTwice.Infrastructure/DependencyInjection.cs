@@ -95,6 +95,8 @@ public static class DependencyInjection
                 ConnectCallback = (context, ct) => Integrations.PublicAddresses.ConnectAsync(
                     context.DnsEndPoint, sp.GetRequiredService<IOptions<Application.Integrations.IntegrationSettings>>().Value.AllowPrivateNetworks, ct),
             });
+        services.AddScoped<Application.Recovery.IRecoveryStore, EfRecoveryStore>();
+        services.AddScoped<Application.Recovery.IRestoreVerifier, Recovery.RestoreVerifier>();
         // Phase 86: tickets in the organization's Zendesk.
         services.AddScoped<Application.Tickets.ITicketStore, EfTicketStore>();
         services.AddSingleton<Application.Tickets.ITicketSecretProtector, Tickets.TicketSecretProtector>();

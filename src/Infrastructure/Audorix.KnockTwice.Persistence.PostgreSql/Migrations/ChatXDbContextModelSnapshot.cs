@@ -3225,6 +3225,49 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.ToTable("workspace_members", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Recovery.RecoveryReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("text")
+                        .HasColumnName("details");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<long>("ReportedAtTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reported_at_ticks");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("succeeded");
+
+                    b.Property<long?>("WarnedAtTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("warned_at_ticks");
+
+                    b.HasKey("Id")
+                        .HasName("pk_recovery_reports");
+
+                    b.HasIndex("Kind", "ReportedAtTicks")
+                        .HasDatabaseName("ix_recovery_reports_kind_reported_at_ticks");
+
+                    b.ToTable("recovery_reports", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Sessions.UserSession", b =>
                 {
                     b.Property<Guid>("Id")
