@@ -765,6 +765,27 @@ See the [Phase 84 record](releases/phase-84-company-drive-move.md).
 
 **Consequences:** Free space at the provider is not known before the start. A database backup from before a move no longer matches the storages. The settings of an emptied drive are kept until its originals are deleted.
 
+### ADR-049: Service accounts and webhooks
+
+**Status:** Accepted — 2026-12-26, by the project owner, for Phase 85. A pilot with a customer's system is open.
+
+**Context:** Organizations want their CRM, ticket system or reports to follow support cases. Until now that needed a person's sign-in, and nothing told other systems about changes.
+
+**Decision:**
+
+- *Service accounts belong to an organization, not to a person,* and only read: support cases, and as a separate right their messages. Private notes are never included.
+- *A sign-in scheme of their own.* A key opens `/api/v1/integration` only. It carries no user identifier, so nothing made for people can accept it. Only a hash is stored.
+- *Webhooks carry IDs and states only.* No text, names or email addresses leave through them; receivers that may know more ask with a service account.
+- *Events are written in the same transaction as the change,* where every save of a support case passes. A worker turns them into one delivery per webhook. None is lost, and one that is sent twice has the same ID.
+- *Standard Webhooks* for headers and signature, instead of a format of our own.
+- *Three days of attempts, 30 days of history,* and sending again by hand. One worker at a time per webhook, several webhooks at the same time.
+- *Public addresses only.* The check is made on the address the connection is opened to. Redirects and proxies are not used, and the answer's content is neither read nor stored, so a webhook cannot be used to look into the server's network.
+- *Owners and administrators manage them,* and everything they do is in the audit log.
+
+See the [Phase 85 record](releases/phase-85-integrations.md).
+
+**Consequences:** Deliveries can arrive twice and out of order; receivers must expect that. Installations that want to reach internal systems must allow private networks for all organizations at once. Installations whose server reaches the internet only through a proxy cannot send webhooks.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

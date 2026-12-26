@@ -37,6 +37,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Service accounts and webhooks (Phase 85).** Other systems can read an organization's support cases with a key of
+  their own, and get signed events when a case is created, assigned or changed, or gets a message. Events carry IDs
+  and states only. Failed deliveries are repeated for 3 days; a history of 30 days shows them and can send them again.
+  See [the record](docs/releases/phase-85-integrations.md).
 - **Move documents to a company drive and back (Phase 84).** Owners and administrators of an organization can
   move its existing documents to where its new ones go. The settings show number, size and provider limits
   before the start, and the progress. Each original is deleted once its copy is checked and in use. Chatting

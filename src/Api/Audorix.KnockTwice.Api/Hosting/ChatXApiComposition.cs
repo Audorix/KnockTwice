@@ -205,6 +205,7 @@ public static class ChatXApiComposition
         services.AddChatXDatabaseProviders(contentRoot);
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         services.AddChatXIdentity(configuration);
+        Integrations.IntegrationSetup.AddChatXIntegrations(services);
         return services;
     }
 

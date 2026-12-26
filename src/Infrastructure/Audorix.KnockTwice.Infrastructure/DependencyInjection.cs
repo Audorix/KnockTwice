@@ -80,6 +80,21 @@ public static class DependencyInjection
                 client.MaxResponseContentBufferSize = 8 * 1024 * 1024;
             }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         }
+        // Phase 85: service accounts and webhooks. A connection is checked when it is opened, so there is no proxy and no redirect.
+        services.AddScoped<Application.Integrations.IIntegrationStore, EfIntegrationStore>();
+        services.AddSingleton<Application.Integrations.IWebhookSecretProtector, Integrations.WebhookSecretProtector>();
+        services.AddSingleton<Application.Integrations.IWebhookSender, Integrations.WebhookSender>();
+        services.AddHttpClient(Integrations.WebhookSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10))
+            .RemoveAllLoggers() // Addresses can contain tokens.
+            .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                UseProxy = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                ConnectCallback = (context, ct) => Integrations.PublicAddresses.ConnectAsync(
+                    context.DnsEndPoint, sp.GetRequiredService<IOptions<Application.Integrations.IntegrationSettings>>().Value.AllowPrivateNetworks, ct),
+            });
         services.AddScoped<Application.Planning.IPlanningStore, EfPlanningStore>();
         services.AddScoped<Application.Search.ISavedSearchStore, EfSavedSearchStore>();
         services.AddScoped<Application.Realtime.IChangeFeedStore, EfChangeFeedStore>();

@@ -95,6 +95,14 @@ public static class AuditActions
     public const string FileMoveStarted = "organization.documents_move_started";
     public const string FileMoveStopped = "organization.documents_move_stopped";
     public const string FileMoveFinished = "organization.documents_moved";
+    public const string ServiceAccountCreated = "organization.service_account_created";
+    public const string ServiceAccountKeyReplaced = "organization.service_account_key_replaced";
+    public const string ServiceAccountRemoved = "organization.service_account_removed";
+    public const string WebhookCreated = "organization.webhook_created";
+    public const string WebhookChanged = "organization.webhook_changed";
+    public const string WebhookSecretReplaced = "organization.webhook_secret_replaced";
+    public const string WebhookRemoved = "organization.webhook_removed";
+    public const string WebhookReplayed = "organization.webhook_replayed";
     public const string ImportStarted = "organization.import_started";
     public const string ImportCompleted = "organization.import_completed";
     public const string ImportDeleted = "organization.import_deleted";

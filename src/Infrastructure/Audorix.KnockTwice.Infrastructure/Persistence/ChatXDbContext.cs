@@ -86,6 +86,15 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Organizations.OrganizationFileStore> OrganizationFileStores => Set<Domain.Organizations.OrganizationFileStore>();
 
+    // Phase 85: service accounts, webhooks and their deliveries.
+    public DbSet<Domain.Integrations.ServiceAccount> ServiceAccounts => Set<Domain.Integrations.ServiceAccount>();
+
+    public DbSet<Domain.Integrations.Webhook> Webhooks => Set<Domain.Integrations.Webhook>();
+
+    public DbSet<Domain.Integrations.WebhookDelivery> WebhookDeliveries => Set<Domain.Integrations.WebhookDelivery>();
+
+    public DbSet<Domain.Integrations.SupportEventItem> SupportEvents => Set<Domain.Integrations.SupportEventItem>();
+
     // Phase 84: moving documents between storages, and leftover files.
     public DbSet<Domain.Organizations.OrganizationFileMove> OrganizationFileMoves => Set<Domain.Organizations.OrganizationFileMove>();
 
@@ -243,6 +252,7 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
         var queued = new List<Search.SearchQueueItem>();
         var pushes = new List<Notifications.PushQueueItem>();
         var supportRouting = new List<SupportRoutingOutboxItem>();
+        var supportEvents = new List<Domain.Integrations.SupportEventItem>();
         var changes = new Dictionary<Guid, ChangeLogItem>();
         var now = DateTimeOffset.UtcNow;
 
@@ -268,6 +278,24 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
                 AvailableAtUtc = now,
                 AvailableAtTicks = now.UtcTicks,
             });
+
+            // Phase 85: what webhooks report, with the case as it is after this change.
+            if (!entry.Entity.IsDemo)
+            {
+                foreach (var type in ChangedIn(entry))
+                {
+                    supportEvents.Add(Domain.Integrations.SupportEventItem.Record(type, entry.Entity, InOrder()));
+                }
+
+                foreach (var message in ChangeTracker.Entries<Domain.Conversations.ConversationEvent>()
+                    .Where(m => m.State == EntityState.Added && m.Entity.IsMessage && m.Entity.ConversationId == entry.Entity.Id))
+                {
+                    supportEvents.Add(Domain.Integrations.SupportEventItem.Record(Domain.Integrations.WebhookEvents.MessageAdded, entry.Entity, InOrder(), message.Entity));
+                }
+
+                // Events of one save are reported in this order: a case before its first message.
+                DateTimeOffset InOrder() => now.AddTicks(supportEvents.Count);
+            }
         }
 
         // Change log (Phase 22): every new or changed history entry, and entries whose reactions
@@ -330,7 +358,43 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
         SearchQueue.AddRange(queued);
         PushQueue.AddRange(pushes);
         SupportRoutingOutbox.AddRange(supportRouting);
+        SupportEvents.AddRange(supportEvents);
         ChangeLog.AddRange(changes.Values);
+    }
+
+    private static IEnumerable<string> ChangedIn(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Domain.Conversations.Conversation> entry)
+    {
+        if (entry.State == EntityState.Added)
+        {
+            yield return Domain.Integrations.WebhookEvents.CaseCreated;
+            yield break;
+        }
+
+        if (Differs(c => c.SupportStatus))
+        {
+            yield return Domain.Integrations.WebhookEvents.CaseStatusChanged;
+        }
+
+        if (Differs(c => c.AssignedToUserId))
+        {
+            yield return Domain.Integrations.WebhookEvents.CaseAssigned;
+        }
+
+        if (Differs(c => c.SupportPriority))
+        {
+            yield return Domain.Integrations.WebhookEvents.CasePriorityChanged;
+        }
+
+        if (Differs(c => c.SupportTags))
+        {
+            yield return Domain.Integrations.WebhookEvents.CaseTagsChanged;
+        }
+
+        bool Differs<T>(System.Linq.Expressions.Expression<Func<Domain.Conversations.Conversation, T>> property)
+        {
+            var value = entry.Property(property);
+            return value.IsModified && !EqualityComparer<T>.Default.Equals(value.OriginalValue, value.CurrentValue);
+        }
     }
 
     protected override void OnModelCreating(ModelBuilder builder)

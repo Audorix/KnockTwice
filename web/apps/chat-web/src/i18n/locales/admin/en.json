@@ -629,7 +629,15 @@
         "organization_import_completed": "Import completed",
         "organization_import_deleted": "Import deleted",
         "admin_branding_key_added": "Branding key added",
-        "admin_branding_key_removed": "Branding key removed"
+        "admin_branding_key_removed": "Branding key removed",
+        "organization_service_account_created": "Service account created",
+        "organization_service_account_key_replaced": "Service account key replaced",
+        "organization_service_account_removed": "Service account removed",
+        "organization_webhook_created": "Webhook created",
+        "organization_webhook_changed": "Webhook changed",
+        "organization_webhook_secret_replaced": "Webhook secret replaced",
+        "organization_webhook_removed": "Webhook removed",
+        "organization_webhook_replayed": "Webhook deliveries sent again"
       }
     },
     "searchIndex": {

@@ -40,6 +40,7 @@ internal static class V1Endpoints
         group.MapExportEndpoints();
         group.MapImportEndpoints();
         group.MapDriveEndpoints();
+        group.MapIntegrationEndpoints();
         group.MapPrivateChatEndpoints();
         group.MapAdminEndpoints();
         group.MapBusinessEndpoints();

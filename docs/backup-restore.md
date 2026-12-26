@@ -80,6 +80,12 @@ A database backup from before the move refers to the old places. **Make a new ba
 if you have to restore an older one, restore the files of the same date too. Documents moved out of a
 drive since then can only come back from the recycle bin or the company's own backup.
 
+## Webhooks
+
+After a restore, webhook deliveries that were waiting at the time of the backup are sent again, with the same
+`webhook-id`, so receivers can ignore them ([Phase 85](releases/phase-85-integrations.md)). Service account keys
+work as they did then: remove again those that were removed since.
+
 ## Deleted data and backups
 
 Deleting an account, an organization or old messages (retention), and the end of the restore window

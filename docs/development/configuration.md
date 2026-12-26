@@ -401,6 +401,10 @@ settings.
 | `Exports:AvailableDays` | `7` | Phase 79: a finished conversation export can be downloaded for this many days (1–90), then it is erased. A lower value also applies to existing exports. |
 | `Exports:MaxFileBytes` | `1073741824` | Phase 79: total size of the attached files in one export, at most 4 GB; files beyond it are listed but left out. |
 | `Imports:MaxFileBytes` | `1073741824` | Phase 80: largest Slack export that organization owners can upload, at most 10 GB; 0 turns importing off. |
+| `Integrations:AllowPrivateNetworks` | `false` | Phase 85: lets webhooks reach private and local addresses, also with plain http. Only for installations whose organizations are all trusted with the server's internal network. |
+| `Integrations:RetryWindow` | `3.00:00:00` | Phase 85: how long a failed webhook delivery is repeated (1 minute to 14 days). |
+| `Integrations:HistoryRetention` | `30.00:00:00` | Phase 85: how long webhook deliveries stay in the history, at least `RetryWindow`. |
+| `Integrations:RequestsPerMinute` | `300` | Phase 85: requests per minute and address to the API for service accounts. |
 | `Drives:Microsoft:LoginUrl` | `https://login.microsoftonline.com` | Phase 81: Microsoft sign-in address; change it only for a national cloud. |
 | `Drives:Microsoft:GraphUrl` | `https://graph.microsoft.com` | Phase 81: Microsoft Graph address; change it together with `LoginUrl`. |
 

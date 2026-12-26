@@ -118,6 +118,11 @@ answer `company_storage_unavailable` or `company_storage_full` (503) and `attach
 `GET`, `POST` and `DELETE /api/v1/organizations/{id}/file-stores/move` show, start and stop moving existing documents
 there or back (Phase 84).
 
+Other systems use a service account instead of a person's sign-in (Phase 85): `Authorization: Bearer ktsa_…` opens
+`/api/v1/integration/cases`, `/cases/{id}` and `/cases/{id}/messages`, and nothing else. Webhooks tell them about
+changes. Owners and administrators set up both at `/api/v1/organizations/{id}/service-accounts` and `/webhooks`. The
+[Phase 85 record](../releases/phase-85-integrations.md) describes events, signatures and repetitions.
+
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
 an upload. `documents[].copied` is then `true`.

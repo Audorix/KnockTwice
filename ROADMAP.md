@@ -286,7 +286,7 @@ were already available. The order after Phase 76 is a proposal and can change.
 | 82 | Google Workspace drives: link documents from shared drives and My Drive, next to Microsoft 365; a check with a real Workspace is open ([record](docs/releases/phase-82-google-drives.md)) | **Done** |
 | 83 | Managed attachments on company drives: new documents in the organization's own SharePoint library or Google shared drive, as a pilot; checks with a real tenant and Workspace are open ([record](docs/releases/phase-83-company-storage.md)) | **Done** |
 | 84 | Company drive migration: move an organization's documents to its company drive and back, and save a copy of a linked document in the chat; a check with a real tenant and Workspace is open ([record](docs/releases/phase-84-company-drive-move.md)) | **Done** |
-| 85 | Service accounts and signed outbound webhooks | Planned |
+| 85 | Service accounts and signed outbound webhooks: other systems read support cases and get signed events, with repetitions, history and sending again; a pilot with a customer's system is open ([record](docs/releases/phase-85-integrations.md)) | **Done** |
 | 86 | Ticketing connector | Planned |
 | 87 | Operator recovery tools; release gate checks | Planned |
 

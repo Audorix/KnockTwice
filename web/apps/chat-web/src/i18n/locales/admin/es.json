@@ -629,7 +629,15 @@
         "organization_import_completed": "Importación completada",
         "organization_import_deleted": "Importación eliminada",
         "admin_branding_key_added": "Clave de marca añadida",
-        "admin_branding_key_removed": "Clave de marca quitada"
+        "admin_branding_key_removed": "Clave de marca quitada",
+        "organization_service_account_created": "Cuenta de servicio creada",
+        "organization_service_account_key_replaced": "Clave de cuenta de servicio cambiada",
+        "organization_service_account_removed": "Cuenta de servicio quitada",
+        "organization_webhook_created": "Webhook creado",
+        "organization_webhook_changed": "Webhook cambiado",
+        "organization_webhook_secret_replaced": "Clave de firma de webhook cambiada",
+        "organization_webhook_removed": "Webhook quitado",
+        "organization_webhook_replayed": "Envíos de webhook repetidos"
       }
     },
     "searchIndex": {

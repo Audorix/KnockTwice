@@ -421,6 +421,47 @@ export interface FileStoreResponse {
   bytes: number;
 }
 
+/** Phase 85: another system's access to the organization's support cases. */
+export interface ServiceAccountResponse {
+  id: string;
+  name: string;
+  readMessages: boolean;
+  keyEnding: string;
+  createdAtUtc: string;
+  expiresAtUtc: string | null;
+  lastUsedAtUtc: string | null;
+}
+
+export type WebhookEvent = 'case.created' | 'case.assigned' | 'case.status_changed' | 'case.priority_changed' | 'case.tags_changed' | 'case.message_added';
+
+export interface WebhookResponse {
+  id: string;
+  name: string;
+  url: string;
+  events: WebhookEvent[];
+  active: boolean;
+  /** Failed attempts in a row. */
+  failures: number;
+  pending: number;
+  failed: number;
+  lastDeliveredAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export interface WebhookDeliveryResponse {
+  id: string;
+  eventId: string;
+  type: WebhookEvent | 'webhook.test';
+  state: 'pending' | 'delivered' | 'failed';
+  attempts: number;
+  status: number | null;
+  error: string | null;
+  payload: string;
+  createdAtUtc: string;
+  lastAttemptAtUtc: string | null;
+  nextAttemptAtUtc: string | null;
+}
+
 /** Phase 84: moving existing documents to where new ones go. Without a target: to the installation's storage. */
 export interface FileMoveResponse {
   target: string | null;

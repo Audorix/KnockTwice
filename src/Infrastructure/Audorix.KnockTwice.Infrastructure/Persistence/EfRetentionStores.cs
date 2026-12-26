@@ -87,6 +87,7 @@ internal sealed class EfAccountErasure(ChatXDbContext db, Application.Attachment
             await db.ScheduledMessages.Where(s => s.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.Reminders.Where(r => r.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             await db.ProfileLinks.Where(l => l.UserId == userId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            await EfIntegrationStore.RecordUnassignedAsync(db, userId, cancellationToken).ConfigureAwait(false); // Phase 85
             await db.Conversations.Where(c => c.AssignedToUserId == userId)
                 .ExecuteUpdateAsync(s => s.SetProperty(c => c.AssignedToUserId, (Guid?)null), cancellationToken).ConfigureAwait(false);
 
