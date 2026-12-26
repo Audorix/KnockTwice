@@ -879,6 +879,25 @@ See the [Phase 88 record](releases/phase-88-ai-providers.md).
 
 **Consequences:** One more request per case for recognizing the language, and one or two per reply. The mobile app needs its own check step before it can send translations.
 
+## ADR-055: Speech to text and a queue for AI jobs
+
+**Status:** Accepted (Phase 91, 2026-12-26)
+
+**Context:** Turning speech into text can take minutes, so nobody can wait for it with an open request as for a translation. Transcripts of voice notes, long recordings and meeting notes follow.
+
+**Decision:**
+
+- *Speech is a capability of its own* with its own provider, limit and switch. An owner who allowed translation has not allowed that recordings leave the installation. Organizations only; personal chats are never sent.
+- *One interface: OpenAI's for transcriptions.* Hosted services and self-hosted servers offer it. Claude takes no audio.
+- *The limit is in minutes,* because that is how speech is charged. The server measures the recording itself: neither the browser's claim nor every provider's answer can be relied on.
+- *The queue is in the database,* like exports and imports, with a lease per job. It needs no further service, survives restarts and works with several servers.
+- *One running job per organization* keeps one organization from blocking the others.
+- *Cancelling and switching off take the lease away.* The worker notices within seconds, ends the request, and can no longer write a result.
+- *Only failures that waiting can cure are tried again.*
+- *What a job holds is short-lived.* A recording goes when it is no longer needed, a try-out after 24 hours.
+
+**Consequences:** The database holds recordings of try-outs for a short time. Later jobs refer to files in conversations instead of copying them. Usage stores seconds where translation stores tokens.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

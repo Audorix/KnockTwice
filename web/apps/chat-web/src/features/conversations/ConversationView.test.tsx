@@ -206,7 +206,7 @@ describe('ConversationView', () => {
       const user = userEvent.setup();
       show();
       await user.click(await screen.findByRole('button', { name: 'Translate to English' }));
-      expect(await screen.findByText('Not translated. The AI provider declined to translate this text.')).toBeInTheDocument();
+      expect(await screen.findByText('Not translated. The AI provider declined this request.')).toBeInTheDocument();
       translate = () => json(200, { translation: 'Hi Ana!\nHow are you?', targetLanguage: 'en' });
       await user.click(screen.getByRole('button', { name: 'Translate to English' }));
       expect(await screen.findByText('This message already is in English.')).toBeInTheDocument();
@@ -262,7 +262,7 @@ describe('ConversationView', () => {
         return json(409, { code: 'ai_limit_reached', status: 409 });
       };
       await user.click(screen.getByRole('button', { name: 'Retry' }));
-      expect(await screen.findByText('Translation is paused: this month’s limit is reached.')).toBeInTheDocument();
+      expect(await screen.findByText('Paused: this month’s AI limit is reached.')).toBeInTheDocument();
       expect(asked).toHaveLength(2);
       expect(screen.getByRole('button', { name: 'Stop translating' })).toBeInTheDocument();
     });

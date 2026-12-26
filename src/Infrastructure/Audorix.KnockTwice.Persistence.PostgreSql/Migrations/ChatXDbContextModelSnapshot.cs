@@ -154,6 +154,112 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.ToTable("installation_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<int>("AudioSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("audio_seconds");
+
+                    b.Property<long>("AvailableTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("available_ticks");
+
+                    b.Property<string>("Capability")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("capability");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<long>("FinishedTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("finished_ticks");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_token");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<long>("RequestedTicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("requested_ticks");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("text")
+                        .HasColumnName("result");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_jobs");
+
+                    b.HasIndex("FinishedTicks")
+                        .HasDatabaseName("ix_ai_jobs_finished_ticks");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_ai_jobs_user_id");
+
+                    b.HasIndex("State", "AvailableTicks")
+                        .HasDatabaseName("ix_ai_jobs_state_available_ticks");
+
+                    b.HasIndex("OrganizationId", "UserId", "RequestedTicks")
+                        .HasDatabaseName("ix_ai_jobs_organization_id_user_id_requested_ticks");
+
+                    b.ToTable("ai_jobs", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiJobAudio", b =>
+                {
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.HasKey("JobId")
+                        .HasName("pk_ai_job_audio");
+
+                    b.ToTable("ai_job_audio", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiSetting", b =>
                 {
                     b.Property<Guid>("OrganizationId")
@@ -4789,6 +4895,33 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_outbox_messages_conversations_conversation_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiJob", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_jobs_organizations_organization_id");
+
+                    b.HasOne("Audorix.KnockTwice.Infrastructure.Identity.ChatXUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_jobs_users_user_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiJobAudio", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Ai.AiJob", null)
+                        .WithOne()
+                        .HasForeignKey("Audorix.KnockTwice.Domain.Ai.AiJobAudio", "JobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_job_audio_ai_jobs_job_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiSetting", b =>

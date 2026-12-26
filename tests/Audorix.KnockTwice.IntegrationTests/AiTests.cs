@@ -508,7 +508,7 @@ public sealed partial class AiTests
     private sealed record Received(string Host, string? Key, string Model, string Body);
 
     /// <summary>Answers "[en] " and the text, through both interfaces.</summary>
-    private sealed class FakeAi : HttpMessageHandler
+    private sealed partial class FakeAi : HttpMessageHandler
     {
         public ConcurrentQueue<Received> Requests { get; } = new();
 
@@ -521,6 +521,9 @@ public sealed partial class AiTests
         public TimeSpan Delay { get; set; }
 
         public bool DropMarks { get; set; }
+
+        /// <summary>What is said in every recording (Phase 91).</summary>
+        public string Spoken { get; set; } = "Hello everybody";
 
         /// <summary>The answer when asked for a language (Phase 90).</summary>
         public string Recognized { get; set; } = "es";
@@ -535,6 +538,11 @@ public sealed partial class AiTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/audio/transcriptions", StringComparison.Ordinal))
+            {
+                return await ListenAsync(request, cancellationToken);
+            }
+
             var body = await request.Content!.ReadAsStringAsync(cancellationToken);
             using var json = JsonDocument.Parse(body);
             var claude = request.RequestUri!.AbsolutePath == "/v1/messages";

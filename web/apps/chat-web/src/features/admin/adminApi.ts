@@ -148,7 +148,7 @@ export interface ProviderField {
 }
 
 export interface ProviderGroup {
-  name: 'email' | 'captcha' | 'storage' | 'scanning' | 'search' | 'queue' | 'ai';
+  name: 'email' | 'captcha' | 'storage' | 'scanning' | 'search' | 'queue' | 'ai' | 'speech';
   restartRequired: boolean;
   fields: ProviderField[];
 }

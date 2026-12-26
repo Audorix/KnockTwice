@@ -11,6 +11,12 @@ public sealed class AiSettings
 
     /// <summary>Organizations may choose the installation's provider instead of their own.</summary>
     public bool OfferToOrganizations { get; set; }
+
+    /// <summary>Jobs one server sends to providers at the same time (Phase 91), 1 to 16. A small server of your own may only manage one.</summary>
+    public int JobsAtOnce { get; set; } = 2;
+
+    /// <summary>How often to look for jobs, and whether a running one was cancelled.</summary>
+    public TimeSpan JobPollInterval { get; set; } = TimeSpan.FromSeconds(2);
 }
 
 /// <param name="Provider">One of <see cref="AiProviderKinds"/>.</param>
@@ -40,6 +46,18 @@ public interface IAiTextClient
 {
     /// <exception cref="AiException">The provider could not be used, or its answer cannot.</exception>
     Task<AiTextResult> CompleteAsync(AiTextProvider provider, string instructions, string text, CancellationToken cancellationToken);
+}
+
+/// <param name="ContentType">One of those <see cref="AudioLength"/> knows.</param>
+/// <param name="Seconds">Counted towards the limit.</param>
+public sealed record AiAudio(byte[] Content, string ContentType, int Seconds);
+
+/// <summary>One recording, one text (Phase 91).</summary>
+public interface IAiSpeechClient
+{
+    /// <returns>Empty when nobody speaks.</returns>
+    /// <exception cref="AiException">The provider could not be used, or its answer cannot.</exception>
+    Task<string> TranscribeAsync(AiTextProvider provider, AiAudio audio, CancellationToken cancellationToken);
 }
 
 /// <summary>The provider set by the installation's administrators.</summary>

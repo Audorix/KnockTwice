@@ -350,6 +350,13 @@ internal sealed class ProviderSettingsManager(
             new("AI:Translation:ApiKey", "secret"),
             new("AI:Translation:MaxOutputTokens", "integer"),
         ]),
+        new("speech",
+        [
+            new("AI:Speech:Provider", "choice", ["None", "OpenAICompatible"]),
+            new("AI:Speech:Endpoint", "text"),
+            new("AI:Speech:Model", "text"),
+            new("AI:Speech:ApiKey", "secret"),
+        ]),
     ];
 
     public IReadOnlyList<ProviderGroupView> Describe() => Groups.Select(Describe).ToList();
@@ -422,6 +429,7 @@ internal sealed class ProviderSettingsManager(
                 "search" => await TestSearchAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false),
                 "queue" => await TestQueueAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false),
                 "ai" => await TestAiTranslationAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false),
+                "speech" => await TestSpeechAsync(scope.ServiceProvider, cancellationToken).ConfigureAwait(false),
                 _ => "valid",
             };
         }
@@ -521,6 +529,7 @@ internal sealed class ProviderSettingsManager(
                 },
                 "queue" => ValidateQueue(candidate.GetRequiredService<IConfiguration>()),
                 "ai" => candidate.GetRequiredService<IOptions<AiTranslationOptions>>().Value,
+                "speech" => candidate.GetRequiredService<IOptions<AiSpeechOptions>>().Value,
                 _ => (object)candidate.GetRequiredService<IOptions<ScanningOptions>>().Value,
             };
         }
@@ -643,6 +652,26 @@ internal sealed class ProviderSettingsManager(
     {
         if (services.GetRequiredService<IOptions<AiTranslationOptions>>().Value.ToProvider() is not { } provider) return "disabled";
         return await AiTranslationProviderProfiles.TryAsync(services.GetRequiredService<Application.Ai.IAiTextClient>(), provider, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends one second of silence.</summary>
+    private static async Task<string> TestSpeechAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        if (services.GetRequiredService<IOptions<AiSpeechOptions>>().Value.ToProvider() is not { } provider)
+        {
+            return "disabled";
+        }
+
+        try
+        {
+            await services.GetRequiredService<Application.Ai.IAiSpeechClient>().TranscribeAsync(
+                provider with { Timeout = TimeSpan.FromSeconds(45) }, new Application.Ai.AiAudio(Application.Ai.AudioLength.Silence(), "audio/wav", 1), cancellationToken).ConfigureAwait(false);
+            return "ok";
+        }
+        catch (Application.Ai.AiException ex)
+        {
+            return ex.Code == "ai_provider_unavailable" ? "unavailable" : "failed";
+        }
     }
 
     private static async Task<string> TestScannerAsync(IServiceProvider services, CancellationToken cancellationToken)

@@ -137,6 +137,10 @@ Owners choose an organization's AI provider for translation at `/api/v1/organiza
 whether the caller has the chat translated automatically; `PUT` with `{ automatic }` changes that (Phase 89). See the
 [Phase 88](../releases/phase-88-ai-providers.md) and [Phase 89](../releases/phase-89-translation-across-apps.md) records.
 
+Speech to text has the same settings at `/api/v1/organizations/{id}/ai/speech`, with a limit in minutes (Phase 91).
+Owners try it with `POST …/ai/speech/trial` (one audio file, up to a minute), which answers 202 with a job; `GET` returns
+its state and the text. See the [Phase 91 record](../releases/phase-91-speech-to-text-and-ai-jobs.md).
+
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
 an upload. `documents[].copied` is then `true`.

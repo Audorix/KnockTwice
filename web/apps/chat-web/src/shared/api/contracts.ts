@@ -1243,7 +1243,7 @@ export interface AiReceiver {
 }
 
 export interface AiCapabilityResponse {
-  capability: 'translation';
+  capability: 'translation' | 'speech';
   source: 'off' | 'own' | 'shared';
   canChange: boolean;
   provider: 'OpenAICompatible' | 'Anthropic' | null;
@@ -1256,9 +1256,31 @@ export interface AiCapabilityResponse {
   offered: AiReceiver | null;
   error: string | null;
   /** The current month first. */
-  usage: { month: string; inputTokens: number; outputTokens: number; requests: number }[];
+  usage: { month: string; inputTokens: number; outputTokens: number; requests: number; audioSeconds?: number }[];
   /** Phase 90: support cases are translated both ways. */
   supportCases?: boolean;
+  /** Phase 91: speech is limited in minutes of audio. */
+  monthlyMinuteLimit?: number | null;
+}
+
+/** Phase 91: work that waits for an AI provider. */
+export interface AiJob {
+  id: string;
+  state: 'waiting' | 'running' | 'done' | 'failed' | 'cancelled';
+  audioSeconds: number;
+  attempts: number;
+  maxAttempts: number;
+  requestedAt: string;
+  /** While it waits after a failed attempt. */
+  nextAttemptAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+  /** What was said; empty when nobody speaks. */
+  text: string | null;
+}
+
+export interface SpeechTrial {
+  trial: AiJob | null;
 }
 
 export interface TranslationAvailability {

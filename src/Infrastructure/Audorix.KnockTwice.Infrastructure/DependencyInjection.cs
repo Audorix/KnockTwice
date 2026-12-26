@@ -148,6 +148,8 @@ public static class DependencyInjection
         services.AddChatXSearch();
         services.AddOptions<AiTranslationOptions>().BindConfiguration(AiTranslationOptions.SectionName).ValidateOnStart();
         services.AddSingleton<IValidateOptions<AiTranslationOptions>, AiTranslationOptionsValidator>();
+        services.AddOptions<AiSpeechOptions>().BindConfiguration(AiSpeechOptions.SectionName).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AiSpeechOptions>, AiSpeechOptionsValidator>();
         // Phase 88: AI providers. Addresses entered by organizations are checked when a connection is opened, like webhooks.
         services.AddOptions<Application.Ai.AiSettings>().BindConfiguration(Application.Ai.AiSettings.SectionName);
         services.AddScoped<Application.Ai.IAiStore, EfAiStore>();
@@ -155,6 +157,8 @@ public static class DependencyInjection
         services.AddSingleton<Application.Ai.IInstallationAi, InstallationAi>();
         services.AddSingleton<Application.Ai.IAiKeyProtector, AiKeyProtector>();
         services.AddSingleton<Application.Ai.IAiTextClient, AiTextClient>();
+        services.AddSingleton<Application.Ai.IAiSpeechClient, AiSpeechClient>();
+        services.AddScoped<Application.Ai.IAiJobStore, EfAiJobStore>();
         foreach (var ownNetwork in new[] { true, false })
         {
             services.AddHttpClient(ownNetwork ? AiTextClient.InstallationClientName : AiTextClient.OrganizationClientName, client =>

@@ -404,6 +404,9 @@ settings.
 | `Backup:MaxAge` | `2.00:00:00` | Phase 87: administrators are warned when the last good backup reported with `report-backup` is older (1 hour to 90 days). Without any report nothing is expected. |
 | `AI:OfferToOrganizations` | `false` | Phase 88: organizations may choose the installation's AI provider instead of their own. Their usage counts towards its costs. Also in the administration. |
 | `AI:Translation:Provider` | `None` | The installation's provider for translation: `None`, `OpenAICompatible`, `Ollama` or `Anthropic` (Phase 88), with `Endpoint` (not needed for `Anthropic`), `Model`, `ApiKey`, `MaxOutputTokens` (4000) and `Timeout` (45 seconds). Named profiles made in the administration take precedence. |
+| `AI:Speech:Provider` | `None` | The installation's provider for speech to text: `None` or `OpenAICompatible` (Phase 91), with `Endpoint`, `Model` and, if needed, `ApiKey`. Used by organizations when `AI:OfferToOrganizations` is on. Also in the administration. |
+| `AI:JobsAtOnce` | `2` | Jobs one server sends to AI providers at the same time, 1 to 16 (Phase 91). Use 1 for a small AI server of your own. |
+| `AI:JobPollInterval` | `00:00:02` | How often to look for waiting jobs and for cancelled ones, at most 20 seconds. |
 | `Integrations:AllowPrivateNetworks` | `false` | Phase 85: lets webhooks, and since Phase 88 AI providers entered by organizations, reach private and local addresses, also with plain http. Only for installations whose organizations are all trusted with the server's internal network. |
 | `Integrations:RetryWindow` | `3.00:00:00` | Phase 85: how long a failed webhook delivery is repeated (1 minute to 14 days). |
 | `Integrations:HistoryRetention` | `30.00:00:00` | Phase 85: how long webhook deliveries stay in the history, at least `RetryWindow`. |

@@ -51,12 +51,17 @@ export function useVoiceNote({
   maxFileSize,
   disabled,
   onSend,
+  maxSeconds = maxVoiceNoteSeconds,
+  labels,
 }: {
   allowedExtensions: readonly string[] | undefined;
   maxFileSize: number | undefined;
   disabled?: boolean;
   /** Uploads the recording and sends it as a message; a rejection keeps the preview. */
   onSend: (file: File) => Promise<void>;
+  maxSeconds?: number;
+  /** Phase 91: where a recording is not a message. The button then shows its text. */
+  labels?: { record: string; panel: string; send: string };
 }): { button: ReactNode; panel: ReactNode; active: boolean } {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState<State>({ step: 'idle' });
@@ -116,7 +121,7 @@ export function useVoiceNote({
       if (event.data.size > 0) chunks.current.push(event.data);
     };
     media.onstop = () => {
-      const seconds = Math.min(maxVoiceNoteSeconds, (Date.now() - started.current) / 1000);
+      const seconds = Math.min(maxSeconds, (Date.now() - started.current) / 1000);
       release();
       if (cancelled.current) {
         setState({ step: 'idle' });
@@ -135,7 +140,7 @@ export function useVoiceNote({
     setState({ step: 'recording', seconds: 0 });
     timer.current = setInterval(() => {
       const seconds = (Date.now() - started.current) / 1000;
-      if (seconds >= maxVoiceNoteSeconds) stop(true);
+      if (seconds >= maxSeconds) stop(true);
       else setState((s) => (s.step === 'recording' ? { step: 'recording', seconds } : s));
     }, 250);
   };
@@ -173,9 +178,9 @@ export function useVoiceNote({
 
   const button =
     available && state.step === 'idle' ? (
-      <button type="button" className="cx-tool" disabled={disabled} onClick={() => void start()} title={t('voice.record')}>
+      <button type="button" className={labels ? 'btn btn-outline-secondary' : 'cx-tool'} disabled={disabled} onClick={() => void start()} title={labels ? undefined : t('voice.record')}>
         <MicGlyph />
-        <span className="visually-hidden">{t('voice.record')}</span>
+        <span className={labels ? 'ms-1' : 'visually-hidden'}>{labels?.record ?? t('voice.record')}</span>
       </button>
     ) : null;
 
@@ -187,14 +192,14 @@ export function useVoiceNote({
         </p>
       )
     ) : (
-      <div className="cx-voice" role="group" aria-label={t('voice.label')}>
+      <div className="cx-voice" role="group" aria-label={labels?.panel ?? t('voice.label')}>
         {state.step === 'recording' ? (
           <>
             <span className="cx-voice-dot" aria-hidden="true" />
             <span className="cx-voice-status" role="status">
               {t('voice.recording')} <span className="cx-voice-time">{formatDuration(state.seconds)}</span>
             </span>
-            <span className="cx-meta">{t('voice.limit', { time: formatDuration(maxVoiceNoteSeconds) })}</span>
+            <span className="cx-meta">{t('voice.limit', { time: formatDuration(maxSeconds) })}</span>
             <span className="cx-composer-spacer" />
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={cancel}>
               {t('voice.cancel')}
@@ -226,7 +231,7 @@ export function useVoiceNote({
               {t('voice.again')}
             </button>
             <button type="button" className="btn btn-sm btn-primary" disabled={state.step === 'sending'} onClick={() => void send()}>
-              {t(state.step === 'sending' ? 'voice.sending' : 'voice.send')}
+              {state.step === 'sending' ? t('voice.sending') : labels?.send ?? t('voice.send')}
             </button>
           </>
         )}

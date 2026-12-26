@@ -96,6 +96,10 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Ai.AiUsage> AiUsage => Set<Domain.Ai.AiUsage>();
 
+    public DbSet<Domain.Ai.AiJob> AiJobs => Set<Domain.Ai.AiJob>();
+
+    public DbSet<Domain.Ai.AiJobAudio> AiJobAudio => Set<Domain.Ai.AiJobAudio>();
+
     public DbSet<Domain.Tickets.ExternalTicket> ExternalTickets => Set<Domain.Tickets.ExternalTicket>();
 
     // Phase 85: service accounts, webhooks and their deliveries.

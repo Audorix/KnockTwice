@@ -1,7 +1,7 @@
 namespace Audorix.KnockTwice.Contracts.V1.Ai;
 
 /// <summary>What an organization's AI settings say for one capability (Phase 88). Never contains the key.</summary>
-/// <param name="Capability"><c>translation</c>.</param>
+/// <param name="Capability"><c>translation</c> or <c>speech</c>.</param>
 /// <param name="Source"><c>off</c>, <c>own</c> or <c>shared</c>.</param>
 /// <param name="CanChange">Only owners can.</param>
 /// <param name="Provider">For an own provider: <c>OpenAICompatible</c> or <c>Anthropic</c>.</param>
@@ -11,6 +11,7 @@ namespace Audorix.KnockTwice.Contracts.V1.Ai;
 /// <param name="Error">Why the last request failed.</param>
 /// <param name="Usage">The current month first, then earlier months with usage.</param>
 /// <param name="SupportCases">Support cases are translated both ways (Phase 90).</param>
+/// <param name="MonthlyMinuteLimit">For <c>speech</c>, instead of the limit in tokens.</param>
 public sealed record AiCapabilityResponse(
     string Capability,
     string Source,
@@ -24,7 +25,8 @@ public sealed record AiCapabilityResponse(
     AiReceiverResponse? Offered,
     string? Error,
     IReadOnlyList<AiUsageResponse> Usage,
-    bool SupportCases = false);
+    bool SupportCases = false,
+    long? MonthlyMinuteLimit = null);
 
 /// <param name="Provider"><c>OpenAICompatible</c>, <c>Ollama</c> or <c>Anthropic</c>.</param>
 /// <param name="Host">The server that receives the text; null inside the installation's own network.</param>
@@ -32,12 +34,24 @@ public sealed record AiCapabilityResponse(
 public sealed record AiReceiverResponse(string Provider, string? Host, bool Local, bool Shared);
 
 /// <param name="Month">For example <c>2026-12</c> (UTC).</param>
-public sealed record AiUsageResponse(string Month, long InputTokens, long OutputTokens, long Requests);
+/// <param name="AudioSeconds">For <c>speech</c>, instead of tokens.</param>
+public sealed record AiUsageResponse(string Month, long InputTokens, long OutputTokens, long Requests, long AudioSeconds = 0);
 
 /// <param name="Source"><c>own</c> or <c>shared</c>. The next four are for an own provider.</param>
 /// <param name="Endpoint">Not needed for <c>Anthropic</c>.</param>
 /// <param name="Key">Not needed again for the same provider at the same address.</param>
-public sealed record SetAiCapabilityRequest(string? Source, string? Provider, string? Endpoint, string? Model, string? Key, long? MonthlyTokenLimit);
+public sealed record SetAiCapabilityRequest(string? Source, string? Provider, string? Endpoint, string? Model, string? Key, long? MonthlyTokenLimit, long? MonthlyMinuteLimit = null);
+
+/// <summary>An owner's try-out of speech-to-text (Phase 91); null when there is none.</summary>
+public sealed record SpeechTrialResponse(AiJobResponse? Trial);
+
+/// <summary>Work that waits for an AI provider.</summary>
+/// <param name="State"><c>waiting</c>, <c>running</c>, <c>done</c>, <c>failed</c> or <c>cancelled</c>.</param>
+/// <param name="NextAttemptAt">While it waits after a failed attempt.</param>
+/// <param name="Error">Why the last attempt failed, or why it was stopped (<c>ai_off</c>).</param>
+/// <param name="Text">What was said. Empty when nobody speaks.</param>
+public sealed record AiJobResponse(
+    Guid Id, string State, int AudioSeconds, int Attempts, int MaxAttempts, DateTimeOffset RequestedAt, DateTimeOffset? NextAttemptAt, DateTimeOffset? FinishedAt, string? Error, string? Text);
 
 /// <summary>Whether messages of a conversation can be translated.</summary>
 /// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>, or <c>ai_not_allowed</c>.</param>

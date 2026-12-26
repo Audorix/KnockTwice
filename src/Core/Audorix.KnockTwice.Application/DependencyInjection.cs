@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<Tickets.TicketService>();
         services.AddScoped<Recovery.RecoveryService>();
         services.AddScoped<Ai.AiService>();
+        services.AddScoped<Ai.AiJobService>();
         services.AddScoped<Translation.MessageTranslationService>();
         services.AddScoped<Translation.SupportTranslationService>();
         services.AddSingleton<PrivateChats.PrivateChatRegistry>();

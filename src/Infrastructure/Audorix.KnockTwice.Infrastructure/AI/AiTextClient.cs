@@ -147,7 +147,7 @@ internal sealed class AiTextClient(IHttpClientFactory clients) : IAiTextClient
     private static long? Count(JsonElement usage, string name) =>
         usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var count) && count >= 0 ? count : null;
 
-    private static AiException Refused(HttpStatusCode status) => new((int)status switch
+    internal static AiException Refused(HttpStatusCode status) => new((int)status switch
     {
         401 or 403 => "ai_key_rejected",
         429 => "ai_rate_limited",

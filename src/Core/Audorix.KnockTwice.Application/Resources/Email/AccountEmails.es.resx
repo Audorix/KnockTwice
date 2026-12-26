@@ -21,6 +21,9 @@
   <data name="AiReachedSubject" xml:space="preserve"><value>Knock Twice: se ha alcanzado el límite de IA</value></data>
   <data name="AiReachedBody" xml:space="preserve"><value>{0} ha alcanzado su límite mensual para traducir mensajes. La traducción vuelve el mes que viene, o cuando un propietario aumente el límite. Todo lo demás funciona como antes.</value></data>
   <data name="AiUsed" xml:space="preserve"><value>Uso de este mes: {0} de {1} tokens.</value></data>
+  <data name="AiSpeechNearBody" xml:space="preserve"><value>{0} ha usado el 80 % de su límite mensual para convertir voz en texto. Al llegar al límite, esta función se detiene hasta el mes siguiente.</value></data>
+  <data name="AiSpeechReachedBody" xml:space="preserve"><value>{0} ha alcanzado su límite mensual para convertir voz en texto. La función vuelve el mes que viene, o cuando un propietario aumente el límite. Todo lo demás funciona como antes.</value></data>
+  <data name="AiSpeechUsed" xml:space="preserve"><value>Uso de este mes: {0} de {1} minutos de audio.</value></data>
   <data name="AiAction" xml:space="preserve"><value>Abrir la organización</value></data>
   <data name="AiOnce" xml:space="preserve"><value>Recibe este correo una sola vez por límite y mes porque es propietario de la organización.</value></data>
   <data name="BackupSubject" xml:space="preserve"><value>Knock Twice: revise sus copias de seguridad</value></data>

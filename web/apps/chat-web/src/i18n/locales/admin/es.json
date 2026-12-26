@@ -402,6 +402,7 @@
       "scanning": "Análisis antimalware",
       "queue": "Cola de enrutamiento de soporte",
       "ai": "Traducción con IA",
+      "speech": "Voz a texto",
       "restartRequired": "Requiere reinicio",
       "secretSet": "Configurado: escriba para reemplazar",
       "secretEmpty": "Sin configurar",
@@ -462,7 +463,11 @@
         "AI_Translation_Endpoint": "URL base de la API del proveedor",
         "AI_Translation_Model": "Nombre del modelo",
         "AI_Translation_ApiKey": "Clave de API",
-        "AI_Translation_MaxOutputTokens": "Máximo de tokens de respuesta"
+        "AI_Translation_MaxOutputTokens": "Máximo de tokens de respuesta",
+        "AI_Speech_Provider": "Proveedor de voz",
+        "AI_Speech_Endpoint": "URL base de la API del proveedor",
+        "AI_Speech_Model": "Nombre del modelo",
+        "AI_Speech_ApiKey": "Clave de API (si hace falta)"
       },
       "search": "Búsqueda de mensajes",
       "subtitle": "Revise los servicios que usa esta instalación.",
@@ -491,7 +496,8 @@
         "scanning": "Analice los archivos subidos antes de que alguien pueda descargarlos.",
         "search": "Dónde se indexan los mensajes para la búsqueda.",
         "queue": "La base de datos es el proveedor activo actualmente. Aquí se pueden validar y guardar los ajustes de Redis; el enrutamiento con Redis se activará cuando se instale su trabajador.",
-        "ai": "Configure Claude, un proveedor compatible con OpenAI u Ollama. Traduce los chats personales de quienes tengan permiso para traducir, y los de las organizaciones si se lo ofrece. El texto de un mensaje se envía cuando alguien lo hace traducir. Los mensajes originales no cambian."
+        "ai": "Configure Claude, un proveedor compatible con OpenAI u Ollama. Traduce los chats personales de quienes tengan permiso para traducir, y los de las organizaciones si se lo ofrece. El texto de un mensaje se envía cuando alguien lo hace traducir. Los mensajes originales no cambian.",
+        "speech": "Configure un servicio con la interfaz de transcripción de OpenAI, también uno propio. Las organizaciones solo lo usan si usted les ofrece el proveedor de IA y un propietario lo activa."
       },
       "sections": {
         "Smtp": "Conexión SMTP",
@@ -500,7 +506,8 @@
         "Local": "Carpeta local",
         "S3": "Almacenamiento S3",
         "ClamAv": "ClamAV",
-        "OpenSearch": "OpenSearch"
+        "OpenSearch": "OpenSearch",
+        "Speech": "Voz a texto"
       },
       "saveConfiguration": "Guardar la configuración",
       "testTitle": "Prueba",

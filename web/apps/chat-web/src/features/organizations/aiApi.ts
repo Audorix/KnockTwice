@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
-import type { AiCapabilityResponse, AiReceiver } from '../../shared/api/contracts';
-import { getJson, sendJson } from '../../shared/api/httpClient';
+import type { AiCapabilityResponse, AiReceiver, SpeechTrial } from '../../shared/api/contracts';
+import { getJson, sendJson, uploadFile } from '../../shared/api/httpClient';
 
-/** Phase 88: the organization's AI provider for translating messages. */
-const url = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/ai/translation`;
+export type AiCapability = AiCapabilityResponse['capability'];
+
+/** Phase 88: the organization's AI provider for translating messages, and (Phase 91) for speech-to-text. */
+const url = (organizationId: string, capability: AiCapability) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/ai/${capability}`;
 
 export interface AiInput {
   source: 'own' | 'shared';
@@ -12,16 +14,26 @@ export interface AiInput {
   model?: string;
   /** Only when it is new. */
   key?: string;
-  monthlyTokenLimit: number;
+  monthlyTokenLimit?: number;
+  /** For speech. */
+  monthlyMinuteLimit?: number;
 }
 
-export const getAi = async (organizationId: string) => (await getJson<AiCapabilityResponse>(url(organizationId))).body!;
-export const saveAi = async (organizationId: string, input: AiInput) => (await sendJson<AiCapabilityResponse>('PUT', url(organizationId), input))!;
-export const switchOffAi = (organizationId: string) => sendJson('DELETE', url(organizationId));
+export const getAi = async (organizationId: string, capability: AiCapability) => (await getJson<AiCapabilityResponse>(url(organizationId, capability))).body!;
+export const saveAi = async (organizationId: string, capability: AiCapability, input: AiInput) => (await sendJson<AiCapabilityResponse>('PUT', url(organizationId, capability), input))!;
+export const switchOffAi = (organizationId: string, capability: AiCapability) => sendJson('DELETE', url(organizationId, capability));
 
 /** Phase 90: support cases translated both ways, or not. */
 export const setSupportCases = async (organizationId: string, enabled: boolean) =>
-  (await sendJson<AiCapabilityResponse>('PUT', `${url(organizationId)}/support`, { enabled }))!;
+  (await sendJson<AiCapabilityResponse>('PUT', `${url(organizationId, 'translation')}/support`, { enabled }))!;
+
+/** Phase 91: an owner's own try-out of speech-to-text. */
+const trialUrl = (organizationId: string) => `${url(organizationId, 'speech')}/trial`;
+export const getTrial = async (organizationId: string) => (await getJson<SpeechTrial>(trialUrl(organizationId))).body!.trial;
+export const startTrial = async (organizationId: string, recording: File) => (await uploadFile<SpeechTrial>(trialUrl(organizationId), recording, recording.name)).trial;
+export const changeTrial = async (organizationId: string, jobId: string, action: 'cancel' | 'retry') =>
+  (await sendJson<SpeechTrial>('POST', `${trialUrl(organizationId)}/${jobId}/${action}`))!.trial;
+export const removeTrial = (organizationId: string) => sendJson('DELETE', trialUrl(organizationId));
 
 /** In words, who receives the text. */
 export function receiverName(receiver: AiReceiver, t: TFunction): string {

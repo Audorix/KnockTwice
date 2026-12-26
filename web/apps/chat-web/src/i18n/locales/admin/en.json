@@ -402,6 +402,7 @@
       "scanning": "Malware scanning",
       "queue": "Support routing queue",
       "ai": "AI translation",
+      "speech": "Speech to text",
       "restartRequired": "Restart required",
       "secretSet": "Set — type to replace",
       "secretEmpty": "Not set",
@@ -462,7 +463,11 @@
         "AI_Translation_Endpoint": "Provider API base URL",
         "AI_Translation_Model": "Model name",
         "AI_Translation_ApiKey": "API key",
-        "AI_Translation_MaxOutputTokens": "Maximum response tokens"
+        "AI_Translation_MaxOutputTokens": "Maximum response tokens",
+        "AI_Speech_Provider": "Speech provider",
+        "AI_Speech_Endpoint": "Provider API base URL",
+        "AI_Speech_Model": "Model name",
+        "AI_Speech_ApiKey": "API key (if needed)"
       },
       "search": "Message search",
       "subtitle": "Review the services used by this installation.",
@@ -491,7 +496,8 @@
         "scanning": "Check uploaded files for malware before anyone can download them.",
         "search": "Where messages are indexed for search.",
         "queue": "The database is the active provider today. Redis settings can be validated and saved here; Redis routing activates when its worker is installed.",
-        "ai": "Configure Claude, an OpenAI-compatible provider or Ollama. It translates personal chats for people with the translate permission, and chats of organizations if you offer it to them. The text of a message is sent when someone has it translated. Original messages remain unchanged."
+        "ai": "Configure Claude, an OpenAI-compatible provider or Ollama. It translates personal chats for people with the translate permission, and chats of organizations if you offer it to them. The text of a message is sent when someone has it translated. Original messages remain unchanged.",
+        "speech": "Configure a service with OpenAI’s interface for transcriptions, also one of your own. Organizations use it only if you offer the AI provider to them and an owner switches it on."
       },
       "sections": {
         "Smtp": "SMTP connection",
@@ -500,7 +506,8 @@
         "Local": "Local folder",
         "S3": "S3 storage",
         "ClamAv": "ClamAV",
-        "OpenSearch": "OpenSearch"
+        "OpenSearch": "OpenSearch",
+        "Speech": "Speech to text"
       },
       "saveConfiguration": "Save configuration",
       "testTitle": "Test",

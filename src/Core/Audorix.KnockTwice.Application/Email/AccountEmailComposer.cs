@@ -51,9 +51,11 @@ public sealed class AccountEmailComposer
     {
         ArgumentNullException.ThrowIfNull(warning);
         var reached = warning.Percent >= 100;
+        var speech = warning.Capability == Domain.Ai.AiCapability.Speech; // Counted in seconds, told in minutes.
+        var unit = speech ? 60 : 1;
         return Compose(language, "ai-limit", to, reached ? "AiReachedSubject" : "AiNearSubject", displayName,
-            [Format(reached ? "AiReachedBody" : "AiNearBody", warning.OrganizationName),
-                Format("AiUsed", warning.Used.ToString("N0", CultureInfo.GetCultureInfo(language)), warning.Limit.ToString("N0", CultureInfo.GetCultureInfo(language)))],
+            [Format((speech ? "AiSpeech" : "Ai") + (reached ? "ReachedBody" : "NearBody"), warning.OrganizationName),
+                Format(speech ? "AiSpeechUsed" : "AiUsed", (warning.Used / unit).ToString("N0", CultureInfo.GetCultureInfo(language)), (warning.Limit / unit).ToString("N0", CultureInfo.GetCultureInfo(language)))],
             (Text("AiAction"), link), Text("AiOnce"), requested: false);
     }
 

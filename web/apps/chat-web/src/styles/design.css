@@ -10371,3 +10371,12 @@ button.cx-person:hover .cx-person-name {
 .cx-ai-usage {
   --bs-table-bg: transparent;
 }
+
+/* Phase 91: what a provider understood. */
+.cx-speech-text {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--bs-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

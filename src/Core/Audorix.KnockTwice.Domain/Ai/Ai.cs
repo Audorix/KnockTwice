@@ -4,6 +4,9 @@ namespace Audorix.KnockTwice.Domain.Ai;
 public enum AiCapability
 {
     Translation = 1,
+
+    /// <summary>Speech to text (Phase 91). Its limit and usage count seconds of audio instead of tokens.</summary>
+    Speech = 2,
 }
 
 /// <summary>Whose provider an organization uses. Without a setting, a capability is off.</summary>
@@ -31,6 +34,9 @@ public sealed class AiSetting
     public const long MinLimit = 1000;
     public const long MaxLimit = 1_000_000_000_000;
 
+    /// <summary>For speech, in minutes.</summary>
+    public const long MaxMinutes = 10_000_000;
+
     private AiSetting(Guid organizationId, AiCapability capability)
     {
         OrganizationId = organizationId;
@@ -52,7 +58,7 @@ public sealed class AiSetting
 
     public string? ProtectedKey { get; private set; }
 
-    /// <summary>Tokens per calendar month (UTC), sent and received together.</summary>
+    /// <summary>Tokens per calendar month (UTC), sent and received together. For speech: seconds of audio.</summary>
     public long MonthlyTokenLimit { get; private set; }
 
     /// <summary>Support cases are translated both ways (Phase 90). A decision of its own; stays when the provider changes.</summary>
@@ -89,6 +95,7 @@ public sealed class AiUsage
     /// <summary>For example 202612 (UTC).</summary>
     public int Month { get; private set; }
 
+    /// <summary>For speech: seconds of audio.</summary>
     public long InputTokens { get; private set; }
 
     public long OutputTokens { get; private set; }

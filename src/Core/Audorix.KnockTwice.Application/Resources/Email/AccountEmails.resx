@@ -21,6 +21,9 @@
   <data name="AiReachedSubject" xml:space="preserve"><value>Knock Twice: the AI limit is reached</value></data>
   <data name="AiReachedBody" xml:space="preserve"><value>{0} has reached its monthly limit for translating messages. Translation starts again next month, or when an owner raises the limit. Everything else works as before.</value></data>
   <data name="AiUsed" xml:space="preserve"><value>Used this month: {0} of {1} tokens.</value></data>
+  <data name="AiSpeechNearBody" xml:space="preserve"><value>{0} has used 80% of its monthly limit for turning speech into text. At the limit, this stops until the next month.</value></data>
+  <data name="AiSpeechReachedBody" xml:space="preserve"><value>{0} has reached its monthly limit for turning speech into text. It starts again next month, or when an owner raises the limit. Everything else works as before.</value></data>
+  <data name="AiSpeechUsed" xml:space="preserve"><value>Used this month: {0} of {1} minutes of audio.</value></data>
   <data name="AiAction" xml:space="preserve"><value>Open the organization</value></data>
   <data name="AiOnce" xml:space="preserve"><value>You get this email once for each limit and month because you own the organization.</value></data>
   <data name="BackupSubject" xml:space="preserve"><value>Knock Twice: check your backups</value></data>
