@@ -16,9 +16,13 @@ import type {
   ReactionResponse,
   SearchResponse,
   ThreadResponse,
+  TranscriptionAvailability,
   TranslationAvailability,
+  VoiceTranscript,
 } from '@contracts';
 import { ApiError, type ApiClient } from './client';
+
+const transcriptOf = (attachmentId: string) => `/api/v1/attachments/${encodeURIComponent(attachmentId)}/transcript`;
 
 /** The calls the app makes, typed with the web app's contracts. */
 export const knockTwice = {
@@ -126,6 +130,15 @@ export const knockTwice = {
 
   translate: async (api: ApiClient, conversationId: string, messageId: string, targetLanguage: string) =>
     (await api.send<{ translation: string }>('POST', `${message(conversationId, messageId)}/translate`, { targetLanguage }))!.translation,
+
+  // Voice notes as text (Phase 92).
+  transcription: async (api: ApiClient, conversationId: string) => (await api.get<TranscriptionAvailability>(`${conversation(conversationId)}/transcription`)) ?? null,
+
+  transcript: async (api: ApiClient, attachmentId: string) => (await api.get<VoiceTranscript>(transcriptOf(attachmentId)))!,
+
+  askForTranscript: async (api: ApiClient, attachmentId: string) => (await api.send<VoiceTranscript>('POST', transcriptOf(attachmentId)))!,
+
+  cancelTranscript: async (api: ApiClient, attachmentId: string) => (await api.send<VoiceTranscript>('POST', `${transcriptOf(attachmentId)}/cancel`))!,
 
   // Drafts (Phase 20): one per conversation and thread, shared by every device.
   drafts: async (api: ApiClient) => (await api.get<DraftResponse[]>('/api/v1/drafts')) ?? [],

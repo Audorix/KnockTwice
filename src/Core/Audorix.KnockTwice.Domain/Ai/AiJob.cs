@@ -13,6 +13,9 @@ public enum AiJobKind
 {
     /// <summary>An owner tries speech-to-text with a short recording in the settings.</summary>
     SpeechTrial = 1,
+
+    /// <summary>A voice note of a conversation, for everybody who can read the message (Phase 92).</summary>
+    VoiceNote = 2,
 }
 
 /// <summary>
@@ -41,6 +44,9 @@ public sealed class AiJob
     public AiCapability Capability { get; private set; }
 
     public AiJobKind Kind { get; private set; }
+
+    /// <summary>The sent file it is about; null for a try-out, which has a recording of its own.</summary>
+    public Guid? AttachmentId { get; private set; }
 
     public AiJobState State { get; private set; } = AiJobState.Waiting;
 
@@ -72,6 +78,16 @@ public sealed class AiJob
     public static AiJob SpeechTrial(Guid id, Guid organizationId, Guid userId, string contentType, int audioSeconds, DateTimeOffset nowUtc) =>
         new(id, organizationId, userId, AiCapability.Speech, AiJobKind.SpeechTrial)
         {
+            ContentType = contentType,
+            AudioSeconds = audioSeconds,
+            AvailableTicks = nowUtc.UtcTicks,
+            RequestedTicks = nowUtc.UtcTicks,
+        };
+
+    public static AiJob VoiceNote(Guid id, Guid organizationId, Guid userId, Guid attachmentId, string contentType, int audioSeconds, DateTimeOffset nowUtc) =>
+        new(id, organizationId, userId, AiCapability.Speech, AiJobKind.VoiceNote)
+        {
+            AttachmentId = attachmentId,
             ContentType = contentType,
             AudioSeconds = audioSeconds,
             AvailableTicks = nowUtc.UtcTicks,

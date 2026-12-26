@@ -189,6 +189,12 @@ public interface IConversationStore
     /// <summary>Phase 88: at once, for translations that were saved while the message changed.</summary>
     Task EraseTranslationsAsync(Guid entryId, CancellationToken cancellationToken);
 
+    /// <summary>Phase 92: texts of voice notes go with their message, in the same save.</summary>
+    Task RemoveTranscriptsAsync(Guid entryId, CancellationToken cancellationToken);
+
+    /// <summary>Phase 92: at once, for a text saved in this moment, and for work that still waits or runs.</summary>
+    Task EraseTranscriptsAsync(Guid entryId, CancellationToken cancellationToken);
+
     /// <summary>What <paramref name="deletedByUserId"/> deleted in the conversation after <paramref name="sinceTicks"/>, newest first.</summary>
     Task<IReadOnlyList<DeletedMessage>> ListDeletedMessagesAsync(Guid conversationId, Guid deletedByUserId, long sinceTicks, int limit, CancellationToken cancellationToken);
 
@@ -776,11 +782,14 @@ public sealed partial class ConversationService(
             .Distinct().ToList();
         var users = await directory.GetSummariesAsync(userIds, cancellationToken).ConfigureAwait(false);
         var messageIds = entries.Where(e => e is { IsMessage: true, IsDeleted: false }).Select(e => e.Id).ToList();
-        var files = messageIds.Count == 0 || (fresh.IsNew && !fresh.HasFiles)
+        var ready = messageIds.Count == 0 || (fresh.IsNew && !fresh.HasFiles)
             ? []
-            : (await attachments.ListReadyForMessagesAsync(messageIds, cancellationToken).ConfigureAwait(false))
-                .GroupBy(a => a.MessageEntryId!.Value)
-                .ToDictionary(g => g.Key, g => g.OrderBy(a => a.CreatedAtUtc).ThenBy(a => a.Id).Select(Attachments.AttachmentService.ToView).ToList());
+            : await attachments.ListReadyForMessagesAsync(messageIds, cancellationToken).ConfigureAwait(false);
+        var spoken = fresh.IsNew ? [] : ready.Where(a => Attachments.FileTypes.KindOf(a.ContentType) == Attachments.FileKind.Audio).Select(a => a.Id).ToList();
+        var transcripts = spoken.Count == 0 ? null : await attachments.ListTranscriptsAsync(spoken, cancellationToken).ConfigureAwait(false);
+        var files = ready.GroupBy(a => a.MessageEntryId!.Value)
+            .ToDictionary(g => g.Key, g => g.OrderBy(a => a.CreatedAtUtc).ThenBy(a => a.Id)
+                .Select(a => Attachments.AttachmentService.ToView(a) with { Transcript = transcripts?.GetValueOrDefault(a.Id) }).ToList());
         var reactions = messageIds.Count == 0 || fresh.IsNew
             ? []
             : (await store.ListReactionsAsync(messageIds, cancellationToken).ConfigureAwait(false))

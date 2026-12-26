@@ -5,6 +5,7 @@ import { Avatar } from '../../shared/components/Avatar';
 import { FormAlert } from '../../shared/components/Field';
 import { formatDateTime } from '../../shared/format';
 import { AttachmentList } from '../attachments/Attachments';
+import type { Transcription } from '../attachments/transcripts';
 import { LinkedDocuments } from '../drives/LinkedDocuments';
 import * as files from '../attachments/attachmentsApi';
 import { errorMessage } from '../auth/errors';
@@ -210,6 +211,7 @@ export function ThreadPanel({
   onReaction,
   onRead,
   translations,
+  transcription,
 }: {
   conversationId: string;
   rootId: string;
@@ -224,6 +226,7 @@ export function ThreadPanel({
   onReaction: (messageId: string, emoji: string, reacted: boolean) => Promise<void>;
   onRead: () => void;
   translations: Translations;
+  transcription: Transcription;
 }) {
   const { t } = useTranslation();
   const [root, setRoot] = useState<ConversationEntryResponse | null>(null);
@@ -440,7 +443,7 @@ export function ThreadPanel({
                   }
                 />
               )}
-              <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
+              <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} transcription={transcription} />
               <LinkedDocuments
                 items={entry.documents}
                 onSaveCopy={entry.actor?.id === me ? async (index) => {

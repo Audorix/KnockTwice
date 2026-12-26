@@ -97,6 +97,30 @@ describe('Speech to text of an organization (Phase 91)', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('allows voice notes separately, after a question (Phase 92)', async () => {
+    const sent: unknown[] = [];
+    mockFetch({
+      ...csrf,
+      [`GET ${url}`]: () => json(200, { ...own, voiceNotes: false }),
+      [`GET ${url}/trial`]: () => json(200, { trial: null }),
+      [`PUT ${url}/voice-notes`]: (init) => {
+        const { allowed } = JSON.parse(String(init?.body)) as { allowed: boolean };
+        sent.push(allowed);
+        return json(200, { ...own, voiceNotes: allowed });
+      },
+    });
+    const user = userEvent.setup();
+    render(<OrganizationSpeechSection organizationId="o1" />);
+    expect(await screen.findByText('Off: voice notes are not sent.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Allow voice notes' }));
+    expect(sent).toEqual([]);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Allow voice notes' }));
+    expect(await screen.findByText('On: people can have voice notes turned into text.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Stop allowing voice notes' }));
+    expect(await screen.findByText('Off: voice notes are not sent.')).toBeInTheDocument();
+    expect(sent).toEqual([true, false]);
+  });
+
   it('records, waits, tries again and shows the text', async () => {
     let trial: typeof job | null = null;
     const calls: string[] = [];

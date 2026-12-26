@@ -674,8 +674,9 @@
     "ai_job_not_failed": "This try-out cannot be repeated.",
     "ai_job_interrupted": "The server was stopped while working on it. Try again.",
     "ai_audio_invalid": "This recording cannot be read.",
-    "ai_not_allowed": "You do not have permission to translate personal chats.",
-    "support_translation_off": "Translated support cases are switched off for this organization."
+    "ai_not_allowed": "You do not have permission to use AI in this chat.",
+    "support_translation_off": "Translated support cases are switched off for this organization.",
+    "ai_voice_note_too_long": "This recording is too long. Five minutes is the most."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -2967,7 +2968,7 @@
     },
     "speech": {
       "title": "Speech to text",
-      "hint": "The provider turns recordings of this organization into text. So far only owners can use it, to try it below; voice notes in chats are not sent. Personal chats and temporary private chats are never sent.",
+      "hint": "The provider turns recordings of this organization into text: an owner’s try-out and, once you allow it, voice notes in chats. Personal chats and temporary private chats are never sent.",
       "isOff": "Off: no recordings are sent to an AI provider.",
       "isOn": "On: recordings are sent to {{receiver}}.",
       "used": "This month: {{used}} minutes",
@@ -2999,6 +3000,16 @@
         "remove": "Delete",
         "noRecorder": "This browser cannot record audio."
       }
+    },
+    "voiceNotes": {
+      "title": "Voice notes in chats",
+      "hint": "Every member and guest can have a voice note or a short audio file turned into text, up to five minutes each. Everybody who can read the message sees the text. Nothing is sent until somebody asks.",
+      "isOn": "On: people can have voice notes turned into text.",
+      "isOff": "Off: voice notes are not sent.",
+      "on": "Allow voice notes",
+      "off": "Stop allowing voice notes",
+      "confirmTitle": "Allow voice notes?",
+      "confirmText": "When somebody asks, the voice note is sent to the provider, also when another person recorded it. Tell your people about it first."
     }
   },
   "translation": {
@@ -3040,5 +3051,18 @@
     },
     "writtenByAgent": "Written by the agent",
     "stopSupport": "Stop for all cases"
+  },
+  "transcript": {
+    "action": "Turn into text",
+    "label": "Text of the recording, written by AI",
+    "nothing": "No words were recognized.",
+    "waiting": "Waiting for its turn…",
+    "running": "Turning into text…",
+    "again": "Trying again at {{time}}",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "failed": "No text.",
+    "consentTitle": "Send voice notes to be turned into text?",
+    "consentText": "The voice note is sent to {{receiver}}. The text then appears under it for everybody in this chat. You are not asked again for this receiver."
   }
 }

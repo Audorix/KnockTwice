@@ -48,6 +48,29 @@ internal static class AiEndpoints
             return TypedResults.NoContent();
         }).WithSummary("Erases the caller's try-out with its recording and result.");
 
+        // Phase 92: voice notes of conversations, for everybody who can read them.
+        speech.MapPut("/voice-notes", async (Guid organizationId, SetVoiceNotesRequest request, HttpContext http, AiService service, CancellationToken ct) =>
+        {
+            var userId = http.User.RequireUserId();
+            await service.SetVoiceNotesAsync(userId, organizationId, request.Allowed, ct);
+            return TypedResults.Ok(ToResponse(await service.GetAsync(userId, organizationId, AiCapability.Speech, ct)));
+        }).WithSummary("Lets members have voice notes turned into text, or not (owners). Off at first, also when speech-to-text is on.");
+        v1.MapGet("/conversations/{conversationId:guid}/transcription", async (Guid conversationId, HttpContext http, VoiceNoteService service, CancellationToken ct) =>
+        {
+            var found = await service.FindAsync(http.User.RequireUserId(), conversationId, ct);
+            return TypedResults.Ok(new TranscriptionAvailabilityResponse(found.Reason is null, found.Reason, ToReceiver(found.Provider)));
+        }).RequireAuthorization().WithTags("Attachments").WithSummary("Whether the caller can have voice notes of the conversation turned into text, and who would receive them.");
+        var transcript = v1.MapGroup("/attachments/{attachmentId:guid}/transcript").RequireAuthorization().WithTags("Attachments");
+        transcript.MapGet("", async (Guid attachmentId, HttpContext http, VoiceNoteService service, CancellationToken ct) =>
+            TypedResults.Ok(ToTranscript(await service.GetAsync(http.User.RequireUserId(), attachmentId, ct))))
+            .WithSummary("The text of a voice note, or how far it is. Messages contain the text as well.");
+        transcript.MapPost("", async (Guid attachmentId, HttpContext http, VoiceNoteService service, CancellationToken ct) =>
+            TypedResults.Accepted((string?)null, ToTranscript(await service.StartAsync(http.User.RequireUserId(), attachmentId, ct))))
+            .WithSummary("Has audio of up to five minutes turned into text in the background, once for everybody who can read the message. Also tries again after a failure.");
+        transcript.MapPost("/cancel", async (Guid attachmentId, HttpContext http, VoiceNoteService service, CancellationToken ct) =>
+            TypedResults.Ok(ToTranscript(await service.CancelAsync(http.User.RequireUserId(), attachmentId, ct))))
+            .WithSummary("Stops it, for whoever asked.");
+
         // Phase 89: members of an organization need no permission; the service decides.
         var conversations = v1.MapGroup("/conversations/{conversationId:guid}").RequireAuthorization().WithTags("Messages");
         conversations.MapGet("/translation", async (Guid conversationId, HttpContext http, IAuthorizationService authorization, MessageTranslationService service, CancellationToken ct) =>
@@ -110,6 +133,13 @@ internal static class AiEndpoints
         job.Id, job.State.ToString().ToLowerInvariant(), job.AudioSeconds, job.Attempts, AiJobService.MaxAttempts, At(job.RequestedTicks),
         job is { State: AiJobState.Waiting, Attempts: > 0 } ? At(job.AvailableTicks) : null, job.FinishedTicks > 0 ? At(job.FinishedTicks) : null, job.ErrorCode, job.Result));
 
+    private static TranscriptResponse ToTranscript(TranscriptView view) => view switch
+    {
+        { Text: { } text } => new("done", text, null, null, false),
+        { Job: { } job } => new(job.State.ToString().ToLowerInvariant(), null, job.ErrorCode, job is { State: AiJobState.Waiting, Attempts: > 0 } ? At(job.AvailableTicks) : null, view.CanCancel),
+        _ => new("none", null, null, null, false),
+    };
+
     private static DateTimeOffset At(long ticks) => new(ticks, TimeSpan.Zero);
 
     private static async Task<bool> HasPermissionAsync(HttpContext http, IAuthorizationService authorization) =>
@@ -141,7 +171,7 @@ internal static class AiEndpoints
         return new AiCapabilityResponse(speech ? "speech" : "translation", setting is null ? "off" : own ? "own" : "shared", view.CanChange, setting?.Provider, setting?.Endpoint, setting?.Model,
             setting?.ProtectedKey is not null, speech ? null : setting?.MonthlyTokenLimit, receiver, ToReceiver(view.Shared),
             setting?.Source == AiSource.Shared && view.Shared is null ? "ai_not_offered" : setting?.ErrorCode, usage, setting?.SupportCases == true,
-            speech ? setting?.MonthlyTokenLimit / 60 : null);
+            speech ? setting?.MonthlyTokenLimit / 60 : null, setting?.VoiceNotes == true);
     }
 
     private static AiReceiverResponse? ToReceiver(AiTextProvider? provider) =>

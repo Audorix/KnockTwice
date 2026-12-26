@@ -638,6 +638,8 @@ export interface MessageAttachmentResponse {
   contentType: string;
   kind: AttachmentKind;
   size: number;
+  /** Phase 92: what is said in a voice note, once somebody has asked for it. */
+  transcript?: string | null;
 }
 
 export type AttachmentStatus = 'pending_upload' | 'quarantined' | 'ready' | 'rejected' | 'deleted';
@@ -1259,6 +1261,8 @@ export interface AiCapabilityResponse {
   usage: { month: string; inputTokens: number; outputTokens: number; requests: number; audioSeconds?: number }[];
   /** Phase 90: support cases are translated both ways. */
   supportCases?: boolean;
+  /** Phase 92, for speech: members may have voice notes turned into text. */
+  voiceNotes?: boolean;
   /** Phase 91: speech is limited in minutes of audio. */
   monthlyMinuteLimit?: number | null;
 }
@@ -1281,6 +1285,22 @@ export interface AiJob {
 
 export interface SpeechTrial {
   trial: AiJob | null;
+}
+
+/** Phase 92: whether this person can have voice notes of a conversation turned into text. */
+export interface TranscriptionAvailability {
+  available: boolean;
+  reason: string | null;
+  receiver: AiReceiver | null;
+}
+
+export interface VoiceTranscript {
+  state: 'none' | 'waiting' | 'running' | 'done' | 'failed' | 'cancelled';
+  text: string | null;
+  error: string | null;
+  nextAttemptAt: string | null;
+  /** Only whoever asked can. */
+  canCancel: boolean;
 }
 
 export interface TranslationAvailability {

@@ -10372,6 +10372,23 @@ button.cx-person:hover .cx-person-name {
   --bs-table-bg: transparent;
 }
 
+/* Phase 92: a voice note as text. */
+.cx-voice-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0.375rem 0 0;
+}
+.cx-voice-text blockquote {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 0.625rem;
+  border-left: 3px solid var(--bs-primary);
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Phase 91: what a provider understood. */
 .cx-speech-text {
   margin: 0 0 0.75rem;

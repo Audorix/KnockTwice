@@ -149,7 +149,7 @@ public sealed class AiService(
         await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         // A job that was added in this moment finds no setting when it starts.
-        var stopped = await jobs.CancelAllAsync(organizationId, capability, "ai_off", time.GetUtcNow().UtcTicks, CancellationToken.None).ConfigureAwait(false);
+        var stopped = await jobs.CancelAllAsync(organizationId, capability, null, "ai_off", time.GetUtcNow().UtcTicks, CancellationToken.None).ConfigureAwait(false);
         await audit.RecordAsync(AuditActions.AiSwitchedOff, userId, "organization", organizationId.ToString(),
             new Dictionary<string, object?> { ["capability"] = capability.ToString(), ["stoppedJobs"] = stopped }, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
@@ -170,7 +170,33 @@ public sealed class AiService(
             new Dictionary<string, object?> { ["capability"] = AiCapability.Translation.ToString(), ["supportCases"] = enabled }, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Phase 92: members may have voice notes turned into text. Off until an owner allows it; what has been written down stays.</summary>
+    public async Task SetVoiceNotesAsync(Guid userId, Guid organizationId, bool allowed, CancellationToken cancellationToken)
+    {
+        await RequireOwnerAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
+        var setting = await store.FindSettingAsync(organizationId, AiCapability.Speech, cancellationToken).ConfigureAwait(false) ?? throw new ConflictException("ai_off");
+        if (setting.VoiceNotes == allowed)
+        {
+            return;
+        }
+
+        setting.AllowVoiceNotes(allowed);
+        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        var stopped = allowed ? 0
+            : await jobs.CancelAllAsync(organizationId, AiCapability.Speech, AiJobKind.VoiceNote, "ai_off", time.GetUtcNow().UtcTicks, CancellationToken.None).ConfigureAwait(false);
+        await audit.RecordAsync(AuditActions.AiSet, userId, "organization", organizationId.ToString(),
+            new Dictionary<string, object?> { ["capability"] = AiCapability.Speech.ToString(), ["voiceNotes"] = allowed, ["stoppedJobs"] = stopped }, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     // ---- Use ---
+
+    public async Task<bool> AllowsVoiceNotesAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        await store.FindSettingAsync(organizationId, AiCapability.Speech, cancellationToken).ConfigureAwait(false) is { VoiceNotes: true };
+
+    public async Task<AiAvailability> FindVoiceNotesAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        await AllowsVoiceNotesAsync(organizationId, cancellationToken).ConfigureAwait(false)
+            ? await FindAsync(organizationId, AiCapability.Speech, cancellationToken).ConfigureAwait(false)
+            : new AiAvailability("ai_off", null);
 
     public async Task<bool> TranslatesSupportCasesAsync(Guid organizationId, CancellationToken cancellationToken) =>
         await store.FindSettingAsync(organizationId, AiCapability.Translation, cancellationToken).ConfigureAwait(false) is { SupportCases: true };

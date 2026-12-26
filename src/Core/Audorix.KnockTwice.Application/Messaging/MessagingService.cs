@@ -705,12 +705,22 @@ public sealed partial class MessagingService(
         var outbox = OutboxMessage.Create(Guid.CreateVersion7(now), entry, type, now, settings.Value.OutboxRetryDelay);
         store.Add(outbox);
         await store.RemoveTranslationsAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+        if (type == OutboxMessage.MessageDeleted)
+        {
+            await store.RemoveTranscriptsAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         if (!await store.TrySaveChangesAsync(cancellationToken).ConfigureAwait(false))
         {
             throw new ConflictException("conflict");
         }
 
         await store.EraseTranslationsAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+        if (type == OutboxMessage.MessageDeleted)
+        {
+            await store.EraseTranscriptsAsync(entry.Id, cancellationToken).ConfigureAwait(false);
+        }
+
         await DispatchAsync(outbox.Id, cancellationToken).ConfigureAwait(false);
     }
 

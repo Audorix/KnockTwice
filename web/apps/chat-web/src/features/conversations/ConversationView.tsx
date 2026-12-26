@@ -44,6 +44,7 @@ import { NavIcon } from '../../shared/components/NavIcon';
 import { ToolButton } from '../../shared/components/ToolButton';
 import { formatDateTime } from '../../shared/format';
 import { acceptFor, AttachButton, AttachmentList, DraftFileList, formatBytes, useDraftFiles } from '../attachments/Attachments';
+import { useTranscription, type Transcription } from '../attachments/transcripts';
 import { useVoiceNote, VoiceNoteNotReady } from '../attachments/VoiceNote';
 import * as files from '../attachments/attachmentsApi';
 import { DriveDialog, type ChosenDocument } from '../drives/DriveDialog';
@@ -576,6 +577,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
 
   const [confirm, confirmDialog] = useConfirm();
   const translations = useTranslations(conversationId, entries, setError);
+  const transcription = useTranscription(conversationId);
   /** Phase 90: a support reply waits for the agent to check its translation. */
   const [checking, setChecking] = useState<{ conversationId: string; text: string; language: string } | null>(null);
   const translateInto = replyLanguage(translations);
@@ -868,6 +870,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
     <section className="cx-card cx-conversation-view" aria-labelledby="conversation-title">
       {confirmDialog}
       {translations.dialog}
+      {transcription.dialog}
       {showExports && <ExportDialog conversationId={conversationId} onClose={() => setShowExports(false)} />}
       {showDeleted && deletedMessages && (
         <DeletedMessagesDialog
@@ -1087,6 +1090,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 canEdit={entry.actor?.id === me && !entry.deletedAtUtc && Date.now() - Date.parse(entry.createdAtUtc) < editWindowMs}
                 canDelete={!entry.deletedAtUtc && (entry.actor?.id === me || canModerate)}
                 translations={translations}
+                transcription={transcription}
                 language={i18n.language}
                 me={me}
                 names={names}
@@ -1343,6 +1347,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
           onClose={() => setThreadRoot(null)}
           onReaction={toggleReaction}
           translations={translations}
+          transcription={transcription}
           onRead={threadRead}
         />
       )}
@@ -1504,6 +1509,7 @@ function MessageItem({
   canEdit,
   canDelete,
   translations,
+  transcription,
   language,
   me,
   names,
@@ -1532,6 +1538,7 @@ function MessageItem({
   canEdit: boolean;
   canDelete: boolean;
   translations: Translations;
+  transcription: Transcription;
   language: string;
   me: string;
   names: Map<string, string>;
@@ -1591,7 +1598,7 @@ function MessageItem({
           ) : (
             <>
               {entry.body && <MessageText entry={entry} me={me} mentions={mentionsOf(entry, names, me)} translations={translations} />}
-              <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
+              <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} transcription={transcription} />
               <LinkedDocuments items={entry.documents} onSaveCopy={mine ? onSaveCopy : undefined} />
             </>
           )}

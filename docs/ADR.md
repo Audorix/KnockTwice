@@ -898,6 +898,24 @@ See the [Phase 88 record](releases/phase-88-ai-providers.md).
 
 **Consequences:** The database holds recordings of try-outs for a short time. Later jobs refer to files in conversations instead of copying them. Usage stores seconds where translation stores tokens.
 
+## ADR-056: Voice notes as text
+
+**Status:** Accepted (Phase 92, 2026-12-26)
+
+**Context:** The provider and the queue from ADR-055 exist. A voice note belongs to a person, but it was sent to a conversation, and its text is content of that conversation.
+
+**Decision:**
+
+- *A switch of its own, off first.* Owners who connected a provider to try it have not allowed that members send it what others recorded.
+- *Only on request.* Nothing is transcribed in advance: most voice notes are simply listened to, and every minute costs.
+- *One text for everybody.* It is stored once with the file and travels with the message, so access, live updates and catching up after a break are those of the message. A text for each person would be paid for again and again.
+- *It goes with the message,* in the same transaction. A result that arrives later finds no job and is not written.
+- *The job refers to the file* and reads it when it runs. The queue holds no copy of a voice note.
+- *The server decides the length,* up to five minutes. Longer recordings need timestamps and another way of reading, which is Phase 93.
+- *Asking for consent is up to the app,* for each receiver, as for translation.
+
+**Consequences:** Whoever recorded a voice note cannot prevent its transcription; owners are told so when they allow it. Exports and search do not know the text yet.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

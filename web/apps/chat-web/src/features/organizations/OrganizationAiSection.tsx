@@ -24,7 +24,12 @@ export function OrganizationAiSection({ organizationId }: { organizationId: stri
 export function OrganizationSpeechSection({ organizationId }: { organizationId: string }) {
   return (
     <CapabilitySection organizationId={organizationId} capability="speech">
-      {({ ai, refresh }) => ai.canChange && <SpeechTrial organizationId={organizationId} onFinished={refresh} />}
+      {({ refresh, ...parts }) => (
+        <>
+          <VoiceNotes organizationId={organizationId} {...parts} />
+          {parts.ai.canChange && <SpeechTrial organizationId={organizationId} onFinished={refresh} />}
+        </>
+      )}
     </CapabilitySection>
   );
 }
@@ -212,6 +217,29 @@ function CapabilitySection({ organizationId, capability, children }: { organizat
 }
 
 /** Phase 90: cases translated both ways, after the owner has checked the quality. */
+/** Phase 92: a switch of its own. Whoever allowed the provider has not decided that members send it their voice notes. */
+function VoiceNotes({ organizationId, ai, busy, run, setAi, confirm }: { organizationId: string } & Omit<Parts, 'refresh'>) {
+  const { t } = useTranslation();
+  const change = async (allowed: boolean) => {
+    if (allowed && !(await confirm({ title: t('ai.voiceNotes.confirmTitle'), text: t('ai.voiceNotes.confirmText'), confirmLabel: t('ai.voiceNotes.on'), tone: 'primary' }))) return;
+    await run(async () => setAi(await api.setVoiceNotes(organizationId, allowed)));
+  };
+  return (
+    <div className="mt-4">
+      <h3 className="fs-6">{t('ai.voiceNotes.title')}</h3>
+      <p className="cx-muted mb-2">{t('ai.voiceNotes.hint')}</p>
+      <p className="cx-admin-state">
+        <span className={`cx-dot ${ai.voiceNotes ? 'cx-dot-ok' : 'cx-dot-off'}`} aria-hidden /> {t(ai.voiceNotes ? 'ai.voiceNotes.isOn' : 'ai.voiceNotes.isOff')}
+      </p>
+      {ai.canChange && (
+        <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => void change(!ai.voiceNotes)}>
+          {t(ai.voiceNotes ? 'ai.voiceNotes.off' : 'ai.voiceNotes.on')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SupportCases({ organizationId, ai, busy, run, setAi, confirm }: { organizationId: string } & Omit<Parts, 'refresh'>) {
   const { t } = useTranslation();
   const switchSupport = async (enabled: boolean) => {

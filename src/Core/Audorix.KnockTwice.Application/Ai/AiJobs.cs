@@ -30,8 +30,8 @@ public interface IAiJobStore
     /// <summary>False when it has finished already.</summary>
     Task<bool> CancelAsync(Guid jobId, long nowTicks, CancellationToken cancellationToken);
 
-    /// <summary>Stops every waiting and running job of a capability that was switched off.</summary>
-    Task<int> CancelAllAsync(Guid organizationId, AiCapability capability, string errorCode, long nowTicks, CancellationToken cancellationToken);
+    /// <summary>Stops every waiting and running job of a capability, or one kind of them, that was switched off.</summary>
+    Task<int> CancelAllAsync(Guid organizationId, AiCapability capability, AiJobKind? kind, string errorCode, long nowTicks, CancellationToken cancellationToken);
 
     /// <summary>A failed job starts again. False when it has not failed.</summary>
     Task<bool> RestartAsync(Guid jobId, long nowTicks, CancellationToken cancellationToken);
@@ -40,10 +40,25 @@ public interface IAiJobStore
     Task RemoveAsync(Guid organizationId, Guid userId, AiJobKind kind, CancellationToken cancellationToken);
 
     Task<int> PurgeAsync(long finishedUntilTicks, CancellationToken cancellationToken);
+
+    // Phase 92: voice notes. A file has one job at most, and one text.
+
+    /// <summary>Replaces a finished job. False when somebody else has asked at the same time, or the file is gone.</summary>
+    Task<bool> AddForAttachmentAsync(AiJob job, CancellationToken cancellationToken);
+
+    Task<AiJob?> FindForAttachmentAsync(Guid attachmentId, CancellationToken cancellationToken);
+
+    Task<string?> FindTranscriptAsync(Guid attachmentId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finishes the job, saves the text and records that the message changed, all at once. The outbox
+    /// row to publish, or null when the job was given up or the message is gone.
+    /// </summary>
+    Task<Guid?> FinishTranscriptAsync(AiJob job, Guid leaseToken, string text, DateTimeOffset nowUtc, TimeSpan publishRetry, CancellationToken cancellationToken);
 }
 
 /// <summary>Speech-to-text jobs: an owner's try-out in the settings, and running what waits (Phase 91, ADR-055).</summary>
-public sealed class AiJobService(IAiJobStore store, AiService ai, OrganizationService organizations, TimeProvider time)
+public sealed class AiJobService(IAiJobStore store, AiService ai, VoiceNoteService voiceNotes, OrganizationService organizations, TimeProvider time)
 {
     public const long MaxTrialBytes = 5 * 1024 * 1024;
     public const int MaxTrialSeconds = 60;
@@ -151,26 +166,35 @@ public sealed class AiJobService(IAiJobStore store, AiService ai, OrganizationSe
         {
             error = job.ErrorCode ?? "ai_job_interrupted"; // The server stopped every time.
         }
-        else if (await store.ReadAudioAsync(job.Id, cancellationToken).ConfigureAwait(false) is not { } audio)
-        {
-            error = "ai_audio_invalid";
-        }
         else
         {
             try
             {
-                text = await ai.TranscribeAsync(job.OrganizationId, new AiAudio(audio, job.ContentType, job.AudioSeconds), cancellationToken).ConfigureAwait(false);
+                var audio = await (job.Kind == AiJobKind.VoiceNote ? voiceNotes.ReadAsync(job, cancellationToken) : store.ReadAudioAsync(job.Id, cancellationToken)).ConfigureAwait(false);
+                if (audio is null)
+                {
+                    error = "ai_audio_invalid";
+                }
+                else
+                {
+                    text = await ai.TranscribeAsync(job.OrganizationId, new AiAudio(audio, job.ContentType, job.AudioSeconds), cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (ApplicationRuleException ex)
             {
                 error = ex.Code;
-                if (error is "ai_provider_unavailable" or "ai_rate_limited" && job.Attempts < MaxAttempts)
+                if (error is "ai_provider_unavailable" or "ai_rate_limited" or VoiceNoteService.StorageUnavailable && job.Attempts < MaxAttempts)
                 {
                     var wait = TimeSpan.FromSeconds(job.Attempts == 1 ? 15 : 60);
                     await store.RetryLaterAsync(job.Id, leaseToken, error, (time.GetUtcNow() + wait).UtcTicks, stopping).ConfigureAwait(false);
                     return AiJobState.Waiting;
                 }
             }
+        }
+
+        if (text is not null && job.Kind == AiJobKind.VoiceNote)
+        {
+            return await voiceNotes.FinishAsync(job, leaseToken, text, stopping).ConfigureAwait(false) ? AiJobState.Done : null;
         }
 
         // Switched off between the request and now: that is no failure.

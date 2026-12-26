@@ -8,6 +8,7 @@ import { useSession } from '@/session';
 import type { BubbleActions } from './MessageBubble';
 import type { MessageActionHandlers } from './MessageActions';
 import { canPinIn, hasReacted, withReactions } from './rules';
+import { useTranscriber } from './useTranscriber';
 import { useTranslator } from './useTranslator';
 
 /**
@@ -50,6 +51,7 @@ export function useMessageTools(
 
   const translation = useTranslator(conversationId, entries, fail, options.alwaysVisible);
   const { translator } = translation;
+  const transcription = useTranscriber(conversationId, entries);
 
   const toggleReaction = useCallback(
     (entry: ConversationEntryResponse, emoji: string) => {
@@ -91,10 +93,11 @@ export function useMessageTools(
       toggleReaction,
       showActions: setSelected,
       translation: (entry) => translator.find(entry),
+      transcription,
       ...(options.inThread ? {} : { openThread }),
       ...(conversation ? { conversationType: conversation.type } : {}),
     }),
-    [api, fail, toggleReaction, openThread, options.inThread, conversation, translator],
+    [api, fail, toggleReaction, openThread, options.inThread, conversation, translator, transcription],
   );
 
   const handlers: MessageActionHandlers = {

@@ -12,6 +12,7 @@ namespace Audorix.KnockTwice.Contracts.V1.Ai;
 /// <param name="Usage">The current month first, then earlier months with usage.</param>
 /// <param name="SupportCases">Support cases are translated both ways (Phase 90).</param>
 /// <param name="MonthlyMinuteLimit">For <c>speech</c>, instead of the limit in tokens.</param>
+/// <param name="VoiceNotes">For <c>speech</c>: members may have voice notes turned into text (Phase 92).</param>
 public sealed record AiCapabilityResponse(
     string Capability,
     string Source,
@@ -26,7 +27,8 @@ public sealed record AiCapabilityResponse(
     string? Error,
     IReadOnlyList<AiUsageResponse> Usage,
     bool SupportCases = false,
-    long? MonthlyMinuteLimit = null);
+    long? MonthlyMinuteLimit = null,
+    bool VoiceNotes = false);
 
 /// <param name="Provider"><c>OpenAICompatible</c>, <c>Ollama</c> or <c>Anthropic</c>.</param>
 /// <param name="Host">The server that receives the text; null inside the installation's own network.</param>
@@ -52,6 +54,20 @@ public sealed record SpeechTrialResponse(AiJobResponse? Trial);
 /// <param name="Text">What was said. Empty when nobody speaks.</param>
 public sealed record AiJobResponse(
     Guid Id, string State, int AudioSeconds, int Attempts, int MaxAttempts, DateTimeOffset RequestedAt, DateTimeOffset? NextAttemptAt, DateTimeOffset? FinishedAt, string? Error, string? Text);
+
+public sealed record SetVoiceNotesRequest(bool Allowed);
+
+/// <summary>Whether the caller can have voice notes of a conversation turned into text (Phase 92).</summary>
+/// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>, or <c>ai_not_allowed</c>.</param>
+/// <param name="Receiver">Who receives the recordings.</param>
+public sealed record TranscriptionAvailabilityResponse(bool Available, string? Reason, AiReceiverResponse? Receiver);
+
+/// <summary>A voice note as text (Phase 92).</summary>
+/// <param name="State"><c>none</c>, <c>waiting</c>, <c>running</c>, <c>done</c>, <c>failed</c> or <c>cancelled</c>.</param>
+/// <param name="Text">When it is done; empty when nobody speaks.</param>
+/// <param name="NextAttemptAt">While it waits after a failed attempt.</param>
+/// <param name="CanCancel">Only whoever asked can.</param>
+public sealed record TranscriptResponse(string State, string? Text, string? Error, DateTimeOffset? NextAttemptAt, bool CanCancel);
 
 /// <summary>Whether messages of a conversation can be translated.</summary>
 /// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>, or <c>ai_not_allowed</c>.</param>

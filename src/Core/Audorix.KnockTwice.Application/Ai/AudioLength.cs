@@ -5,7 +5,7 @@ namespace Audorix.KnockTwice.Application.Ai;
 /// <summary>
 /// How long a recording is, read from the file itself (Phase 91): providers do not all say it, and
 /// what a browser claims cannot be trusted with a limit. Knows what browsers record: WebM, Ogg and
-/// MP4, and also WAV.
+/// MP4, and also WAV and MP3.
 /// </summary>
 public static class AudioLength
 {
@@ -27,6 +27,7 @@ public static class AudioLength
                 "audio/ogg" => Ogg(file),
                 "audio/mp4" => Mp4(file),
                 "audio/wav" => Wav(file),
+                "audio/mpeg" => Mp3(file),
                 _ => null,
             };
             return seconds is > 0 and < 1_000_000 ? seconds : null;
@@ -82,6 +83,39 @@ public static class AudioLength
         }
 
         return null;
+    }
+
+    /// <summary>Layer III, frame by frame, because the bit rate may change in between.</summary>
+    private static double? Mp3(ReadOnlySpan<byte> file)
+    {
+        ReadOnlySpan<short> rates1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+        ReadOnlySpan<short> rates2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+        ReadOnlySpan<int> frequencies = [44_100, 48_000, 32_000];
+        var at = 0;
+        if (file.StartsWith("ID3"u8))
+        {
+            at = 10 + ((file[6] & 0x7F) << 21 | (file[7] & 0x7F) << 14 | (file[8] & 0x7F) << 7 | (file[9] & 0x7F)) + ((file[5] & 0x10) != 0 ? 10 : 0);
+        }
+
+        double seconds = 0;
+        while (at + 4 <= file.Length)
+        {
+            var version = (file[at + 1] >> 3) & 3; // 3: MPEG 1, 2: MPEG 2, 0: MPEG 2.5
+            var rate = file[at + 2] >> 4;
+            var frequency = (file[at + 2] >> 2) & 3;
+            if (file[at] != 0xFF || (file[at + 1] & 0xE6) != 0xE2 || version == 1 || rate is 0 or 15 || frequency == 3)
+            {
+                at++; // Between frames, or a tag at the end.
+                continue;
+            }
+
+            var samples = version == 3 ? 1152 : 576;
+            var hertz = frequencies[frequency] >> (version == 3 ? 0 : version == 2 ? 1 : 2);
+            seconds += (double)samples / hertz;
+            at += (samples / 8 * (version == 3 ? rates1 : rates2)[rate] * 1000 / hertz) + ((file[at + 2] >> 1) & 1);
+        }
+
+        return seconds;
     }
 
     private static double? Ogg(ReadOnlySpan<byte> file)

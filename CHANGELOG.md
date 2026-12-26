@@ -46,10 +46,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Voice notes as text (Phase 92).** People can have a voice note or a short audio file turned into text, on the web and in
+  the mobile app. The text appears under it for everybody who can read the message, and is deleted with the message. Off
+  until an owner allows it. See the [Phase 92 record](docs/releases/phase-92-voice-note-transcripts.md).
 - **Speech to text (Phase 91).** Organizations can connect a provider that turns recordings into text, also a server of
-  their own, with a monthly limit in minutes. Owners try it with a short recording in the settings; voice notes follow
-  in the next phase. Work for AI providers now goes through a queue with retries and cancelling. Off until an owner
-  switches it on. See the [Phase 91 record](docs/releases/phase-91-speech-to-text-and-ai-jobs.md).
+  their own, with a monthly limit in minutes. Owners try it with a short recording in the settings. Work
+  for AI providers now goes through a queue with retries and cancelling. Off until an owner switches it on. See the
+  [Phase 91 record](docs/releases/phase-91-speech-to-text-and-ai-jobs.md).
 - **Support cases in two languages (Phase 90).** Agents read cases in their own language. A reply is translated into the
   customer's language and sent only after the agent has checked it. Customers see that an answer was translated; what the
   agent wrote stays with the team. Off until an owner switches it on, after a quality check. See the

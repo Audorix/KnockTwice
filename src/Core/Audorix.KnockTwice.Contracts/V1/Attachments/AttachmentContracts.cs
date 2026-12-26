@@ -4,7 +4,8 @@ namespace Audorix.KnockTwice.Contracts.V1.Attachments;
 /// <param name="ContentType">Detected from the file content (signature), not taken from the uploader.</param>
 /// <param name="Kind"><c>image</c> (may be shown inline) or <c>file</c>.</param>
 /// <param name="Size">Bytes.</param>
-public sealed record MessageAttachmentResponse(Guid Id, string FileName, string ContentType, string Kind, long Size);
+/// <param name="Transcript">What is said in a voice note, once somebody has asked for it (Phase 92); empty when nobody speaks.</param>
+public sealed record MessageAttachmentResponse(Guid Id, string FileName, string ContentType, string Kind, long Size, string? Transcript = null);
 
 /// <summary>An uploaded attachment.</summary>
 /// <param name="Status"><c>pending_upload</c>, <c>quarantined</c> (waiting for a malware scan), <c>ready</c>, <c>rejected</c> or <c>deleted</c>. Only ready attachments can be sent.</param>

@@ -26,7 +26,7 @@ internal sealed class AiSpeechClient(IHttpClientFactory clients) : IAiSpeechClie
         file.Headers.ContentType = new MediaTypeHeaderValue(audio.ContentType);
         using var form = new MultipartFormDataContent
         {
-            { file, "file", "audio." + audio.ContentType switch { "audio/webm" => "webm", "audio/ogg" => "ogg", "audio/mp4" => "m4a", _ => "wav" } },
+            { file, "file", "audio." + audio.ContentType switch { "audio/webm" => "webm", "audio/ogg" => "ogg", "audio/mp4" => "m4a", "audio/mpeg" => "mp3", _ => "wav" } },
             { new StringContent(provider.Model), "model" },
             { new StringContent("json"), "response_format" }, // The only one that every model knows.
         };

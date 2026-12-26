@@ -674,8 +674,9 @@
     "ai_job_not_failed": "Esta prueba no se puede repetir.",
     "ai_job_interrupted": "El servidor se detuvo mientras trabajaba en ella. Inténtelo de nuevo.",
     "ai_audio_invalid": "No se puede leer esta grabación.",
-    "ai_not_allowed": "No tiene permiso para traducir chats personales.",
-    "support_translation_off": "La traducción de casos de soporte está desactivada en esta organización."
+    "ai_not_allowed": "No tiene permiso para usar la IA en este chat.",
+    "support_translation_off": "La traducción de casos de soporte está desactivada en esta organización.",
+    "ai_voice_note_too_long": "Esta grabación es demasiado larga. El máximo son cinco minutos."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -2967,7 +2968,7 @@
     },
     "speech": {
       "title": "Voz a texto",
-      "hint": "El proveedor convierte en texto las grabaciones de esta organización. Por ahora solo pueden usarlo los propietarios, para probarlo aquí abajo; las notas de voz de los chats no se envían. Los chats personales y los chats privados temporales no se envían nunca.",
+      "hint": "El proveedor convierte en texto las grabaciones de esta organización: las pruebas de los propietarios y, si usted lo permite, las notas de voz de los chats. Los chats personales y los chats privados temporales no se envían nunca.",
       "isOff": "Desactivado: no se envían grabaciones a ningún proveedor de IA.",
       "isOn": "Activado: las grabaciones se envían a {{receiver}}.",
       "used": "Este mes: {{used}} minutos",
@@ -2999,6 +3000,16 @@
         "remove": "Eliminar",
         "noRecorder": "Este navegador no puede grabar audio."
       }
+    },
+    "voiceNotes": {
+      "title": "Notas de voz en los chats",
+      "hint": "Cualquier miembro o invitado puede convertir en texto una nota de voz o un archivo de audio corto, de hasta cinco minutos. El texto lo ven todas las personas que pueden leer el mensaje. No se envía nada hasta que alguien lo pide.",
+      "isOn": "Activado: se pueden convertir notas de voz en texto.",
+      "isOff": "Desactivado: las notas de voz no se envían.",
+      "on": "Permitir notas de voz",
+      "off": "Dejar de permitir notas de voz",
+      "confirmTitle": "¿Permitir las notas de voz?",
+      "confirmText": "Cuando alguien lo pide, la nota de voz se envía al proveedor, también si la grabó otra persona. Informe antes a su equipo."
     }
   },
   "translation": {
@@ -3040,5 +3051,18 @@
     },
     "writtenByAgent": "Escrito por el agente",
     "stopSupport": "Detener en todos los casos"
+  },
+  "transcript": {
+    "action": "Convertir en texto",
+    "label": "Texto de la grabación, escrito por IA",
+    "nothing": "No se reconoció ninguna palabra.",
+    "waiting": "Esperando su turno…",
+    "running": "Convirtiendo en texto…",
+    "again": "Se intentará de nuevo a las {{time}}",
+    "cancel": "Cancelar",
+    "retry": "Reintentar",
+    "failed": "Sin texto.",
+    "consentTitle": "¿Enviar notas de voz para convertirlas en texto?",
+    "consentText": "La nota de voz se envía a {{receiver}}. Después, el texto aparece debajo para todas las personas de este chat. No se le volverá a preguntar para este destinatario."
   }
 }

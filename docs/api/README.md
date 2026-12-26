@@ -141,6 +141,11 @@ Speech to text has the same settings at `/api/v1/organizations/{id}/ai/speech`, 
 Owners try it with `POST …/ai/speech/trial` (one audio file, up to a minute), which answers 202 with a job; `GET` returns
 its state and the text. See the [Phase 91 record](../releases/phase-91-speech-to-text-and-ai-jobs.md).
 
+Voice notes can be turned into text where an owner allows it (Phase 92). `GET /api/v1/conversations/{id}/transcription`
+says whether the caller can ask. `POST /api/v1/attachments/{id}/transcript` asks and answers 202, `GET` returns the state,
+and `POST …/transcript/cancel` cancels. The finished text is the `transcript` of the attachment in its message, for every
+reader. See the [Phase 92 record](../releases/phase-92-voice-note-transcripts.md).
+
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
 an upload. `documents[].copied` is then `true`.

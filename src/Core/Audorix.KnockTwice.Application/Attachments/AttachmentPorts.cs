@@ -194,6 +194,9 @@ public interface IAttachmentStore
     /// <summary>Ready attachments linked to the given messages (read only).</summary>
     Task<IReadOnlyList<Attachment>> ListReadyForMessagesAsync(IReadOnlyCollection<Guid> messageEntryIds, CancellationToken cancellationToken);
 
+    /// <summary>Phase 92: what is said in these files, where somebody has asked for it.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListTranscriptsAsync(IReadOnlyCollection<Guid> attachmentIds, CancellationToken cancellationToken);
+
     /// <summary>Every attachment linked to the message (tracked, for deletion).</summary>
     Task<IReadOnlyList<Attachment>> ListForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken);
 

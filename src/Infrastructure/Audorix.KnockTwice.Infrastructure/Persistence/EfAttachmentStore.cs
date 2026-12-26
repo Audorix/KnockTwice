@@ -19,6 +19,10 @@ internal sealed class EfAttachmentStore(ChatXDbContext db) : IAttachmentStore
             .Where(a => a.MessageEntryId != null && messageEntryIds.Contains(a.MessageEntryId.Value) && a.Status == AttachmentStatus.Ready)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ListTranscriptsAsync(IReadOnlyCollection<Guid> attachmentIds, CancellationToken cancellationToken) =>
+        await db.AttachmentTranscripts.AsNoTracking().Where(t => attachmentIds.Contains(t.AttachmentId))
+            .ToDictionaryAsync(t => t.AttachmentId, t => t.Text, cancellationToken).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<Attachment>> ListForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken) =>
         await db.Attachments.Where(a => a.MessageEntryId == messageEntryId).ToListAsync(cancellationToken).ConfigureAwait(false);
 

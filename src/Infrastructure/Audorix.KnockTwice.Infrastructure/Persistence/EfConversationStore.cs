@@ -692,6 +692,15 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
     public Task EraseTranslationsAsync(Guid entryId, CancellationToken cancellationToken) =>
         db.MessageTranslations.Where(t => t.MessageId == entryId).ExecuteDeleteAsync(cancellationToken);
 
+    public async Task RemoveTranscriptsAsync(Guid entryId, CancellationToken cancellationToken) =>
+        db.AttachmentTranscripts.RemoveRange(await db.AttachmentTranscripts.Where(t => t.MessageId == entryId).ToListAsync(cancellationToken).ConfigureAwait(false));
+
+    public async Task EraseTranscriptsAsync(Guid entryId, CancellationToken cancellationToken)
+    {
+        await db.AiJobs.Where(j => db.Attachments.Any(a => a.Id == j.AttachmentId && a.MessageEntryId == entryId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await db.AttachmentTranscripts.Where(t => t.MessageId == entryId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public Task<DeletedMessage?> FindDeletedMessageAsync(Guid conversationId, Guid entryId, CancellationToken cancellationToken) =>
         db.DeletedMessages.FirstOrDefaultAsync(d => d.EntryId == entryId && d.ConversationId == conversationId, cancellationToken);
 

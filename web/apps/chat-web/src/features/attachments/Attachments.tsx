@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { AttachmentKind } from '../../shared/api/contracts';
 import { errorMessage } from '../auth/errors';
 import { revealDuration } from './mediaDuration';
+import { VoiceText, type Transcription } from './transcripts';
 
 /** Binary units, one decimal: 1.5 KB, 25 MB. */
 export function formatBytes(bytes: number, language: string): string {
@@ -22,6 +23,7 @@ export interface ShownAttachment {
   contentType: string;
   kind: AttachmentKind;
   size: number;
+  transcript?: string | null;
 }
 
 /**
@@ -29,7 +31,12 @@ export interface ShownAttachment {
  * audio and video in a player (Phase 67), everything else as a download card. Links open the
  * authorized API URL; nothing is cached publicly.
  */
-export function AttachmentList({ items, urlFor }: { items: readonly ShownAttachment[]; urlFor: (item: ShownAttachment, download: boolean) => string }) {
+export function AttachmentList({ items, urlFor, transcription }: {
+  items: readonly ShownAttachment[];
+  urlFor: (item: ShownAttachment, download: boolean) => string;
+  /** Phase 92: where voice notes can be turned into text. */
+  transcription?: Transcription | undefined;
+}) {
   const { t, i18n } = useTranslation();
   if (items.length === 0) return null;
   return (
@@ -42,7 +49,7 @@ export function AttachmentList({ items, urlFor }: { items: readonly ShownAttachm
             </a>
           </li>
         ) : item.kind === 'audio' || item.kind === 'video' ? (
-          <MediaAttachment key={item.id} item={item} urlFor={urlFor} />
+          <MediaAttachment key={item.id} item={item} urlFor={urlFor} transcription={transcription} />
         ) : (
           <li key={item.id} className="cx-attachment is-file">
             <FileGlyph />
@@ -70,7 +77,11 @@ export function AttachmentList({ items, urlFor }: { items: readonly ShownAttachm
  * answers byte ranges, so seeking works. When the browser cannot play the format (QuickTime in
  * most browsers, for example), the player gives way to a note, and Download always stays.
  */
-function MediaAttachment({ item, urlFor }: { item: ShownAttachment; urlFor: (item: ShownAttachment, download: boolean) => string }) {
+function MediaAttachment({ item, urlFor, transcription }: {
+  item: ShownAttachment;
+  urlFor: (item: ShownAttachment, download: boolean) => string;
+  transcription: Transcription | undefined;
+}) {
   const { t, i18n } = useTranslation();
   const [unplayable, setUnplayable] = useState(false);
   const src = urlFor(item, false);
@@ -97,6 +108,7 @@ function MediaAttachment({ item, urlFor }: { item: ShownAttachment; urlFor: (ite
           {t('attachments.download')}
         </a>
       </span>
+      {item.kind === 'audio' && <VoiceText id={item.id} text={item.transcript ?? null} transcription={transcription} />}
     </li>
   );
 }

@@ -1,5 +1,7 @@
 using Audorix.KnockTwice.Application.Ai;
+using Audorix.KnockTwice.Application.Messaging;
 using Audorix.KnockTwice.Domain.Ai;
+using Audorix.KnockTwice.Domain.Attachments;
 using Audorix.KnockTwice.Domain.Organizations;
 using Audorix.KnockTwice.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -70,8 +72,8 @@ internal sealed class EfAiJobStore(ChatXDbContext db) : IAiJobStore
     public async Task<bool> CancelAsync(Guid jobId, long nowTicks, CancellationToken cancellationToken) =>
         await StopAsync(db.AiJobs.Where(j => j.Id == jobId), null, nowTicks, cancellationToken).ConfigureAwait(false) == 1;
 
-    public Task<int> CancelAllAsync(Guid organizationId, AiCapability capability, string errorCode, long nowTicks, CancellationToken cancellationToken) =>
-        StopAsync(db.AiJobs.Where(j => j.OrganizationId == organizationId && j.Capability == capability), errorCode, nowTicks, cancellationToken);
+    public Task<int> CancelAllAsync(Guid organizationId, AiCapability capability, AiJobKind? kind, string errorCode, long nowTicks, CancellationToken cancellationToken) =>
+        StopAsync(db.AiJobs.Where(j => j.OrganizationId == organizationId && j.Capability == capability && (kind == null || j.Kind == kind)), errorCode, nowTicks, cancellationToken);
 
     public async Task<bool> RestartAsync(Guid jobId, long nowTicks, CancellationToken cancellationToken) =>
         await db.AiJobs.Where(j => j.Id == jobId && j.State == AiJobState.Failed).ExecuteUpdateAsync(s => s
@@ -86,6 +88,57 @@ internal sealed class EfAiJobStore(ChatXDbContext db) : IAiJobStore
 
     public Task<int> PurgeAsync(long finishedUntilTicks, CancellationToken cancellationToken) =>
         db.AiJobs.Where(j => j.FinishedTicks > 0 && j.FinishedTicks <= finishedUntilTicks).ExecuteDeleteAsync(cancellationToken);
+
+    public async Task<bool> AddForAttachmentAsync(AiJob job, CancellationToken cancellationToken)
+    {
+        await db.AiJobs.Where(j => j.AttachmentId == job.AttachmentId && j.FinishedTicks > 0).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        db.AiJobs.Add(job);
+        var added = await db.TrySaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        db.Entry(job).State = EntityState.Detached;
+        return added;
+    }
+
+    public Task<AiJob?> FindForAttachmentAsync(Guid attachmentId, CancellationToken cancellationToken) =>
+        db.AiJobs.AsNoTracking().FirstOrDefaultAsync(j => j.AttachmentId == attachmentId, cancellationToken);
+
+    public Task<string?> FindTranscriptAsync(Guid attachmentId, CancellationToken cancellationToken) =>
+        db.AttachmentTranscripts.AsNoTracking().Where(t => t.AttachmentId == attachmentId).Select(t => t.Text).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<Guid?> FinishTranscriptAsync(AiJob job, Guid leaseToken, string text, DateTimeOffset nowUtc, TimeSpan publishRetry, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (await Held(job.Id, leaseToken).ExecuteUpdateAsync(s => s
+                .SetProperty(j => j.State, AiJobState.Done)
+                .SetProperty(j => j.LeaseToken, (Guid?)null)
+                .SetProperty(j => j.ErrorCode, (string?)null)
+                .SetProperty(j => j.FinishedTicks, nowUtc.UtcTicks), cancellationToken).ConfigureAwait(false) == 0)
+        {
+            return null;
+        }
+
+        var ready = db.Attachments.Where(a => a.Id == job.AttachmentId && a.Status == AttachmentStatus.Ready && a.MessageEntryId != null);
+        if (await db.ConversationEvents.AsNoTracking().FirstOrDefaultAsync(e => ready.Any(a => a.MessageEntryId == e.Id), cancellationToken).ConfigureAwait(false) is not { } message)
+        {
+            return null; // The deletion removes the job as well.
+        }
+
+        var transcript = AttachmentTranscript.Of(job.AttachmentId!.Value, message.ConversationId, message.Id, text, nowUtc);
+        var update = OutboxMessage.Create(Guid.CreateVersion7(nowUtc), message, OutboxMessage.MessageUpdated, nowUtc, publishRetry);
+        await db.AttachmentTranscripts.Where(t => t.AttachmentId == job.AttachmentId).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        db.AttachmentTranscripts.Add(transcript);
+        db.OutboxMessages.Add(update);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        db.ChangeTracker.Clear();
+
+        // A deletion at this moment may not have seen the text yet.
+        if (!await ready.AnyAsync(CancellationToken.None).ConfigureAwait(false))
+        {
+            await db.AttachmentTranscripts.Where(t => t.AttachmentId == job.AttachmentId).ExecuteDeleteAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return update.Id;
+    }
 
     /// <summary>Without its lease a running job is given up by its worker within seconds, and what still arrives is not saved.</summary>
     private async Task<int> StopAsync(IQueryable<AiJob> jobs, string? errorCode, long nowTicks, CancellationToken cancellationToken)
@@ -125,8 +178,22 @@ internal sealed class AiJobConfiguration : IEntityTypeConfiguration<AiJob>
         builder.HasIndex(j => new { j.State, j.AvailableTicks });
         builder.HasIndex(j => new { j.OrganizationId, j.UserId, j.RequestedTicks });
         builder.HasIndex(j => j.FinishedTicks);
+        builder.HasIndex(j => j.AttachmentId).IsUnique(); // One at a time for a voice note.
+        builder.HasOne<Attachment>().WithMany().HasForeignKey(j => j.AttachmentId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Organization>().WithMany().HasForeignKey(j => j.OrganizationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ChatXUser>().WithMany().HasForeignKey(j => j.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class AttachmentTranscriptConfiguration : IEntityTypeConfiguration<AttachmentTranscript>
+{
+    public void Configure(EntityTypeBuilder<AttachmentTranscript> builder)
+    {
+        builder.ToTable("attachment_transcripts");
+        builder.HasKey(t => t.AttachmentId);
+        builder.Property(t => t.AttachmentId).ValueGeneratedNever();
+        builder.HasIndex(t => t.MessageId);
+        builder.HasOne<Attachment>().WithOne().HasForeignKey<AttachmentTranscript>(t => t.AttachmentId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

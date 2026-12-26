@@ -9,7 +9,8 @@ using Microsoft.Extensions.Options;
 namespace Audorix.KnockTwice.Application.Attachments;
 
 /// <summary>An attachment as shown with its message.</summary>
-public sealed record AttachmentView(Guid Id, string FileName, string ContentType, FileKind Kind, long Size);
+/// <param name="Transcript">Phase 92: what is said in a voice note, once somebody has asked for it.</param>
+public sealed record AttachmentView(Guid Id, string FileName, string ContentType, FileKind Kind, long Size, string? Transcript = null);
 
 /// <summary>An attachment with its stored content, for download.</summary>
 public sealed record AttachmentContent(Attachment Attachment, Stream Content);
@@ -174,6 +175,23 @@ public sealed class AttachmentService(
         var attachment = await attachments.FindAsync(attachmentId, cancellationToken).ConfigureAwait(false)
             ?? throw new ResourceNotFoundException(NotFound);
         return await RequireReadableAsync(userId, attachment, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Phase 92: the whole content of a sent file, for a job somebody with access asked for. Null when its message is gone.</summary>
+    internal async Task<byte[]?> ReadSentAsync(Guid attachmentId, CancellationToken cancellationToken)
+    {
+        if (await attachments.FindCurrentAsync(attachmentId, cancellationToken).ConfigureAwait(false) is not { IsReady: true, IsLinked: true } attachment
+            || await OpenContentAsync(attachment, null, cancellationToken).ConfigureAwait(false) is not { } stream)
+        {
+            return null;
+        }
+
+        await using (stream.ConfigureAwait(false))
+        {
+            using var content = new MemoryStream();
+            await stream.CopyToAsync(content, cancellationToken).ConfigureAwait(false);
+            return content.ToArray();
+        }
     }
 
     /// <summary>The owner removes an upload that was not sent. Sent files go with their message.</summary>

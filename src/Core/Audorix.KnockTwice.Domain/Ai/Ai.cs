@@ -66,6 +66,11 @@ public sealed class AiSetting
 
     public void TranslateSupportCases(bool enabled) => SupportCases = enabled;
 
+    /// <summary>For speech: members may have voice notes turned into text (Phase 92). A decision of its own, too.</summary>
+    public bool VoiceNotes { get; private set; }
+
+    public void AllowVoiceNotes(bool allowed) => VoiceNotes = allowed;
+
     /// <summary>Why the last request failed. Changed only in the database.</summary>
     public string? ErrorCode { get; private set; }
 

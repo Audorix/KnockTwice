@@ -232,7 +232,7 @@ public sealed partial class AiTests
         Assert.Equal(("in time", 2), (stored!.Result, stored.Attempts));
 
         // An organization that switches off stops only its own.
-        Assert.Equal(2, await store.CancelAllAsync(team.Organization, AiCapability.Speech, "ai_off", later, Ct));
+        Assert.Equal(2, await store.CancelAllAsync(team.Organization, AiCapability.Speech, null, "ai_off", later, Ct));
         Assert.Equal((3, 0), await StoredAsync(api));
     }
 

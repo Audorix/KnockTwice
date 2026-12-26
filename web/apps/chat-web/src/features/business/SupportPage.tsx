@@ -24,6 +24,7 @@ import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
 import { RequireUser } from '../auth/RequireUser';
 import { acceptFor, AttachButton, AttachmentList, DraftFileList, formatBytes, useDraftFiles } from '../attachments/Attachments';
+import { useTranscription, type Transcription } from '../attachments/transcripts';
 import * as files from '../attachments/attachmentsApi';
 import { describeEntry } from '../conversations/conversationParts';
 import * as conversations from '../conversations/conversationsApi';
@@ -814,6 +815,7 @@ function SupportConversation({
   const { user } = useAuth();
   const c = item.conversation;
   const id = c.conversationId;
+  const transcription = useTranscription(id);
   const [entries, setEntries] = useState<ConversationEntryResponse[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [notes, setNotes] = useState<SupportNoteResponse[]>([]);
@@ -998,6 +1000,7 @@ function SupportConversation({
           />
         </div>
       </header>
+      {transcription.dialog}
 
       <div className="cx-support-state">
         <span className={`cx-support-status is-${c.status}`}>{t(`support.statuses.${c.status}`)}</span>
@@ -1073,7 +1076,7 @@ function SupportConversation({
                   ) : line.kind === 'event' ? (
                     <p className="cx-support-event">{describeEntry(line.entry, 'website', t)}</p>
                   ) : (
-                    <MessageLine entry={line.entry} fromCustomer={!!line.entry.actor && !memberIds.has(line.entry.actor.id) && memberIds.size > 0} />
+                    <MessageLine entry={line.entry} transcription={transcription} fromCustomer={!!line.entry.actor && !memberIds.has(line.entry.actor.id) && memberIds.size > 0} />
                   )}
                 </div>
               );
@@ -1102,12 +1105,12 @@ function DaySeparator({ at }: { at: string }) {
   );
 }
 
-function MessageLine({ entry, fromCustomer }: { entry: ConversationEntryResponse; fromCustomer: boolean }) {
+function MessageLine({ entry, fromCustomer, transcription }: { entry: ConversationEntryResponse; fromCustomer: boolean; transcription: Transcription }) {
   const { t, i18n } = useTranslation();
   const time = new Date(entry.createdAtUtc).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
   const deleted = !!entry.deletedAtUtc;
   const body = deleted ? <em className="cx-muted">{t('messages.deleted')}</em> : entry.body ? <RichText text={entry.body} /> : null;
-  const attachments = <AttachmentList items={entry.attachments ?? []} urlFor={(a, download) => files.attachmentUrl(a.id, download)} />;
+  const attachments = <AttachmentList items={entry.attachments ?? []} urlFor={(a, download) => files.attachmentUrl(a.id, download)} transcription={transcription} />;
   if (fromCustomer || !entry.actor) {
     return (
       <div className="cx-support-msg is-customer">

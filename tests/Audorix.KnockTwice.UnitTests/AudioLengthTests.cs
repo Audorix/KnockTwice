@@ -40,6 +40,20 @@ public sealed class AudioLengthTests
     }
 
     [Fact]
+    public void Mp3_counts_frames_whatever_their_bit_rate()
+    {
+        // MPEG 1, 44.1 kHz: 128 kbit/s (417 bytes) and 64 kbit/s (208 bytes), after a tag and before another.
+        byte[] Frame(byte rate, int size) => [0xFF, 0xFB, rate, 0, .. new byte[size - 4]];
+        byte[] file = [.. "ID3"u8, 4, 0, 0, 0, 0, 0, 5, 0xFF, 0xFB, 0x90, 0, 0, .. Enumerable.Range(0, 100).SelectMany(i => i % 2 == 0 ? Frame(0x90, 417) : Frame(0x50, 208)), .. "TAG"u8, .. new byte[125]];
+        Assert.Equal(100 * 1152 / 44_100d, AudioLength.Measure(file, "audio/mpeg")!.Value, 6);
+
+        // MPEG 2, 22.05 kHz, 64 kbit/s: 208 bytes with half the samples.
+        file = [.. Enumerable.Range(0, 10).SelectMany(_ => (byte[])[0xFF, 0xF3, 0x80, 0, .. new byte[204]])];
+        Assert.Equal(10 * 576 / 22_050d, AudioLength.Measure(file, "audio/mpeg")!.Value, 6);
+        Assert.Null(AudioLength.Measure(new byte[500], "audio/mpeg"));
+    }
+
+    [Fact]
     public void Ogg_counts_samples()
     {
         byte[] Page(long position, byte[] content)

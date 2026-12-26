@@ -68,6 +68,9 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Conversations.ConversationEvent> ConversationEvents => Set<Domain.Conversations.ConversationEvent>();
 
+    /// <summary>Phase 92: what is said in voice notes.</summary>
+    public DbSet<Domain.Attachments.AttachmentTranscript> AttachmentTranscripts => Set<Domain.Attachments.AttachmentTranscript>();
+
     public DbSet<StoredMessageTranslation> MessageTranslations => Set<StoredMessageTranslation>();
 
     public DbSet<Domain.Conversations.SupportNote> SupportNotes => Set<Domain.Conversations.SupportNote>();
@@ -318,6 +321,11 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
         // changed, so reconnecting clients can catch up. Old history (demo data) is not logged.
         void Changed(Guid conversationId, Guid entryId) =>
             changes.TryAdd(entryId, new ChangeLogItem { ConversationId = conversationId, EntryId = entryId, RecordedTicks = now.UtcTicks });
+
+        foreach (var entry in ChangeTracker.Entries<Domain.Attachments.AttachmentTranscript>().Where(t => t.State == EntityState.Added))
+        {
+            Changed(entry.Entity.ConversationId, entry.Entity.MessageId);
+        }
 
         foreach (var entry in ChangeTracker.Entries<Domain.Conversations.ConversationEvent>())
         {

@@ -4,7 +4,7 @@ An organization can connect a provider that turns recordings into text, also a s
 with a short recording in the settings. The recording goes through a new queue that later AI functions use as well.
 See [ADR-055](../ADR.md#adr-055-speech-to-text-and-a-queue-for-ai-jobs) for the decisions.
 
-> **Voice notes are not transcribed yet.** That is Phase 92. This phase was tested with a simulated provider only; the
+> **Voice notes** can be turned into text since [Phase 92](phase-92-voice-note-transcripts.md). This phase was tested with a simulated provider only; the
 > checks to make with real ones are at the end of this page.
 
 ## Switching it on

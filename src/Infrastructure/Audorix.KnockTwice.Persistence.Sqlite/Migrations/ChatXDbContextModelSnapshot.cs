@@ -155,6 +155,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AttachmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("attachment_id");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("INTEGER")
                         .HasColumnName("attempts");
@@ -222,6 +226,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_ai_jobs");
+
+                    b.HasIndex("AttachmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ai_jobs_attachment_id");
 
                     b.HasIndex("FinishedTicks")
                         .HasDatabaseName("ix_ai_jobs_finished_ticks");
@@ -303,6 +311,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.Property<bool>("SupportCases")
                         .HasColumnType("INTEGER")
                         .HasColumnName("support_cases");
+
+                    b.Property<bool>("VoiceNotes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("voice_notes");
 
                     b.HasKey("OrganizationId", "Capability")
                         .HasName("pk_ai_settings");
@@ -455,6 +467,38 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
                             t.HasCheckConstraint("ck_attachments_size", "size >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Attachments.AttachmentTranscript", b =>
+                {
+                    b.Property<Guid>("AttachmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("attachment_id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("message_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("text");
+
+                    b.HasKey("AttachmentId")
+                        .HasName("pk_attachment_transcripts");
+
+                    b.HasIndex("MessageId")
+                        .HasDatabaseName("ix_attachment_transcripts_message_id");
+
+                    b.ToTable("attachment_transcripts", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Authorization.AccessGroup", b =>
@@ -4882,6 +4926,12 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiJob", b =>
                 {
+                    b.HasOne("Audorix.KnockTwice.Domain.Attachments.Attachment", null)
+                        .WithMany()
+                        .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_ai_jobs_attachments_attachment_id");
+
                     b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")
@@ -4949,6 +4999,16 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasPrincipalKey("ConversationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_attachments_conversation_events_conversation_id_message_entry_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Attachments.AttachmentTranscript", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Attachments.Attachment", null)
+                        .WithOne()
+                        .HasForeignKey("Audorix.KnockTwice.Domain.Attachments.AttachmentTranscript", "AttachmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_attachment_transcripts_attachments_attachment_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Authorization.AccessGroup", b =>

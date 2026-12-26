@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import type { ConversationEntryResponse, LinkedDocumentResponse, MessageAttachmentResponse } from '@contracts';
 import { formatSize, isImage } from '@/files';
@@ -6,6 +6,7 @@ import { describeEntry, errorText, formatTime, languageName, t, webText } from '
 import { usePalette } from '@/theme';
 import { hasReacted } from './rules';
 import type { Translated } from './translator';
+import { VoiceText, type Transcription } from './useTranscriber';
 
 export interface BubbleActions {
   /** Full URL of a file's content (images load with the cookie session). */
@@ -15,6 +16,8 @@ export interface BubbleActions {
   showActions: (entry: ConversationEntryResponse) => void;
   /** Phase 89: the message in the reader's language, once there is one. */
   translation?: (entry: ConversationEntryResponse) => Translated | undefined;
+  /** Phase 92: voice notes as text. */
+  transcription?: Transcription;
   /** Absent inside a thread. */
   openThread?: (entry: ConversationEntryResponse) => void;
   /** For event lines ("started the conversation" reads differently in a direct chat). */
@@ -72,7 +75,10 @@ export function MessageBubble({
           <Text style={{ color: palette.muted, fontSize: 12 }}>🌐 {webText('sentAs', { language: languageName(entry.translatedTo) })}</Text>
         )}
         {files.map((file) => (
-          <FileItem key={file.id} file={file} url={actions.contentUrl(file.id)} onOpen={() => actions.openFile(file)} />
+          <Fragment key={file.id}>
+            <FileItem file={file} url={actions.contentUrl(file.id)} onOpen={() => actions.openFile(file)} />
+            {file.kind === 'audio' && <VoiceText file={file} transcription={actions.transcription} />}
+          </Fragment>
         ))}
         {documents.map((document) => (
           <DocumentItem key={document.url} document={document} />

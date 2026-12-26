@@ -301,6 +301,11 @@ export function webText(key: Exclude<keyof typeof webEn.translation, 'reply'>, v
   return fillIn((lang === 'es' ? webEs : webEn).translation[key], values);
 }
 
+/** The web app's texts about voice notes as text (Phase 92). */
+export function transcriptText(key: keyof typeof webEn.transcript, values: Record<string, string> = {}, lang: Language = language): string {
+  return fillIn((lang === 'es' ? webEs : webEn).transcript[key], values);
+}
+
 /** The languages messages can be translated into, in their own words. */
 export const translationLanguages = Object.entries(languageNames);
 export const languageName = (code: string) => (languageNames as Record<string, string>)[code] ?? code;
