@@ -27,6 +27,7 @@ page, not the order of the work; each section says what comes first.
 | **164-167** | [Company accounts and compliance](#company-accounts-and-compliance) | Access that ends when someone leaves the company, personal data requests and legal hold. |
 | **168-171** | [Imports, bots and desktop app](#imports-bots-and-desktop-app-candidates) | Moving from Microsoft Teams, messages from other systems, and an app for Windows and Mac. Candidates, not scheduled yet. |
 | | [Branding removal](#branding-removal) | A paid key that hides the copyright notice the license requires. |
+| | [Plans](#plans-candidate) | Every feature free, with paid notifications for larger teams, support and hosting. A candidate, without prices yet. |
 
 ## Release 1: Company setup and access
 
@@ -639,6 +640,26 @@ modelled on nopCommerce's copyright removal key.
 - **Next:** decide the price and terms (per domain, perpetual or tied to a major version), have the
   license wording reviewed, and set up how customers order a key and receive it.
 - **Later, as a separate tier:** white-label (product name, logo and colours).
+
+## Plans (candidate)
+
+How Audorix could pay for the push gateway, support and development while every feature stays free.
+Nothing is decided or for sale yet, and there are no prices.
+
+| Plan | What it includes |
+| --- | --- |
+| **Free** | Every feature, on your own server, without a limit on people; notifications through the push gateway for small teams |
+| **Business** | Notifications through the push gateway without that limit, email support, and a branding removal key; one flat price per server, not per person |
+| **Enterprise** | Business, with help with setup, company sign-in and upgrades, and agreed response times |
+| **Hosted by Audorix** | Audorix runs the server; later, if customers ask for it |
+
+- **No locked features.** Plans pay for services that cost money to run and for people's time, not for
+  parts of the software.
+- **Your own notifications stay free.** A company that builds its own version of the app can use its own
+  Google and Apple credentials, without the gateway (Phase 126).
+- **Before deciding:** ask the first pilot companies, set the limit for small teams and what happens above
+  it, and have the terms reviewed. The limit has to be known before the push gateway opens
+  (Phase 125), so that no one loses notifications later without warning.
 
 ## Product boundaries
 

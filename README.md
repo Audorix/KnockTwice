@@ -55,6 +55,7 @@ Also planned, alongside the releases or after them:
 | **164-167** | [Company accounts and compliance](ROADMAP.md#company-accounts-and-compliance) | Access that ends when someone leaves the company, personal data requests and legal hold. |
 | **168-171** | [Imports, bots and desktop app](ROADMAP.md#imports-bots-and-desktop-app-candidates) | Moving from Microsoft Teams, messages from other systems, and an app for Windows and Mac. Candidates, not scheduled yet. |
 | | [Branding removal](ROADMAP.md#branding-removal) | A paid key that hides the copyright notice the license requires. |
+| | [Plans](ROADMAP.md#plans-candidate) | Every feature free, with paid notifications for larger teams, support and hosting. A candidate, without prices yet. |
 
 Have a use case or a gap to report? [Open an issue](https://github.com/Audorix/KnockTwice/issues).
 
