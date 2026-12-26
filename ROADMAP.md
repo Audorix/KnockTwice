@@ -635,13 +635,18 @@ backup of data.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 172 | Ready for an outage: a test of sign-in, messages, files and support with the internet cut; a setup guide for the office network, with addresses and HTTPS certificates that work without internet; administrators see who can sign in only through an outside service and has no password; a checklist for a practice run | Planned |
+| 172 | Ready for an outage: a test of sign-in, messages, files and support with the internet cut, with attachments on the server's own disk and on an S3-compatible server in the office; a setup guide for the office network, with addresses and HTTPS certificates that work without internet; administrators see who can sign in only through an outside service and has no password; a checklist for a practice run | Planned |
 
 **What to expect.** While the internet works, Knock Twice does not depend on the other chat service.
 Without internet, phones get messages only while the app is open on the office network, because
 notifications go through Google and Apple. AI, company drives, email from outside and sign-in with
 Google, Microsoft or another outside service stop too. If the company's own server or network is down,
 so is Knock Twice; keep it apart from the systems it stands in for.
+
+**Attachments.** Both ways of keeping files in the office exist already. The server's own disk is enough
+for one server; an S3-compatible server suits several Knock Twice servers or many files, and needs its
+own backup. The guide explains when to choose which. Documents kept on a company drive, or in cloud
+storage, do not open without internet.
 
 **Order.** Early: it is small. Working without internet is not promised before this test has passed.
 
