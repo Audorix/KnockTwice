@@ -19,7 +19,7 @@ using static Audorix.KnockTwice.IntegrationTests.Support.TestUsers;
 namespace Audorix.KnockTwice.IntegrationTests;
 
 /// <summary>Phase 83: documents in an organization's own SharePoint library or Google shared drive, against simulated services.</summary>
-public sealed class FileStoreTests
+public sealed partial class FileStoreTests
 {
     private const string App = "11111111-2222-3333-4444-555555555555";
     private const string Library = "https://contoso.sharepoint.com/sites/Team/Chat%20files/Forms/AllItems.aspx";
@@ -324,6 +324,9 @@ public sealed class FileStoreTests
 
         public bool MayDelete { get; set; } = true;
 
+        /// <summary>Runs once, after the next file was stored.</summary>
+        public Func<Task>? Stored { get; set; }
+
         public void Expire() => _access = "expired";
 
         /// <summary>The next request that stores or reads content is answered like this, once.</summary>
@@ -367,7 +370,14 @@ public sealed class FileStoreTests
                 return Json(new { error = new { code = "busy" } }, refusal);
             }
 
-            return url.Host == "graph.microsoft.com" ? Graph(method, path["/v1.0".Length..], url.Query, body) : Google(request, method, path, url.Query, body);
+            var answer = url.Host == "graph.microsoft.com" ? Graph(method, path["/v1.0".Length..], url.Query, body) : Google(request, method, path, url.Query, body);
+            if (method == "PUT" && Stored is { } then)
+            {
+                Stored = null;
+                await then();
+            }
+
+            return answer;
         }
 
         private HttpResponseMessage Graph(string method, string path, string query, byte[] body)

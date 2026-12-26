@@ -315,6 +315,15 @@ public sealed class AttachmentService(
         return found;
     }
 
+    /// <summary>Phase 84: one more file for a sent message.</summary>
+    public async Task RequireRoomAsync(Guid messageEntryId, CancellationToken cancellationToken)
+    {
+        if ((await attachments.ListForMessageAsync(messageEntryId, cancellationToken).ConfigureAwait(false)).Count >= settings.Value.MaxPerMessage)
+        {
+            throw new RequestValidationException("attachmentIds", "too_many_attachments");
+        }
+    }
+
     /// <summary>Marks the attachments of a deleted message as deleted (saved with the message by the caller).</summary>
     public async Task<IReadOnlyList<Attachment>> DeleteForMessageAsync(Guid messageEntryId, CancellationToken cancellationToken)
     {
@@ -541,6 +550,61 @@ public sealed class AttachmentService(
     /// </summary>
     private async Task<Stream?> OpenContentAsync(Attachment attachment, ByteRange? range, CancellationToken cancellationToken)
     {
+        if (await OpenStoredAsync(attachment, range, cancellationToken).ConfigureAwait(false) is { } stream)
+        {
+            return stream;
+        }
+
+        // Phase 84: it may have been moved to another storage since the record was read.
+        return await attachments.FindCurrentAsync(attachment.Id, cancellationToken).ConfigureAwait(false) is { ContentRemoved: false } current && current.StorageKey != attachment.StorageKey
+            ? await OpenStoredAsync(current, range, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Phase 84: copies the content to another storage and reads it back. Both the original and the
+    /// copy must be what was uploaded. Storage failures are thrown; the caller removes what was written.
+    /// </summary>
+    public async Task<ContentCopy> CopyContentAsync(Attachment attachment, string provider, string key, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(attachment);
+        var target = storageProviders.Resolve(provider);
+        BufferedUpload? content;
+        try
+        {
+            content = await ReadVerifiedAsync(StorageFor(attachment), attachment.StorageKey, attachment, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ConflictException)
+        {
+            return ContentCopy.Changed;
+        }
+
+        if (content is null)
+        {
+            return await attachments.FindCurrentAsync(attachment.Id, cancellationToken).ConfigureAwait(false) is { ContentRemoved: false } current && current.StorageKey == attachment.StorageKey
+                ? ContentCopy.Missing : ContentCopy.Gone;
+        }
+
+        await using (content.ConfigureAwait(false))
+        {
+            await target.PutAsync(key, content.Stream, content.Length, attachment.ContentType, cancellationToken).ConfigureAwait(false);
+        }
+
+        try
+        {
+            var copy = await ReadVerifiedAsync(target, key, attachment, cancellationToken).ConfigureAwait(false) ?? throw new IOException("The copy is missing.");
+            await copy.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (ConflictException ex)
+        {
+            throw new IOException("The copy differs from the original.", ex);
+        }
+
+        return ContentCopy.Copied;
+    }
+
+    private async Task<Stream?> OpenStoredAsync(Attachment attachment, ByteRange? range, CancellationToken cancellationToken)
+    {
         var storage = StorageFor(attachment);
         if (!Domain.Organizations.OrganizationFileStore.IsCompanyStorage(attachment.StorageProvider))
         {
@@ -549,7 +613,24 @@ public sealed class AttachmentService(
                 : await storage.OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
         }
 
-        var stored = await storage.OpenReadAsync(attachment.StorageKey, cancellationToken).ConfigureAwait(false);
+        if (await ReadVerifiedAsync(storage, attachment.StorageKey, attachment, cancellationToken).ConfigureAwait(false) is not { } copy)
+        {
+            return null;
+        }
+
+        if (range is not { } part)
+        {
+            return copy.Stream;
+        }
+
+        copy.Stream.Position = part.Offset;
+        return new ByteRange.LimitedStream(copy.Stream, part.Length);
+    }
+
+    /// <summary>The whole content in a temporary file, or null when it is missing. <c>attachment_changed</c> when it is not what was uploaded.</summary>
+    private static async Task<BufferedUpload?> ReadVerifiedAsync(IAttachmentStorage storage, string key, Attachment attachment, CancellationToken cancellationToken)
+    {
+        var stored = await storage.OpenReadAsync(key, cancellationToken).ConfigureAwait(false);
         if (stored is null)
         {
             return null;
@@ -568,7 +649,10 @@ public sealed class AttachmentService(
             }
             catch (Exception ex) when (ex is IOException or HttpRequestException)
             {
-                throw new StorageUnavailableException("The company drive stopped answering.", ex) { Code = "company_storage_unavailable" };
+                throw new StorageUnavailableException("The storage stopped answering.", ex)
+                {
+                    Code = storage.Name == "CompanyDrive" ? "company_storage_unavailable" : "attachment_storage_unavailable",
+                };
             }
         }
 
@@ -578,13 +662,7 @@ public sealed class AttachmentService(
             throw new ConflictException("attachment_changed");
         }
 
-        if (range is not { } part)
-        {
-            return copy.Stream;
-        }
-
-        copy.Stream.Position = part.Offset;
-        return new ByteRange.LimitedStream(copy.Stream, part.Length);
+        return copy;
     }
 
     private IAttachmentStorage StorageFor(Attachment attachment) => storageProviders.Resolve(attachment.StorageProvider);

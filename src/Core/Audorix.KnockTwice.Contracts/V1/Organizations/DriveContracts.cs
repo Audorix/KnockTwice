@@ -31,3 +31,17 @@ public sealed record FileStoreResponse(
 /// <param name="ClientId">Microsoft only.</param>
 /// <param name="Credential">The client secret, or the JSON key of the service account. Empty keeps the saved one of the same app.</param>
 public sealed record SetFileStoreRequest(string? Provider, string? Address, string? TenantId, string? ClientId, string? Credential);
+
+/// <summary>Moving the organization's existing documents to where its new ones go (Phase 84).</summary>
+/// <param name="Target">The name of the drive; null = the installation's storage.</param>
+/// <param name="Files">Documents that can be moved there now.</param>
+/// <param name="TooLarge">Documents that stay because the drive does not take files of their size (250 MB).</param>
+/// <param name="Limits">Limits of the provider this move would meet: <c>google_daily</c> (750 GB a day), <c>google_items</c> (500,000 files in a folder).</param>
+/// <param name="Latest">The running move, or the last one.</param>
+public sealed record FileMoveResponse(string? Target, long Files, long Bytes, long TooLarge, IReadOnlyList<string> Limits, FileMoveProgressResponse? Latest);
+
+/// <param name="State"><c>running</c>, <c>done</c>, <c>stopped</c> or <c>failed</c>.</param>
+/// <param name="Skipped">Documents left where they are: missing, changed in the drive, or refused.</param>
+/// <param name="Error">Why it failed, or why a running move is waiting to try again.</param>
+public sealed record FileMoveProgressResponse(
+    string State, long Files, long Bytes, long MovedFiles, long MovedBytes, int Skipped, string? Error, DateTimeOffset StartedAtUtc, DateTimeOffset? FinishedAtUtc);

@@ -107,6 +107,7 @@ public sealed class FileStoreClient(IEnumerable<IFileStoreProvider> providers, I
 /// </summary>
 public sealed class FileStoreService(
     IFileStoreStore stores,
+    IFileMoveStore moves,
     FileStoreClient client,
     IDriveSecretProtector secrets,
     OrganizationService organizations,
@@ -172,14 +173,21 @@ public sealed class FileStoreService(
             store.UseCredential(saved.TenantId, saved.ClientId, saved.ProtectedCredential);
         }
 
+        var renewing = false;
         try
         {
             var (driveId, name) = await client.UseAsync(store, (drive, token) => drive.FindDriveAsync(token, place, cancellationToken), cancellationToken).ConfigureAwait(false)
                 ?? throw new RequestValidationException("address", "file_store_address_invalid");
             if (known.FirstOrDefault(s => s.Provider == provider && s.DriveId == driveId) is { } existing)
             {
+                renewing = existing.IsActive;
                 existing.UseCredential(store.TenantId, store.ClientId, store.ProtectedCredential);
                 store = existing;
+            }
+
+            if (!renewing)
+            {
+                await RequireNoMoveAsync(organizationId, cancellationToken).ConfigureAwait(false);
             }
 
             store.Place(driveId, name, text);
@@ -219,13 +227,23 @@ public sealed class FileStoreService(
         await RequireManagerAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
         var store = (await stores.ListAsync(organizationId, cancellationToken).ConfigureAwait(false)).FirstOrDefault(s => s.Id == storeId)
             ?? throw new ResourceNotFoundException("file_store_unknown");
+        await RequireNoMoveAsync(organizationId, cancellationToken).ConfigureAwait(false);
+        var again = !store.IsActive;
         store.Deactivate();
         await SaveAsync(cancellationToken).ConfigureAwait(false);
         if ((await stores.CountFilesAsync(store.StorageProvider, cancellationToken).ConfigureAwait(false)).Files == 0)
         {
-            await TryRemoveFolderAsync(store, cancellationToken).ConfigureAwait(false);
-            stores.Remove(store);
-            await SaveAsync(cancellationToken).ConfigureAwait(false);
+            if (await TryRemoveFolderAsync(store, cancellationToken).ConfigureAwait(false)
+                || !await moves.HasRemovalsAsync(store.StorageProvider, cancellationToken).ConfigureAwait(false))
+            {
+                stores.Remove(store);
+                await SaveAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else if (again)
+            {
+                // Phase 84: originals of moved documents are still there, and deleting them needs the credential.
+                throw new Attachments.StorageUnavailableException("The company drive refused to delete the folder.", null) { Code = "company_storage_unavailable" };
+            }
         }
 
         await RecordAsync(AuditActions.FileStoreStopped, userId, store, cancellationToken).ConfigureAwait(false);
@@ -317,6 +335,15 @@ public sealed class FileStoreService(
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException or CryptographicException)
         {
             throw new RequestValidationException("credential", "file_store_key_invalid");
+        }
+    }
+
+    /// <summary>Phase 84: where documents go does not change while existing ones are on their way there.</summary>
+    private async Task RequireNoMoveAsync(Guid organizationId, CancellationToken cancellationToken)
+    {
+        if (await moves.FindAsync(organizationId, cancellationToken).ConfigureAwait(false) is { State: FileMoveState.Running })
+        {
+            throw new ConflictException("file_move_running");
         }
     }
 

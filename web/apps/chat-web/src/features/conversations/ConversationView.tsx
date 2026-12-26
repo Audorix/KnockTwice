@@ -1140,6 +1140,10 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 highlighted={highlight === entry.id}
                 restorableUntil={entry.deletedAtUtc ? deletedMessages?.items.find((d) => d.id === entry.id)?.restorableUntilUtc : undefined}
                 onRestore={() => void restoreMessage(entry.id).catch(setError)}
+                onSaveCopy={async (index) => {
+                  const saved = await api.saveDocumentCopy(c.id, entry.id, index);
+                  setEntries((current) => upsert(current, saved));
+                }}
                 onReply={() => {
                   setEditing(null);
                   setReplyTo(entry);
@@ -1532,6 +1536,7 @@ function MessageItem({
   highlighted,
   restorableUntil,
   onRestore,
+  onSaveCopy,
   onReply,
   onEdit,
   onDelete,
@@ -1542,6 +1547,7 @@ function MessageItem({
   /** Set on a message this person deleted and can still restore (Phase 78). */
   restorableUntil?: string | undefined;
   onRestore?: () => void;
+  onSaveCopy: (index: number) => Promise<void>;
   entry: ConversationEntryResponse;
   mine: boolean;
   showAuthor: boolean;
@@ -1684,7 +1690,7 @@ function MessageItem({
                 </div>
               )}
               <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
-              <LinkedDocuments items={entry.documents} />
+              <LinkedDocuments items={entry.documents} onSaveCopy={mine ? onSaveCopy : undefined} />
             </>
           )}
         </div>

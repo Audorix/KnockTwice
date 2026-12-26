@@ -605,7 +605,7 @@
     "drive_connect_failed": "Connecting your account did not succeed.",
     "drive_connect_declined": "Access was not granted. Allow it when you are asked. Your company may need to approve the app first.",
     "drive_not_configured": "This organization has not set up this drive.",
-    "drive_not_connected": "Connect your account to link documents.",
+    "drive_not_connected": "Connect your account first. You can do that where you link a document.",
     "drive_setup_invalid": "The organization's app registration does not work. Ask an administrator to check it.",
     "drive_item_not_found": "That document no longer exists, or you cannot see it.",
     "drive_busy": "The drive is busy right now. Please try again in a moment.",
@@ -624,7 +624,11 @@
     "company_storage_unavailable": "Your company's document storage cannot be reached. Try again later, or tell an administrator of your organization.",
     "company_storage_full": "Your company's document storage is full. Tell an administrator of your organization.",
     "attachment_too_large_for_company_storage": "The document is too large for your company's storage (250 MB at most).",
-    "attachment_changed": "This document was changed outside Knock Twice and is not opened for safety."
+    "attachment_changed": "This document was changed outside Knock Twice and is not opened for safety.",
+    "file_move_running": "Documents are being moved. Wait until that is finished, or stop it.",
+    "file_move_nothing": "There are no documents to move.",
+    "document_not_downloadable": "This document cannot be copied. Its owner may not allow downloads, or it is too large to export.",
+    "document_not_found": "This linked document is no longer available."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -2623,11 +2627,19 @@
         "removeTitle": "Remove the Google Drive connection?",
         "removeText": "Everyone's Google account is disconnected and no new documents can be linked. Links in messages stay."
       }
+    },
+    "copy": {
+      "action": "Save a copy in the chat",
+      "named": "Save a copy of {{name}} in the chat",
+      "saving": "Saving…",
+      "hint": "Everyone in this conversation can then open the copy.",
+      "title": "Save a copy of {{name}} in the chat?",
+      "text": "Everyone in this conversation can then open the copy, even without access to the original. The original stays where it is, and later changes to it do not reach the copy."
     }
   },
   "fileStore": {
     "title": "Where documents are stored",
-    "hint": "New documents from this organization's conversations can be kept in a SharePoint library or a Google shared drive of your company. Pictures, voice messages, audio and video stay in the installation's storage. Files that already exist are not moved.",
+    "hint": "New documents from this organization's conversations can be kept in a SharePoint library or a Google shared drive of your company. Pictures, voice messages, audio and video stay in the installation's storage. You can move existing documents there afterwards.",
     "accessHint": "In Knock Twice, only people in the conversation can open a document. Anyone with direct access to the library or shared drive can open the files there too, so use one for this purpose only and give few people access.",
     "active": "New documents are stored here",
     "earlier": "Only keeps earlier documents",
@@ -2655,6 +2667,34 @@
       "setup": "Create a service account in your company's Google Cloud project, switch on the Google Drive API and add the account to the shared drive as a Manager.",
       "address": "Address of the shared drive",
       "credential": "Service account key (contents of the JSON file)"
+    },
+    "move": {
+      "title": "Move existing documents",
+      "installation": "the installation's storage",
+      "plan_one": "{{count}} document ({{size}}) is stored elsewhere and can move to {{target}}.",
+      "plan_other": "{{count}} documents ({{size}}) are stored elsewhere and can move to {{target}}.",
+      "space": "Make sure the drive has enough free space. Knock Twice cannot see how much is left.",
+      "tooLarge_one": "{{count}} document is larger than 250 MB and stays where it is.",
+      "tooLarge_other": "{{count}} documents are larger than 250 MB and stay where they are.",
+      "start": "Move documents",
+      "confirmTitle_one": "Move {{count}} document to {{target}}?",
+      "confirmTitle_other": "Move {{count}} documents to {{target}}?",
+      "confirmText": "Each copy is checked first, then the original is deleted. People can keep chatting and opening documents. To undo it, move them back. Linked documents stay at their source.",
+      "progress": "{{moved}} of {{total}} documents moved ({{size}} of {{totalSize}})",
+      "waiting": "Paused, tries again soon.",
+      "stop": "Stop moving",
+      "done_one": "Finished: {{count}} document moved.",
+      "done_other": "Finished: {{count}} documents moved.",
+      "stopped_one": "Stopped: {{count}} document was moved and stays there.",
+      "stopped_other": "Stopped: {{count}} documents were moved and stay there.",
+      "failed_one": "Ended early after {{count}} document.",
+      "failed_other": "Ended early after {{count}} documents.",
+      "skipped_one": "{{count}} document could not be moved and stayed where it was.",
+      "skipped_other": "{{count}} documents could not be moved and stayed where they were.",
+      "limits": {
+        "google_daily": "Google accepts 750 GB a day, so this takes more than one day. It continues by itself.",
+        "google_items": "Google allows 500,000 files in one folder. The move will end when that is reached."
+      }
     }
   }
 }

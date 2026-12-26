@@ -1,4 +1,4 @@
-import type { DrivePageResponse, DriveProvider, DriveSettingsResponse, DriveStatusResponse, FileStoreResponse } from '../../shared/api/contracts';
+import type { DrivePageResponse, DriveProvider, DriveSettingsResponse, DriveStatusResponse, FileMoveResponse, FileStoreResponse } from '../../shared/api/contracts';
 import { getJson, sendJson } from '../../shared/api/httpClient';
 
 const drives = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/drives`;
@@ -45,5 +45,10 @@ export function onConnected(listener: () => void): () => void {
 const fileStores = (organizationId: string) => `/api/v1/organizations/${encodeURIComponent(organizationId)}/file-stores`;
 export const listFileStores = async (organizationId: string) => (await getJson<FileStoreResponse[]>(fileStores(organizationId))).body!;
 export const setFileStore = async (organizationId: string, values: { provider: DriveProvider; address: string; tenantId?: string; clientId?: string; credential?: string }) =>
-  (await sendJson<FileStoreResponse[]>('PUT', fileStores(organizationId), values))!;
-export const stopFileStore = (organizationId: string, storeId: string) => sendJson('DELETE', `${fileStores(organizationId)}/${encodeURIComponent(storeId)}`);
+  (await sendJson<FileStoreResponse[]>('PUT', fileStores(organizationId), values, { timeoutMs: 30000 }))!; // Several answers from the provider.
+export const stopFileStore = (organizationId: string, storeId: string) => sendJson('DELETE', `${fileStores(organizationId)}/${encodeURIComponent(storeId)}`, undefined, { timeoutMs: 30000 });
+
+/** Phase 84: moving existing documents there, or back. */
+export const getFileMove = async (organizationId: string) => (await getJson<FileMoveResponse>(`${fileStores(organizationId)}/move`)).body!;
+export const startFileMove = async (organizationId: string) => (await sendJson<FileMoveResponse>('POST', `${fileStores(organizationId)}/move`))!;
+export const stopFileMove = (organizationId: string) => sendJson('DELETE', `${fileStores(organizationId)}/move`);

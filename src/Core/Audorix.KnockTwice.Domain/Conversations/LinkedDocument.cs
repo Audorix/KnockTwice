@@ -7,7 +7,7 @@ namespace Audorix.KnockTwice.Domain.Conversations;
 /// were when it was linked, and where to open it. The file stays at its source with the source's
 /// permissions; the link gives nobody access.
 /// </summary>
-public sealed record LinkedDocument(string Provider, string DriveId, string ItemId, string Name, string? ContentType, long? Size, string Url)
+public sealed record LinkedDocument(string Provider, string DriveId, string ItemId, string Name, string? ContentType, long? Size, string Url, Guid? CopyId = null)
 {
     public const int MaxPerMessage = 10;
 

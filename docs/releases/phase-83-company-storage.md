@@ -16,7 +16,8 @@ conversation.
 - New documents: PDF, Office, text, CSV and ZIP files, also when they are forwarded into the organization.
 - **Not** pictures, voice messages, audio and video, exports, imports and profile pictures. They stay in the
   installation's storage.
-- Files that already exist are not moved. Moving them is Phase 84.
+- Files that already exist are not moved by this. Move them [afterwards](phase-84-company-drive-move.md) if you
+  want to.
 - Documents up to 250 MB, if the installation allows files that large.
 
 ## Setting it up (owners and administrators of the organization)
@@ -65,8 +66,9 @@ changes when the person who set it up leaves.
   the provider does not allow deleting for good, it goes to the recycle bin or trash there. If the drive does
   not answer, the app keeps trying.
 - **Message retention:** a message whose document cannot be deleted stays until the drive answers.
-- **Choosing another drive or stopping:** new documents go to the new place. Earlier ones stay where they are
-  and can still be opened, as long as the app keeps its access. A drive disappears from the list when you
+- **Choosing another drive or stopping:** new documents go to the new place. Earlier ones stay where they are,
+  unless you [move them](phase-84-company-drive-move.md), and can still be opened, as long as the app keeps
+  its access. A drive disappears from the list when you
   stop using it and no files are left.
 - **Deleting the organization** deletes the app's folder in the drive. If the drive refuses, the
   organization is deleted anyway and the folder stays with the company.

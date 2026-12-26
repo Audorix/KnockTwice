@@ -110,7 +110,8 @@ public sealed record ConversationEntryResponse(
 
 /// <summary>A document on a company drive (Phase 81): name and type as they were when it was linked. Opening it needs the reader's own access there.</summary>
 /// <param name="Provider"><c>microsoft</c> or <c>google</c>.</param>
-public sealed record LinkedDocumentResponse(string Provider, string Name, string? ContentType, long? Size, string Url);
+/// <param name="Copied">Its author saved a copy as a file of the message (Phase 84).</param>
+public sealed record LinkedDocumentResponse(string Provider, string Name, string? ContentType, long? Size, string Url, bool Copied = false);
 
 /// <summary>A pinned message (Phase 18).</summary>
 public sealed record PinnedMessageResponse(ConversationEntryResponse Entry, UserSummaryResponse? PinnedBy, DateTimeOffset PinnedAtUtc);

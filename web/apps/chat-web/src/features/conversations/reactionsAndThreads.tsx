@@ -438,7 +438,14 @@ export function ThreadPanel({
                 />
               )}
               <AttachmentList items={entry.attachments ?? []} urlFor={attachmentLink} />
-              <LinkedDocuments items={entry.documents} />
+              <LinkedDocuments
+                items={entry.documents}
+                onSaveCopy={entry.actor?.id === me ? async (index) => {
+                  const saved = await api.saveDocumentCopy(conversationId, entry.id, index);
+                  if (saved.id === rootId) setRoot(saved);
+                  else setReplies((current) => upsertEntry(current, saved));
+                } : undefined}
+              />
               <ReactionBar entry={entry} me={me} names={names} canReact={canReact} onToggle={(emoji, reacted) => void react(entry.id, emoji, reacted)} />
               {canReact && (
                 <div className="cx-message-meta">

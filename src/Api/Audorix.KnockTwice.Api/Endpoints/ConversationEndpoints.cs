@@ -158,6 +158,10 @@ internal static class ConversationEndpoints
             Guid conversationId, Guid messageId, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
             TypedResults.Ok(ToEntry(await messaging.RestoreAsync(http.User.RequireUserId(), conversationId, messageId, ct))))
             .WithSummary("Restores a message the caller deleted, with its files, while the restore window lasts.");
+        messages.MapPost("/{messageId:guid}/documents/{index:int}/copy", async (
+            Guid conversationId, Guid messageId, int index, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
+            TypedResults.Ok(ToEntry(await messaging.SaveDocumentCopyAsync(http.User.RequireUserId(), conversationId, messageId, index, ct))))
+            .WithSummary("Saves a copy of a linked document as a file of the caller's own message, for everyone in the conversation. The original and the link stay.");
         conversations.MapGet("/{conversationId:guid}/deleted-messages", async (
             Guid conversationId, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
             TypedResults.Ok(new DeletedMessagesResponse(messaging.RestoreWindowDays,
@@ -433,7 +437,7 @@ internal static class ConversationEndpoints
         ToDocuments(view.Entry.Documents));
 
     private static List<LinkedDocumentResponse>? ToDocuments(IReadOnlyList<Domain.Conversations.LinkedDocument> documents) =>
-        documents.Count == 0 ? null : documents.Select(d => new LinkedDocumentResponse(d.Provider, d.Name, d.ContentType, d.Size, d.Url)).ToList();
+        documents.Count == 0 ? null : documents.Select(d => new LinkedDocumentResponse(d.Provider, d.Name, d.ContentType, d.Size, d.Url, d.CopyId is not null)).ToList();
 
     internal static ReactionResponse ToReaction(ReactionView view) => new(view.Emoji, view.UserIds.Count, view.UserIds);
 

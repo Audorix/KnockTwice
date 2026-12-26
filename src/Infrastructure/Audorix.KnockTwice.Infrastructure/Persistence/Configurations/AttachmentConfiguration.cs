@@ -19,7 +19,8 @@ internal sealed class AttachmentConfiguration : IEntityTypeConfiguration<Attachm
         });
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(16);
-        builder.Property(a => a.StorageKey).HasMaxLength(Attachment.StorageKeyMaxLength).IsRequired();
+        builder.Property(a => a.StorageKey).HasMaxLength(Attachment.StorageKeyMaxLength).IsRequired()
+            .IsConcurrencyToken(); // Phase 84: whoever read the old place cannot delete the file's record without its content.
         builder.Property(a => a.StorageProvider).HasMaxLength(32);
         builder.Property(a => a.FileName).HasMaxLength(Attachment.FileNameMaxLength).IsRequired();
         builder.Property(a => a.ContentType).HasMaxLength(Attachment.ContentTypeMaxLength).IsRequired();

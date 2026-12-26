@@ -661,6 +661,7 @@ internal sealed partial class EfDemoDataStore(ChatXDbContext db, Application.Wid
                     await db.ConversationEvents.Where(e => e.ThreadRootId != null && slice.Contains(e.ThreadRootId.Value))
                         .ExecuteUpdateAsync(s => s.SetProperty(e => e.ThreadRootId, (Guid?)null).SetProperty(e => e.ShownInConversation, false), cancellationToken)
                         .ConfigureAwait(false);
+                    await EfFileMoveStore.PlanRemovalsAsync(db, db.Attachments.Where(a => a.MessageEntryId != null && slice.Contains(a.MessageEntryId.Value)), cancellationToken).ConfigureAwait(false);
                     await db.Attachments.Where(a => a.MessageEntryId != null && slice.Contains(a.MessageEntryId.Value))
                         .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
                     await db.OutboxMessages.Where(o => slice.Contains(o.EntryId)).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);

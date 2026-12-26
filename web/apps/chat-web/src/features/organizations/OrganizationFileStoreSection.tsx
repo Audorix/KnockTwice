@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DriveProvider, FileStoreResponse } from '../../shared/api/contracts';
+import type { DriveProvider, FileMoveResponse, FileStoreResponse } from '../../shared/api/contracts';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
 import { FormAlert } from '../../shared/components/Field';
 import { formatBytes } from '../attachments/Attachments';
@@ -20,6 +20,7 @@ export function OrganizationFileStoreSection({ organizationId }: { organizationI
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [move, setMove] = useState<FileMoveResponse | null>(null);
 
   const fill = (store: FileStoreResponse | undefined) => {
     setAddress(store?.address ?? '');
@@ -40,6 +41,23 @@ export function OrganizationFileStoreSection({ organizationId }: { organizationI
       current = false;
     };
   }, [organizationId]);
+
+  // Phase 84: what could move now, after every change of the storage, and how a running move is doing.
+  const running = move?.latest?.state === 'running';
+  useEffect(() => {
+    let current = true;
+    const load = () => api.getFileMove(organizationId).then((next) => current && setMove(next), () => undefined);
+    void load();
+    const timer = running ? setInterval(() => void load(), 4000) : undefined;
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [organizationId, running, stores]);
+  useEffect(() => {
+    // Only the numbers: what is being typed below stays.
+    if (move?.latest?.finishedAtUtc) api.listFileStores(organizationId).then(setStores, () => undefined);
+  }, [organizationId, move?.latest?.finishedAtUtc]);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -71,6 +89,19 @@ export function OrganizationFileStoreSection({ organizationId }: { organizationI
     });
   };
 
+  const size = (bytes: number) => formatBytes(bytes, i18n.language);
+  const place = (name: string | null) => name ?? t('fileStore.move.installation');
+  const startMove = async () => {
+    if (!move || !(await confirm({
+      title: t('fileStore.move.confirmTitle', { count: move.files, target: place(move.target) }), text: t('fileStore.move.confirmText'), confirmLabel: t('fileStore.move.start'), tone: 'primary',
+    }))) return;
+    await run(async () => setMove(await api.startFileMove(organizationId)));
+  };
+  const stopMove = () => run(async () => {
+    await api.stopFileMove(organizationId);
+    setMove(await api.getFileMove(organizationId));
+  });
+
   // The saved credential works for the same app only.
   const known = stores?.some((s) => s.provider === provider
     && (!microsoft || (s.tenantId === tenantId.trim().toLowerCase() && s.clientId === clientId.trim().toLowerCase()))) ?? false;
@@ -101,6 +132,40 @@ export function OrganizationFileStoreSection({ organizationId }: { organizationI
         </ul>
       )}
       {stores?.every((s) => !s.active) && <p>{t('fileStore.none')}</p>}
+      {move && (running || move.files > 0 || move.tooLarge > 0 || move.latest) && (
+        <div className="border rounded p-3 mb-3" role="group" aria-labelledby="org-files-move">
+          <h3 id="org-files-move" className="h6">{t('fileStore.move.title')}</h3>
+          {running && move.latest ? (
+            <>
+              <p className="mb-2" role="status">
+                {t('fileStore.move.progress', { moved: move.latest.movedFiles, total: move.latest.files, size: size(move.latest.movedBytes), totalSize: size(move.latest.bytes) })}
+              </p>
+              <progress className="w-100" aria-labelledby="org-files-move" max={Math.max(1, move.latest.files)} value={Math.min(move.latest.files, move.latest.movedFiles + move.latest.skipped)} />
+              {move.latest.error && <p className="cx-muted small mb-2">{t('fileStore.move.waiting')} {t(`errors.${move.latest.error}`)}</p>}
+              <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => void stopMove()}>{t('fileStore.move.stop')}</button>
+            </>
+          ) : (
+            <>
+              {move.latest && (
+                <p>
+                  {t(`fileStore.move.${move.latest.state}`, { count: move.latest.movedFiles })}
+                  {move.latest.state === 'failed' && move.latest.error && ` ${t(`errors.${move.latest.error}`)}`}
+                  {move.latest.skipped > 0 && ` ${t('fileStore.move.skipped', { count: move.latest.skipped })}`}
+                </p>
+              )}
+              {move.files > 0 && (
+                <>
+                  <p>{t('fileStore.move.plan', { count: move.files, size: size(move.bytes), target: place(move.target) })}</p>
+                  {move.target && <p className="cx-muted small">{t('fileStore.move.space')}</p>}
+                  {move.limits.map((limit) => <FormAlert key={limit} tone="info">{t(`fileStore.move.limits.${limit}`)}</FormAlert>)}
+                </>
+              )}
+              {move.tooLarge > 0 && <p>{t('fileStore.move.tooLarge', { count: move.tooLarge })}</p>}
+              {move.files > 0 && <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => void startMove()}>{t('fileStore.move.start')}</button>}
+            </>
+          )}
+        </div>
+      )}
       {stores && (
         <form onSubmit={save}>
           <div className="mb-3">

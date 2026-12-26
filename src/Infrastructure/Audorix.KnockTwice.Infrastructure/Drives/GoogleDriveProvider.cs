@@ -134,6 +134,27 @@ internal sealed class GoogleDriveProvider(IHttpClientFactory clients, ILogger<Go
         return Text(root, "mimeType") != ShortcutType && Item(root) is { } item ? item : throw new DriveException(DriveFailure.NotFound);
     }
 
+    /// <summary>Google's own documents have no file: they are exported as Office files (at most 10 MB, says Google).</summary>
+    public async Task<(Stream Content, string? Extension)> OpenAsync(string accessToken, string driveId, string itemId, string? contentType, CancellationToken cancellationToken)
+    {
+        var file = $"{ApiRoot}/files/{Uri.EscapeDataString(itemId)}";
+        if (contentType?.StartsWith("application/vnd.google-apps.", StringComparison.Ordinal) != true)
+        {
+            return (await GetContentAsync(accessToken, Address(file, new() { ["alt"] = "media", ["supportsAllDrives"] = "true" }).AbsoluteUri, cancellationToken).ConfigureAwait(false), null);
+        }
+
+        var extension = contentType["application/vnd.google-apps.".Length..] switch
+        {
+            "document" => "docx",
+            "spreadsheet" => "xlsx",
+            "presentation" => "pptx",
+            "drawing" => "pdf",
+            _ => throw new DriveException(DriveFailure.NotDownloadable),
+        };
+        var address = Address(file + "/export", new() { ["mimeType"] = Application.Attachments.FileTypes.Known[extension].ContentType }).AbsoluteUri;
+        return (await GetContentAsync(accessToken, address, cancellationToken).ConfigureAwait(false), extension);
+    }
+
     protected override DriveFailure Classify(HttpStatusCode status, JsonElement body)
     {
         var reason = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
@@ -145,6 +166,7 @@ internal sealed class GoogleDriveProvider(IHttpClientFactory clients, ILogger<Go
             (HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable, _) => DriveFailure.Busy,
             (HttpStatusCode.Forbidden, "userRateLimitExceeded" or "rateLimitExceeded" or "dailyLimitExceeded") => DriveFailure.Busy,
             (HttpStatusCode.Forbidden, "accessNotConfigured" or "domainPolicy") => DriveFailure.Registration, // the Drive API is not switched on, or not allowed
+            (HttpStatusCode.Forbidden, "cannotDownloadFile" or "cannotDownloadAbusiveFile" or "exportSizeLimitExceeded" or "fileNotDownloadable" or "fileNotExportable") => DriveFailure.NotDownloadable,
             (HttpStatusCode.Forbidden, "insufficientPermissions") => DriveFailure.SignIn,
             (HttpStatusCode.Unauthorized, _) => DriveFailure.SignIn,
             (HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.BadRequest, _) => DriveFailure.NotFound,

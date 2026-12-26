@@ -88,6 +88,47 @@ internal abstract class DriveHttp(IHttpClientFactory clients, string clientName,
         }
     }
 
+    /// <summary>
+    /// The content behind an API address (Phase 84). A redirect leads to a short-lived address that
+    /// needs no token, so the token is not sent there. Closing the content closes the answer.
+    /// </summary>
+    protected async Task<Stream> GetContentAsync(string accessToken, string address, CancellationToken cancellationToken)
+    {
+        if (!IsApi(address))
+        {
+            throw new DriveException(DriveFailure.NotFound);
+        }
+
+        var response = await AskAsync(address, accessToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Found && response.Headers.Location is { IsAbsoluteUri: true } place && place.Scheme == Uri.UriSchemeHttps)
+        {
+            response.Dispose();
+            response = await AskAsync(place.AbsoluteUri, null).ConfigureAwait(false);
+        }
+
+        if (response.StatusCode == HttpStatusCode.OK)
+        {
+            return await FileStoreHttp.ContentAsync(response, cancellationToken).ConfigureAwait(false);
+        }
+
+        using (response)
+        {
+            using var document = await ReadAsync(response, cancellationToken).ConfigureAwait(false);
+            throw new DriveException(Classify(response.StatusCode, document?.RootElement ?? default));
+        }
+
+        async Task<HttpResponseMessage> AskAsync(string url, string? token)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (token is not null)
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            return await SendAsync(request, cancellationToken, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+        }
+    }
+
     protected static List<DriveItem> Items(JsonElement root, string list, Func<JsonElement, DriveItem?> read) =>
         root.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array ? items.EnumerateArray().Select(read).OfType<DriveItem>().ToList() : [];
 
@@ -127,11 +168,12 @@ internal abstract class DriveHttp(IHttpClientFactory clients, string clientName,
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken, HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
     {
         try
         {
-            return await clients.CreateClient(clientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
+            return await clients.CreateClient(clientName).SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {

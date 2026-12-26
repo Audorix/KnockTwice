@@ -92,6 +92,9 @@ public static class AuditActions
     public const string DriveRemoved = "organization.drive_removed";
     public const string FileStoreChosen = "organization.file_storage_chosen";
     public const string FileStoreStopped = "organization.file_storage_stopped";
+    public const string FileMoveStarted = "organization.documents_move_started";
+    public const string FileMoveStopped = "organization.documents_move_stopped";
+    public const string FileMoveFinished = "organization.documents_moved";
     public const string ImportStarted = "organization.import_started";
     public const string ImportCompleted = "organization.import_completed";
     public const string ImportDeleted = "organization.import_deleted";

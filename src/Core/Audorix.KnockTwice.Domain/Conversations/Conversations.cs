@@ -1165,6 +1165,16 @@ public sealed class ConversationEvent
         Version++;
     }
 
+    /// <summary>Phase 84: the author saved a copy of a linked document as a file of this message. The link stays.</summary>
+    public void DocumentCopied(int index, Guid attachmentId)
+    {
+        RequireLiveMessage();
+        var documents = Documents.ToList();
+        documents[index] = documents[index] with { CopyId = Require.Id(attachmentId) };
+        DocumentsJson = LinkedDocument.Write(documents);
+        Version++;
+    }
+
     public const int ClientMessageIdMaxLength = 64;
 
     /// <summary>Same idempotency key and same content (and reply target): the retry of the original send.</summary>

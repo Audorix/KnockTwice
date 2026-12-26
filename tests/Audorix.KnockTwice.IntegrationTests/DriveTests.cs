@@ -258,6 +258,21 @@ public sealed class DriveTests
         Assert.Equal("drive_item_not_found", await ErrorCodeAsync(await ana.PostAsync(path, Link("g4", "BIN"))));
         Assert.Equal("drive_not_configured", await ErrorCodeAsync(await ana.PostAsync(path, new { clientMessageId = "g5", body = "", documents = new[] { new { provider = "microsoft", driveId = "x", itemId = "G1" } } })));
 
+        // Phase 84: whoever linked it saves a copy for everyone, a Google document as an Office file.
+        var linked = (await HistoryAsync(ana, group)).EnumerateArray().Single(e => e.TryGetProperty("clientMessageId", out var c) && c.GetString() == "g1").GetProperty("id").GetGuid();
+        var copy = $"{path}/{linked}/documents/0/copy";
+        Assert.Equal(HttpStatusCode.Forbidden, (await ben.PostAsync(copy, new { })).StatusCode);
+        Assert.Equal("document_not_found", await ErrorCodeAsync(await ana.PostAsync($"{path}/{linked}/documents/1/copy", new { })));
+        google.Refusals.Enqueue("cannotDownloadFile");
+        Assert.Equal("document_not_downloadable", await ErrorCodeAsync(await ana.PostAsync(copy, new { })));
+        AssertStatus(HttpStatusCode.OK, await ana.PostAsync(copy, new { }));
+        AssertStatus(HttpStatusCode.OK, await ana.PostAsync(copy, new { }));
+        var entry = (await HistoryAsync(ben, group)).EnumerateArray().Single(e => e.GetProperty("id").GetGuid() == linked);
+        Assert.True(entry.GetProperty("documents")[0].GetProperty("copied").GetBoolean());
+        var saved = Assert.Single(entry.GetProperty("attachments").EnumerateArray());
+        Assert.Equal("Budget.xlsx", saved.GetProperty("fileName").GetString());
+        AssertStatus(HttpStatusCode.OK, await ben.GetAsync($"/api/v1/attachments/{saved.GetProperty("id").GetGuid()}/content"));
+
         // Google keeps the refresh token; problems are told apart by their reason.
         google.Expire();
         AssertStatus(HttpStatusCode.OK, await ana.GetAsync($"{drive}/items"));
@@ -348,6 +363,12 @@ public sealed class DriveTests
                 return Json(HttpStatusCode.OK, new { access_token = _access, refresh_token = _refresh, expires_in = 3600, id_token = $"h.{claims}.s" });
             }
 
+            if (url == "https://contoso-download.sharepoint.com/F1")
+            {
+                Assert.Null(request.Headers.Authorization);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(TestFiles.OfficePackage("xl/workbook.xml")) };
+            }
+
             if (request.Headers.Authorization is not { Scheme: "Bearer" } bearer || (bearer.Parameter != _access && _access == "expired"))
             {
                 return new HttpResponseMessage(HttpStatusCode.Unauthorized);
@@ -378,6 +399,7 @@ public sealed class DriveTests
                 "/v1.0/sites" => Json(HttpStatusCode.OK, new { value = new[] { new { id = "contoso.sharepoint.com,1,2", displayName = "Marketing" } } }),
                 _ when path.EndsWith("/drives", StringComparison.Ordinal) => Json(HttpStatusCode.OK, new { value = new[] { new { id = "b!lib", name = "Documents" } } }),
                 _ when path.Contains("/search(", StringComparison.Ordinal) => Json(HttpStatusCode.OK, new { value = Array.Empty<object>() }),
+                _ when path.EndsWith("/items/F1/content", StringComparison.Ordinal) => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("https://contoso-download.sharepoint.com/F1") } },
                 _ when path.EndsWith("/items/F1", StringComparison.Ordinal) => Json(HttpStatusCode.OK, File("F1", "Budget.xlsx", "budget")),
                 _ when path.EndsWith("/items/D1", StringComparison.Ordinal) => Json(HttpStatusCode.OK, folder),
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
@@ -462,6 +484,8 @@ public sealed class DriveTests
                     files = new[] { File("G1", "Budget"), Shortcut("S1", "Shortcut to file", "G5", "application/pdf"), Shortcut("S2", "Shortcut to folder", "F7", folder) },
                 }),
                 "drives" => Json(HttpStatusCode.OK, new { drives = new[] { new { id = "0ASD", name = "Marketing" } } }),
+                "files/G1/export" when LastQuery["mimeType"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" =>
+                    new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(TestFiles.OfficePackage("xl/workbook.xml")) },
                 "files/G1" => Json(HttpStatusCode.OK, File("G1", "Budget")),
                 "files/F1" => Json(HttpStatusCode.OK, new { id = "F1", name = "Folder", mimeType = folder, webViewLink = "https://drive.google.com/f" }),
                 "files/F7" => Json(HttpStatusCode.OK, new { driveId = "0ASD" }),

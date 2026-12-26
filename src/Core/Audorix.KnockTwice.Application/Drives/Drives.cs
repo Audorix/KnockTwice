@@ -57,6 +57,9 @@ public enum DriveFailure
 
     /// <summary>The storage has no room left.</summary>
     Full = 8,
+
+    /// <summary>The provider does not hand out the content: its owner forbids it, or this kind cannot be downloaded.</summary>
+    NotDownloadable = 9,
 }
 
 public sealed class DriveException(DriveFailure failure, Exception? inner = null) : Exception(failure.ToString(), inner)
@@ -84,6 +87,9 @@ public interface IDriveProvider
     Task<DrivePage> ListLibrariesAsync(string accessToken, string? siteId, string? pageAddress, CancellationToken cancellationToken);
 
     Task<DriveItem> GetAsync(string accessToken, string driveId, string itemId, CancellationToken cancellationToken);
+
+    /// <summary>The content (Phase 84), and the extension its name needs when the provider converts it, as for Google's own documents.</summary>
+    Task<(Stream Content, string? Extension)> OpenAsync(string accessToken, string driveId, string itemId, string? contentType, CancellationToken cancellationToken);
 }
 
 public interface IDriveSecretProtector
@@ -147,7 +153,8 @@ public sealed record DocumentReference(string Provider, string DriveId, string I
 
 /// <summary>
 /// Company drives (Phases 81 and 82, ADR-045): the organization's app registration, each member's own
-/// connection, and reading lists and names as that member. Files never pass through this server.
+/// connection, and reading lists and names as that member. Files pass through this server only when
+/// someone saves a copy in a conversation (Phase 84).
 /// </summary>
 public sealed class DriveService(
     IDriveStore store,
@@ -342,6 +349,15 @@ public sealed class DriveService(
         return documents;
     }
 
+    /// <summary>Phase 84: the content of a linked document, as this person may read it now.</summary>
+    public async Task<(string FileName, Stream Content)> OpenAsync(Guid userId, Guid organizationId, LinkedDocument document, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var (content, extension) = await AskAsync(userId, organizationId, document.Provider,
+            (drive, token) => drive.OpenAsync(token, document.DriveId, document.ItemId, document.ContentType, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return (extension is null || document.Name.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase) ? document.Name : $"{document.Name}.{extension}", content);
+    }
+
     private async Task<DrivePage> PageAsync(
         Guid userId, Guid organizationId, string provider, string? cursor, Func<IDriveProvider, string, string?, Task<DrivePage>> ask, CancellationToken cancellationToken)
     {
@@ -413,6 +429,7 @@ public sealed class DriveService(
         DriveFailure.Registration => new ConflictException("drive_setup_invalid"),
         DriveFailure.NotFound => new ResourceNotFoundException("drive_item_not_found"),
         DriveFailure.Busy => new DependencyUnavailableException("drive_busy"),
+        DriveFailure.NotDownloadable => new ConflictException("document_not_downloadable"),
         _ => new DependencyUnavailableException("drive_unavailable"),
     };
 

@@ -79,6 +79,9 @@ internal sealed class MicrosoftDriveProvider(IHttpClientFactory clients, IOption
         return Item(document.RootElement) ?? throw new DriveException(DriveFailure.NotFound);
     }
 
+    public async Task<(Stream Content, string? Extension)> OpenAsync(string accessToken, string driveId, string itemId, string? contentType, CancellationToken cancellationToken) =>
+        (await GetContentAsync(accessToken, $"{ApiRoot}/drives/{Uri.EscapeDataString(driveId)}/items/{Uri.EscapeDataString(itemId)}/content", cancellationToken).ConfigureAwait(false), null);
+
     protected override DriveFailure Classify(HttpStatusCode status, JsonElement body) => status switch
     {
         HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable => DriveFailure.Busy,

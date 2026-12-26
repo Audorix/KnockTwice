@@ -43,6 +43,7 @@ public sealed class OrganizationDeletionService(
     IOrganizationRemoval removal,
     IAttachmentStorageProviderRegistry storage,
     Drives.FileStoreService fileStores,
+    Drives.IFileMoveStore fileMoves,
     IAccountErasure erasure,
     IRealtimePublisher publisher,
     RealtimeService realtime,
@@ -92,6 +93,8 @@ public sealed class OrganizationDeletionService(
     {
         var conversations = await removal.ListConversationsAsync(organization.Id, cancellationToken).ConfigureAwait(false);
         var visitors = await removal.ListVisitorUserIdsAsync(organization.Id, cancellationToken).ConfigureAwait(false);
+        await fileMoves.RemoveAsync(organization.Id, cancellationToken).ConfigureAwait(false); // Phase 84: from here on no file changes its place.
+
         // A storage failure stops here (503 attachment_storage_unavailable) with nothing deleted in the database.
         // Files on the organization's own drive go with the app's folder there (Phase 83).
         foreach (var file in (await removal.ListAttachmentKeysAsync(organization.Id, cancellationToken).ConfigureAwait(false))

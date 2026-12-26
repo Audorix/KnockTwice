@@ -89,6 +89,19 @@ internal static class DriveEndpoints
             return TypedResults.NoContent();
         }).WithSummary("Stops using a drive for new documents. It is forgotten once no files are in it.");
 
+        // Phase 84: existing documents follow.
+        files.MapGet("/move", async (Guid organizationId, HttpContext http, FileMoveService service, CancellationToken ct) =>
+            TypedResults.Ok(ToMove(await service.GetAsync(http.User.RequireUserId(), organizationId, ct))))
+            .WithSummary("How many existing documents could move to where new ones go, limits they would meet, and the running or last move.");
+        files.MapPost("/move", async (Guid organizationId, HttpContext http, FileMoveService service, CancellationToken ct) =>
+            TypedResults.Ok(ToMove(await service.StartAsync(http.User.RequireUserId(), organizationId, ct))))
+            .WithSummary("Moves existing documents to where new ones go, in the background. Each original is deleted once its copy is verified and in use.");
+        files.MapDelete("/move", async (Guid organizationId, HttpContext http, FileMoveService service, CancellationToken ct) =>
+        {
+            await service.StopAsync(http.User.RequireUserId(), organizationId, ct);
+            return TypedResults.NoContent();
+        }).WithSummary("Stops the running move. Documents that were moved stay moved.");
+
         v1.MapGet("/drives/{provider}/callback", async (
             string provider, string? code, string? state, string? error, HttpContext http, DriveService service, IDataProtectionProvider protection, IOptions<PublicUrlSettings> urls, CancellationToken ct) =>
         {
@@ -115,6 +128,17 @@ internal static class DriveEndpoints
 
     private static FileStoreResponse ToStore(FileStoreView view) =>
         new(view.Store.Id, view.Store.Provider, view.Store.Name, view.Store.Address, view.Store.TenantId, view.Store.ClientId, view.Store.IsActive, view.Files, view.Bytes);
+
+    private static FileMoveResponse ToMove(FileMoveView view) => new(
+        view.Target?.Name, view.Plan.Files, view.Plan.Bytes, view.Plan.TooLarge, view.Limits,
+        view.Latest is not { } m ? null : new FileMoveProgressResponse(m.State switch
+        {
+            FileMoveState.Running => "running",
+            FileMoveState.Done => "done",
+            FileMoveState.Stopped => "stopped",
+            _ => "failed",
+        }, m.Files, m.Bytes, m.MovedFiles, m.MovedBytes, m.Skipped, m.ErrorCode, new DateTimeOffset(m.StartedAtTicks, TimeSpan.Zero),
+            m.FinishedAtTicks is { } finished ? new DateTimeOffset(finished, TimeSpan.Zero) : null));
 
     private static Uri Callback(string provider, PublicUrlSettings urls) => urls.Link($"api/v1/drives/{Uri.EscapeDataString(provider)}/callback");
 

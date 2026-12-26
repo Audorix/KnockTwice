@@ -745,6 +745,26 @@ See the [Phase 83 record](releases/phase-83-company-storage.md).
 
 **Consequences:** A document is read completely before it is sent, also for a part of it. Expired secrets make documents unreadable until they are renewed. The installation's backups do not contain these files. A drive that refuses delays the deletion of its own files only.
 
+### ADR-048: Moving documents between storages
+
+**Status:** Accepted — 2026-12-25, by the project owner, for Phase 84. Checks with a real Microsoft tenant and Google Workspace are open.
+
+**Context:** ADR-047 applies to new documents only. Companies also want their existing ones in their drive, and a way back. The installation's own storage migration moves everything of every organization and pauses uploads at the end, which does not suit one organization.
+
+**Decision:**
+
+- *The organization's owners and administrators move their own documents,* always to where new ones go. No operator is needed.
+- *One document at a time, while people keep chatting.* Each attachment names its storage, so a half-finished move is a valid state and no switch at the end is needed.
+- *The original is deleted at once,* after the copy was read back and compared. Moving back is the undo. Keeping originals would leave documents where the company no longer wants them.
+- *Planned clean-ups in the database.* A copy gets a clean-up record before it is written. One conditional transaction switches the attachment, removes that record and adds one for the original. Whatever a crash, a stop or a deletion in between leaves behind is deleted from these records.
+- *The storage key is a concurrency token.* Whoever read the old place cannot delete the attachment's record without its file.
+- *Counts only, no file names.* Owners may not be in the conversations.
+- *Linked documents stay at their source.* The person who linked one can save a copy, with their own access and after a question that says who will be able to open it. The link stays.
+
+See the [Phase 84 record](releases/phase-84-company-drive-move.md).
+
+**Consequences:** Free space at the provider is not known before the start. A database backup from before a move no longer matches the storages. The settings of an emptied drive are kept until its originals are deleted.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

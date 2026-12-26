@@ -217,6 +217,7 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnName("status");
 
                     b.Property<string>("StorageKey")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT")
@@ -2381,6 +2382,78 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.ToTable("organization_drives", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationFileMove", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("organization_id");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("bytes");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("error_code");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("failures");
+
+                    b.Property<long>("Files")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("files");
+
+                    b.Property<long?>("FinishedAtTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("finished_at_ticks");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lease_token");
+
+                    b.Property<long>("MovedBytes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("moved_bytes");
+
+                    b.Property<long>("MovedFiles")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("moved_files");
+
+                    b.Property<long>("NotBeforeTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("not_before_ticks");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("skipped");
+
+                    b.Property<long>("StartedAtTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("started_at_ticks");
+
+                    b.Property<Guid>("StartedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("started_by_user_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Target")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("target");
+
+                    b.HasKey("OrganizationId")
+                        .HasName("pk_organization_file_moves");
+
+                    b.ToTable("organization_file_moves", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationFileStore", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2635,6 +2708,40 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasDatabaseName("ix_organization_members_user_id_status");
 
                     b.ToTable("organization_members", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.StoredFileRemoval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<long>("NotBeforeTicks")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("not_before_ticks");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("storage_key");
+
+                    b.Property<string>("StorageProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("storage_provider");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stored_file_removals");
+
+                    b.HasIndex("NotBeforeTicks")
+                        .HasDatabaseName("ix_stored_file_removals_not_before_ticks");
+
+                    b.ToTable("stored_file_removals", (string)null);
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.Team", b =>
@@ -4741,6 +4848,16 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_organization_drives_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationFileMove", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_file_moves_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Organizations.OrganizationFileStore", b =>

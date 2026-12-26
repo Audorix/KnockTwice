@@ -54,6 +54,8 @@ public static class DependencyInjection
         services.AddSingleton<Drives.DriveTokenCache>();
         services.AddSingleton<Drives.FileStoreClient>();
         services.AddScoped<Drives.FileStoreService>();
+        services.AddScoped<Drives.FileMoveService>();
+        services.AddScoped<Drives.FileMover>();
         services.AddScoped<Translation.MessageTranslationService>();
         services.AddSingleton<PrivateChats.PrivateChatRegistry>();
         services.AddScoped<PrivateChats.PrivateChatService>();

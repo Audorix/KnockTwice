@@ -75,6 +75,11 @@ If an organization keeps its documents in its own SharePoint library or Google s
 backup. The organization has to cover them itself. After a restore from an older backup, documents
 deleted since then stay listed but cannot be opened.
 
+Moving documents to a drive or back ([Phase 84](releases/phase-84-company-drive-move.md)) deletes the originals.
+A database backup from before the move refers to the old places. **Make a new backup when a move has ended**, and
+if you have to restore an older one, restore the files of the same date too. Documents moved out of a
+drive since then can only come back from the recycle bin or the company's own backup.
+
 ## Deleted data and backups
 
 Deleting an account, an organization or old messages (retention), and the end of the restore window

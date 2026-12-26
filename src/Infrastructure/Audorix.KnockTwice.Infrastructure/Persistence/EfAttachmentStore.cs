@@ -71,7 +71,20 @@ internal sealed class EfAttachmentStore(ChatXDbContext db) : IAttachmentStore
             .Take(take)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+    public Task<Attachment?> FindCurrentAsync(Guid attachmentId, CancellationToken cancellationToken) =>
+        db.Attachments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == attachmentId, cancellationToken);
+
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new Application.Common.ConflictException("conflict"); // Phase 84: moved to another storage at this moment.
+        }
+    }
 
     public Task<int> AssignProviderToLegacyAttachmentsAsync(string provider, CancellationToken cancellationToken) =>
         db.Attachments.Where(a => a.StorageProvider == null)

@@ -605,7 +605,7 @@
     "drive_connect_failed": "No se pudo conectar tu cuenta.",
     "drive_connect_declined": "No se concedió el acceso. Permítelo cuando se te pregunte. Puede que tu empresa deba aprobar antes la aplicación.",
     "drive_not_configured": "Esta organización no ha configurado esta unidad.",
-    "drive_not_connected": "Conecta tu cuenta para enlazar documentos.",
+    "drive_not_connected": "Conecta primero tu cuenta. Puedes hacerlo donde enlazas un documento.",
     "drive_setup_invalid": "El registro de aplicación de la organización no funciona. Pide a un administrador que lo revise.",
     "drive_item_not_found": "Ese documento ya no existe o no puedes verlo.",
     "drive_busy": "La unidad está ocupada ahora mismo. Inténtalo de nuevo en un momento.",
@@ -624,7 +624,11 @@
     "company_storage_unavailable": "No se puede acceder al almacenamiento de documentos de tu empresa. Inténtalo más tarde o avisa a un administrador de tu organización.",
     "company_storage_full": "El almacenamiento de documentos de tu empresa está lleno. Avisa a un administrador de tu organización.",
     "attachment_too_large_for_company_storage": "El documento es demasiado grande para el almacenamiento de tu empresa (250 MB como máximo).",
-    "attachment_changed": "Este documento se modificó fuera de Knock Twice y, por seguridad, no se abre."
+    "attachment_changed": "Este documento se modificó fuera de Knock Twice y, por seguridad, no se abre.",
+    "file_move_running": "Se están moviendo documentos. Espera a que termine o detenlo.",
+    "file_move_nothing": "No hay documentos que mover.",
+    "document_not_downloadable": "Este documento no se puede copiar. Puede que su propietario no permita descargarlo o que sea demasiado grande para exportarlo.",
+    "document_not_found": "Este documento enlazado ya no está disponible."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -2623,11 +2627,19 @@
         "removeTitle": "¿Quitar la conexión con Google Drive?",
         "removeText": "Se desconecta la cuenta de Google de todos y no se podrán enlazar documentos nuevos. Los enlaces de los mensajes se conservan."
       }
+    },
+    "copy": {
+      "action": "Guardar una copia en el chat",
+      "named": "Guardar una copia de {{name}} en el chat",
+      "saving": "Guardando…",
+      "hint": "Todas las personas de esta conversación podrán abrir la copia.",
+      "title": "¿Guardar una copia de {{name}} en el chat?",
+      "text": "Todas las personas de esta conversación podrán abrir la copia, aunque no tengan acceso al original. El original se queda donde está y sus cambios posteriores no llegan a la copia."
     }
   },
   "fileStore": {
     "title": "Dónde se guardan los documentos",
-    "hint": "Los documentos nuevos de las conversaciones de esta organización se pueden guardar en una biblioteca de SharePoint o una unidad compartida de Google de tu empresa. Las imágenes, los mensajes de voz, el audio y el vídeo siguen en el almacenamiento de la instalación. Los archivos que ya existen no se mueven.",
+    "hint": "Los documentos nuevos de las conversaciones de esta organización se pueden guardar en una biblioteca de SharePoint o una unidad compartida de Google de tu empresa. Las imágenes, los mensajes de voz, el audio y el vídeo siguen en el almacenamiento de la instalación. Después puedes mover allí los documentos existentes.",
     "accessHint": "En Knock Twice solo pueden abrir un documento las personas de la conversación. Quien tenga acceso directo a la biblioteca o a la unidad compartida también puede abrir allí los archivos: usa una solo para esto y da acceso a pocas personas.",
     "active": "Aquí se guardan los documentos nuevos",
     "earlier": "Solo conserva documentos anteriores",
@@ -2655,6 +2667,34 @@
       "setup": "Crea una cuenta de servicio en el proyecto de Google Cloud de tu empresa, activa la API de Google Drive y añade la cuenta a la unidad compartida como administrador.",
       "address": "Dirección de la unidad compartida",
       "credential": "Clave de la cuenta de servicio (contenido del archivo JSON)"
+    },
+    "move": {
+      "title": "Mover documentos existentes",
+      "installation": "el almacenamiento de la instalación",
+      "plan_one": "{{count}} documento ({{size}}) está guardado en otro lugar. Destino posible: {{target}}.",
+      "plan_other": "{{count}} documentos ({{size}}) están guardados en otro lugar. Destino posible: {{target}}.",
+      "space": "Asegúrate de que la unidad tenga espacio libre suficiente. Knock Twice no puede ver cuánto queda.",
+      "tooLarge_one": "{{count}} documento supera los 250 MB y se queda donde está.",
+      "tooLarge_other": "{{count}} documentos superan los 250 MB y se quedan donde están.",
+      "start": "Mover documentos",
+      "confirmTitle_one": "¿Mover {{count}} documento? Destino: {{target}}",
+      "confirmTitle_other": "¿Mover {{count}} documentos? Destino: {{target}}",
+      "confirmText": "Primero se comprueba cada copia y después se elimina el original. Se puede seguir chateando y abriendo documentos. Para deshacerlo, vuelve a moverlos. Los documentos enlazados se quedan en su origen.",
+      "progress": "{{moved}} de {{total}} documentos movidos ({{size}} de {{totalSize}})",
+      "waiting": "En pausa; se reintentará pronto.",
+      "stop": "Dejar de mover",
+      "done_one": "Terminado: {{count}} documento movido.",
+      "done_other": "Terminado: {{count}} documentos movidos.",
+      "stopped_one": "Detenido: {{count}} documento se movió y se queda allí.",
+      "stopped_other": "Detenido: {{count}} documentos se movieron y se quedan allí.",
+      "failed_one": "Terminó antes de tiempo tras {{count}} documento.",
+      "failed_other": "Terminó antes de tiempo tras {{count}} documentos.",
+      "skipped_one": "{{count}} documento no se pudo mover y se quedó donde estaba.",
+      "skipped_other": "{{count}} documentos no se pudieron mover y se quedaron donde estaban.",
+      "limits": {
+        "google_daily": "Google acepta 750 GB al día, así que tardará más de un día. Continúa por sí solo.",
+        "google_items": "Google permite 500 000 archivos en una carpeta. El traslado terminará al llegar a ese límite."
+      }
     }
   }
 }

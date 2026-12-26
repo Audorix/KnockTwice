@@ -395,6 +395,8 @@ export interface LinkedDocumentResponse {
   contentType: string | null;
   size: number | null;
   url: string;
+  /** Phase 84: its author saved a copy as a file of the message. */
+  copied?: boolean;
 }
 
 /** Phase 81: the organization's app registration at Microsoft or Google; the secret is never returned. */
@@ -417,6 +419,29 @@ export interface FileStoreResponse {
   active: boolean;
   files: number;
   bytes: number;
+}
+
+/** Phase 84: moving existing documents to where new ones go. Without a target: to the installation's storage. */
+export interface FileMoveResponse {
+  target: string | null;
+  files: number;
+  bytes: number;
+  tooLarge: number;
+  limits: string[];
+  latest: FileMoveProgressResponse | null;
+}
+
+export interface FileMoveProgressResponse {
+  state: 'running' | 'done' | 'stopped' | 'failed';
+  files: number;
+  bytes: number;
+  movedFiles: number;
+  movedBytes: number;
+  skipped: number;
+  /** Why it failed, or why a running move is waiting. */
+  error: string | null;
+  startedAtUtc: string;
+  finishedAtUtc: string | null;
 }
 
 export interface DriveStatusResponse {

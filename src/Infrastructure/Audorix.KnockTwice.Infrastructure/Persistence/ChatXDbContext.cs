@@ -86,6 +86,11 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
 
     public DbSet<Domain.Organizations.OrganizationFileStore> OrganizationFileStores => Set<Domain.Organizations.OrganizationFileStore>();
 
+    // Phase 84: moving documents between storages, and leftover files.
+    public DbSet<Domain.Organizations.OrganizationFileMove> OrganizationFileMoves => Set<Domain.Organizations.OrganizationFileMove>();
+
+    public DbSet<Domain.Organizations.StoredFileRemoval> StoredFileRemovals => Set<Domain.Organizations.StoredFileRemoval>();
+
     public DbSet<Domain.Organizations.DriveConnection> DriveConnections => Set<Domain.Organizations.DriveConnection>();
 
     public DbSet<Domain.Conversations.WorkspaceImport> WorkspaceImports => Set<Domain.Conversations.WorkspaceImport>();

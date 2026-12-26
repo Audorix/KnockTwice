@@ -231,6 +231,11 @@ export async function restoreMessage(conversationId: string, messageId: string):
   return (await sendJson<ConversationEntryResponse>('POST', `${base(conversationId)}/messages/${encodeURIComponent(messageId)}/restore`))!;
 }
 
+/** Phase 84: saves a copy of a document your message links to, as a file for everyone in the conversation. */
+export async function saveDocumentCopy(conversationId: string, messageId: string, index: number): Promise<ConversationEntryResponse> {
+  return (await sendJson<ConversationEntryResponse>('POST', `${messageUrl(conversationId, messageId)}/documents/${index}/copy`, undefined, { timeoutMs: 600000 }))!;
+}
+
 /** Erases a deleted message before its restore window ends. */
 export const eraseDeletedMessage = (conversationId: string, messageId: string) =>
   sendJson('DELETE', `${base(conversationId)}/deleted-messages/${encodeURIComponent(messageId)}`);

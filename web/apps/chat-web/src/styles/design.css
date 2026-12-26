@@ -756,6 +756,7 @@ h3,
 
 .cx-message.is-mine .cx-bubble a,
 .cx-message.is-mine .cx-bubble .btn-link,
+.cx-message.is-mine .cx-bubble .is-linked .btn,
 .cx-message.is-mine .cx-bubble .cx-rich a {
   color: inherit;
 }
@@ -1681,6 +1682,15 @@ h3,
 .cx-attachment.is-file .cx-attachment-text {
   flex: 1;
   min-width: 0;
+}
+
+/* Phase 84: a linked document can have two buttons; they go below its name when both do not fit. */
+.cx-attachment.is-file.is-linked {
+  flex-wrap: wrap;
+}
+
+.cx-attachment.is-file.is-linked .cx-attachment-text {
+  flex: 1 1 9rem;
 }
 
 .cx-attachment.is-file .cx-attachment-name {

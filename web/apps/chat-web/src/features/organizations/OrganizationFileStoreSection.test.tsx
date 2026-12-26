@@ -63,4 +63,33 @@ describe('Document storage of an organization (Phase 83)', () => {
     expect(await screen.findByText(/Only keeps earlier documents/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Stop using Chat files' })).not.toBeInTheDocument();
   });
+
+  it('says what a move means and which limits it meets, starts it after asking, shows the progress and stops it (Phase 84)', async () => {
+    const plan = { target: 'Chat files', files: 3, bytes: 3072, tooLarge: 1, limits: ['google_daily'], latest: null as unknown };
+    const progress = { state: 'running', files: 3, bytes: 3072, movedFiles: 1, movedBytes: 1024, skipped: 0, error: 'company_storage_unavailable', startedAtUtc: '2026-12-25T10:00:00Z', finishedAtUtc: null as string | null };
+    let now = { ...plan };
+    mockFetch({
+      'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+      [`GET ${path}`]: () => json(200, [library]),
+      [`GET ${path}/move`]: () => json(200, now),
+      [`POST ${path}/move`]: () => json(200, (now = { ...plan, latest: progress })),
+      [`DELETE ${path}/move`]: () => {
+        now = { ...plan, files: 2, limits: [], latest: { ...progress, state: 'stopped', error: null, skipped: 1, finishedAtUtc: '2026-12-25T10:01:00Z' } };
+        return new Response(null, { status: 204 });
+      },
+    });
+    const user = userEvent.setup();
+    render(<OrganizationFileStoreSection organizationId="o1" />);
+    expect(await screen.findByText(/3 documents \(3.* are stored elsewhere and can move to Chat files/)).toBeInTheDocument();
+    expect(screen.getByText(/750 GB a day/)).toBeInTheDocument();
+    expect(screen.getByText(/1 document is larger than 250 MB/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Move documents' }));
+    expect(screen.getByText(/then the original is deleted/)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Move documents' }).at(-1)!);
+    expect(await screen.findByText(/1 of 3 documents moved/)).toBeInTheDocument();
+    expect(screen.getByText(/Paused, tries again soon.*cannot be reached/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Stop moving' }));
+    expect(await screen.findByText(/Stopped: 1 document was moved.*1 document could not be moved/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move documents' })).toBeInTheDocument();
+  });
 });

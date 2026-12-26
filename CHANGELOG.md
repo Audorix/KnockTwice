@@ -37,6 +37,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Move documents to a company drive and back (Phase 84).** Owners and administrators of an organization can
+  move its existing documents to where its new ones go. The settings show number, size and provider limits
+  before the start, and the progress. Each original is deleted once its copy is checked and in use. Chatting
+  goes on meanwhile. Not yet checked with a real Microsoft tenant or Google Workspace.
+- **Save a copy of a linked document in the chat (Phase 84).** Whoever linked a document from OneDrive,
+  SharePoint or Google Drive can save a copy for everyone in the conversation. The original stays where it is.
 - **Documents on company drives (Phase 83, pilot).** Owners and administrators of an organization can keep new
   documents from its conversations in their own SharePoint library or Google shared drive. Conversation
   access still decides who can open them in Knock Twice. Pictures, audio and video stay in the

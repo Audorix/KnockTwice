@@ -186,6 +186,9 @@ public interface IAttachmentStore
 
     Task<Attachment?> FindAsync(Guid attachmentId, CancellationToken cancellationToken);
 
+    /// <summary>As it is in the database now, not tracked.</summary>
+    Task<Attachment?> FindCurrentAsync(Guid attachmentId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Attachment>> FindManyAsync(IReadOnlyCollection<Guid> attachmentIds, CancellationToken cancellationToken);
 
     /// <summary>Ready attachments linked to the given messages (read only).</summary>
@@ -227,3 +230,18 @@ public sealed record StorageMigrationFile(Guid Id, string FileName, long Size, s
 public sealed record StorageMigrationDryRunResult(string SourceProvider, string DestinationProvider, long TotalFiles, long TotalBytes,
     IReadOnlyList<StorageMigrationFile> Files, bool FilesTruncated, bool DestinationReachable, string CapacityAssessment,
     IReadOnlyList<string> Blockers, IReadOnlyList<string> Warnings);
+
+/// <summary>What came of copying a file's content to another storage (Phase 84).</summary>
+public enum ContentCopy
+{
+    Copied = 1,
+
+    /// <summary>Deleted or moved in the meantime.</summary>
+    Gone = 2,
+
+    /// <summary>The record exists, the content does not.</summary>
+    Missing = 3,
+
+    /// <summary>The content is not what was uploaded.</summary>
+    Changed = 4,
+}

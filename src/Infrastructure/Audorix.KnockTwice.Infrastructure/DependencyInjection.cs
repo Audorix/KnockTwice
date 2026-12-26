@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddSingleton<Application.Drives.IDriveProvider, Drives.GoogleDriveProvider>();
         // Phase 83: organizations' own storage. Uploads and downloads take longer than looking at lists.
         services.AddScoped<Application.Drives.IFileStoreStore, EfFileStoreStore>();
+        services.AddScoped<Application.Drives.IFileMoveStore, EfFileMoveStore>();
         services.AddSingleton<Application.Drives.IFileStoreProvider, Drives.SharePointFileStore>();
         services.AddSingleton<Application.Drives.IFileStoreProvider, Drives.GoogleFileStore>();
         services.AddHttpClient(Drives.FileStoreHttp.HttpClientName, client => client.Timeout = TimeSpan.FromMinutes(5))

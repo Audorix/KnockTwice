@@ -115,6 +115,12 @@ drive. `/drives/{provider}` below it has `/settings` for owners and administrato
 An organization can keep new documents on its own SharePoint library or shared drive (Phase 83). Owners and
 administrators set it up at `/api/v1/organizations/{id}/file-stores`. Uploads and downloads do not change, but can
 answer `company_storage_unavailable` or `company_storage_full` (503) and `attachment_changed` (409).
+`GET`, `POST` and `DELETE /api/v1/organizations/{id}/file-stores/move` show, start and stop moving existing documents
+there or back (Phase 84).
+
+Whoever linked a document can save a copy of it as a file of the same message with
+`POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
+an upload. `documents[].copied` is then `true`.
 
 `GET /api/v1/conversations/{id}/files?limit=30` lists the files shared in a conversation, newest
 first (`limit` 1–100): `{ items: [{ file, messageId, sequence, author, sharedAtUtc, threadRootId, pinned }],

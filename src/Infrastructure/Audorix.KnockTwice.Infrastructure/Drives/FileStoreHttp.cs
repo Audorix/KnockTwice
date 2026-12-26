@@ -85,7 +85,7 @@ internal abstract class FileStoreHttp(IHttpClientFactory clients, ILogger logger
     };
 
     /// <summary>The answer's content; closing it closes the answer.</summary>
-    protected static async Task<Stream> ContentAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    internal static async Task<Stream> ContentAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {

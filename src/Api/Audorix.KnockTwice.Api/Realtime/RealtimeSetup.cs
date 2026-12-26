@@ -31,6 +31,7 @@ internal static class RealtimeSetup
         services.AddHostedService<AttachmentCleanupService>();
         services.AddHostedService<Exports.ConversationExportWorker>();
         services.AddHostedService<Importing.WorkspaceImportWorker>();
+        services.AddHostedService<Drives.FileMoveWorker>();
         services.AddHostedService<PrivateChatMaintenanceService>();
         services.AddHostedService<GuestAccessService>();
         return services;
