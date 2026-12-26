@@ -508,7 +508,7 @@ parts are missing.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 130 | Start conversations: find people, start a direct chat, see contacts, and send and answer contact requests. Today chats can only be started on the web | Planned |
+| 130 | Start conversations: find people, start a direct chat, see contacts, and send and answer contact requests | **Done**: contacts and colleagues in one screen, live count and notification for contact requests; not yet tried on a real phone ([release note](docs/releases/phase-130-start-conversations-in-the-app.md)) |
 | 131 | Block and report: block a person in the app, report a message or a person, and a place for administrators to review reports, on the web too. Both stores expect this | Planned |
 | 132 | Message basics: edit and delete your own messages, copy text, forward, and answer with a quote; quoted replies show what they answer | Planned |
 | 133 | Offline and ended sessions: opening the app without a connection shows the last chats instead of the sign-in page, and a session ended elsewhere leads to sign-in with an explanation | Planned |

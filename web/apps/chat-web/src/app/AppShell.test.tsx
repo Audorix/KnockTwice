@@ -44,6 +44,7 @@ describe('AppShell (signed in)', () => {
 
   it('shows unread counts in the navigation and the tab title, notifies outside the open chat and applies the saved theme', async () => {
     const hub = new FakeHub();
+    let requests: unknown[] = [];
     mockFetch({
       'GET /api/v1/auth/config': () => json(200, authConfig),
       'GET /api/v1/users/me': () => json(200, me('dark')),
@@ -51,7 +52,7 @@ describe('AppShell (signed in)', () => {
       'GET /api/v1/conversations': () => json(200, [summary('c1', 'Ben', 2), summary('c2', 'Noisy group', 7, true, 'group')]),
       'GET /api/v1/private-chats': () => json(200, []),
       'GET /api/v1/contacts': () => json(200, []),
-      'GET /api/v1/contacts/requests': () => json(200, []),
+      'GET /api/v1/contacts/requests': () => json(200, requests),
       'GET /api/v1/contacts/blocked': () => json(200, []),
       'POST /api/v1/conversations/c1/delivered': () => json(200, { lastDeliveredSequence: 6 }),
       'POST /api/v1/conversations/c2/delivered': () => json(200, { lastDeliveredSequence: 6 }),
@@ -102,6 +103,23 @@ describe('AppShell (signed in)', () => {
     );
     expect(await within(toasts).findByText('Private message from Ben')).toBeInTheDocument();
     expect(screen.queryByText('top secret')).not.toBeInTheDocument();
+
+    // Phase 130: a contact request shows as a count on Contacts, live, and as an alert away from that page.
+    const contactsLink = within(nav).getByRole('link', { name: /Contacts/ });
+    const request = (id: string, name: string) => ({ id, direction: 'incoming', user: { id: `u-${id}`, displayName: name, avatar: { initials: name[0] } }, createdAtUtc: '2026-12-01T10:00:00Z' });
+    requests = [request('r1', 'Carl'), { ...request('r0', 'Eve'), direction: 'outgoing' }];
+    await act(async () => hub.emit('ContactsChanged', { version: 1 }));
+    expect(await within(contactsLink).findByLabelText('1 contact request')).toHaveTextContent('1');
+    expect(within(toasts).queryByText('Contact request')).not.toBeInTheDocument();
+    await act(async () => within(nav).getByRole('link', { name: /Search/ }).click());
+    requests = [...requests, request('r2', 'Dana')];
+    await act(async () => hub.emit('ContactsChanged', { version: 1 }));
+    expect(await within(toasts).findByText('Dana wants to add you as a contact')).toBeInTheDocument();
+    expect(within(toasts).queryByText('Carl wants to add you as a contact')).not.toBeInTheDocument();
+    expect(within(contactsLink).getByLabelText('2 contact requests')).toBeInTheDocument();
+    requests = [];
+    await act(async () => hub.emit('ContactsChanged', { version: 1 }));
+    await waitFor(() => expect(within(contactsLink).queryByLabelText(/contact request/)).not.toBeInTheDocument());
 
     // Phase 66: a support case assigned to you has its own alert, linking to the case.
     await act(async () => hub.emit('SupportCaseAssigned', { version: 1, conversationId: 'w1', organizationId: 'o1', title: 'Visitor 12', routed: false }));

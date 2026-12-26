@@ -467,6 +467,8 @@ they take part in, from their join, never deleted messages), newest first.
   someone else assigns a website chat to you, the chat hub sends `SupportCaseAssigned
   { conversationId, organizationId, title, routed }`, and a push goes to your browsers while you
   are offline (`url`: `/support?org=…&id=…`).
+- Contact requests (Phase 130): a push goes to the person asked while they are offline (`url`:
+  `/contacts?tab=requests`), at most one a day for each person asking.
 
 ## Drafts, scheduled messages and reminders
 
@@ -604,6 +606,7 @@ payload.
 | `ConversationUpdated` | `{ conversationId, change, lastSequence }`. `change` is `created`, `updated`, `members`, `read`, `removed` (access ended) or `inbox` (support inbox changed). Reload what you show. |
 | `TypingStatusChanged` | `{ conversationId, userId, isTyping, expiresAtUtc }`. |
 | `UserPresenceChanged` | `{ userId, status: online/offline, atUtc }`. |
+| `ContactsChanged` | `{}`: your contacts or contact requests changed (Phase 130). Load them again. The person who asked is not told about a refusal. |
 | `PrivateChatChanged`, `PrivateMessageCreated` | Private chats. They are never stored; forget everything when `status` is `ended`. |
 
 After a reconnect, events may have been missed. Catch up with the change feed:

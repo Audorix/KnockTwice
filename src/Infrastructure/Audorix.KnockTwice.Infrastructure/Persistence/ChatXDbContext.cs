@@ -357,6 +357,13 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
             }
         }
 
+        // Phase 130: a contact request is pushed like a message.
+        foreach (var entry in ChangeTracker.Entries<Domain.Contacts.ContactRequest>()
+            .Where(r => r.State == EntityState.Added && now - r.Entity.CreatedAtUtc < TimeSpan.FromMinutes(5)))
+        {
+            pushes.Add(new Notifications.PushQueueItem { EntryId = entry.Entity.Id, EnqueuedAtTicks = now.UtcTicks });
+        }
+
         // Linking attachments changes the indexed text (file names) of a message added in the same save.
         foreach (var entry in ChangeTracker.Entries<Domain.Attachments.Attachment>())
         {

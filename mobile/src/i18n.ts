@@ -22,7 +22,18 @@ const texts = {
     changeServer: 'Change server',
     signedInElsewhereOnly: 'Signing in with Google or Microsoft is not available in the app yet. Use your email and password.',
     chats: 'Chats',
-    noChats: 'No conversations yet. Start one in Knock Twice on the web.',
+    noChats: 'No conversations yet. Write to a contact or a colleague, or find someone new.',
+    newChat: 'New chat',
+    colleagues: 'Colleagues',
+    otherPeople: 'Other people',
+    requested: 'Request sent',
+    peopleSearch: 'Name or exact email',
+    peopleEmpty: 'No contacts yet. Type an email address above to find someone.',
+    writeTo: (name: string) => `Write to ${name}`,
+    addNamed: (name: string) => `Add ${name} as a contact`,
+    acceptNamed: (name: string) => `Accept the request from ${name}`,
+    declineNamed: (name: string) => `Decline the request from ${name}`,
+    cancelNamed: (name: string) => `Cancel your request to ${name}`,
     archiveTitle: 'Archive',
     archiveLink: (n: number) => `Archive (${n})`,
     archiveAdd: 'Archive',
@@ -154,7 +165,18 @@ const texts = {
     changeServer: 'Cambiar de servidor',
     signedInElsewhereOnly: 'Todavía no puede iniciar sesión con Google o Microsoft en la aplicación. Use su correo y su contraseña.',
     chats: 'Chats',
-    noChats: 'Aún no hay conversaciones. Empiece una en Knock Twice en la web.',
+    noChats: 'Aún no hay conversaciones. Escriba a un contacto o a un compañero, o busque a alguien nuevo.',
+    newChat: 'Nuevo chat',
+    colleagues: 'Compañeros',
+    otherPeople: 'Otras personas',
+    requested: 'Solicitud enviada',
+    peopleSearch: 'Nombre o correo exacto',
+    peopleEmpty: 'Aún no tiene contactos. Escriba arriba una dirección de correo para buscar a alguien.',
+    writeTo: (name: string) => `Escribir a ${name}`,
+    addNamed: (name: string) => `Añadir a ${name} como contacto`,
+    acceptNamed: (name: string) => `Aceptar la solicitud de ${name}`,
+    declineNamed: (name: string) => `Rechazar la solicitud de ${name}`,
+    cancelNamed: (name: string) => `Cancelar su solicitud a ${name}`,
     archiveTitle: 'Archivo',
     archiveLink: (n: number) => `Archivo (${n})`,
     archiveAdd: 'Archivar',
@@ -300,6 +322,15 @@ const fillIn = (text: string, values: Record<string, string>) => text.replace(/\
 export function webText(key: Exclude<keyof typeof webEn.translation, 'reply'>, values: Record<string, string> = {}, lang: Language = language): string {
   return fillIn((lang === 'es' ? webEs : webEn).translation[key], values);
 }
+
+type ContactText = 'title' | 'searchHint' | 'noResults' | 'add' | 'requestSent' | 'nowContacts' | 'incoming' | 'outgoing' | 'accept' | 'decline' | 'cancel' | 'noRequests';
+
+/** The web app's texts about contacts (Phase 130). */
+export function contactText(key: ContactText, values: Record<string, string> = {}, lang: Language = language): string {
+  return fillIn((lang === 'es' ? webEs : webEn).contacts[key], values);
+}
+
+export const requestsTab = (language === 'es' ? webEs : webEn).contacts.tabs.requests;
 
 /** The web app's texts about voice notes as text (Phase 92). */
 export function transcriptText(key: keyof typeof webEn.transcript, values: Record<string, string> = {}, lang: Language = language): string {

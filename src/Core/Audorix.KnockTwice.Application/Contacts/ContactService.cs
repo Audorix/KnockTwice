@@ -1,4 +1,5 @@
 using Audorix.KnockTwice.Application.Common;
+using Audorix.KnockTwice.Application.Realtime;
 using Audorix.KnockTwice.Application.Users;
 using Audorix.KnockTwice.Domain.Contacts;
 
@@ -12,6 +13,11 @@ public interface IContactStore
     Task<IReadOnlyList<Contact>> ListContactsAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<ContactRequest?> FindRequestAsync(Guid requestId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ContactRequest>> FindRequestsAsync(IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken);
+
+    /// <summary>When <paramref name="requesterId"/> asked <paramref name="recipientId"/>, whatever became of the requests.</summary>
+    Task<IReadOnlyList<DateTimeOffset>> ListRequestTimesAsync(Guid requesterId, Guid recipientId, CancellationToken cancellationToken);
 
     Task<ContactRequest?> FindPendingRequestAsync(UserPair pair, CancellationToken cancellationToken);
 
@@ -62,12 +68,15 @@ public sealed record ContactRequestView(Guid Id, RequestDirection Direction, Use
 
 public sealed record SendRequestResult(bool BecameContacts, ContactRequestView? Request);
 
+/// <summary>Phase 130: the receiver's contacts or contact requests changed; their apps load them again.</summary>
+public sealed record ContactsChanged : IRealtimeEvent;
+
 /// <summary>
 /// Contacts are personal relationships, independent of organization membership (Phase 3
 /// acceptance). Blocking rules: a block stops requests in both directions, removes the contact and
 /// closes pending requests; the blocked user is told "user not found", never that they were blocked.
 /// </summary>
-public sealed class ContactService(IContactStore store, IUserDirectory directory, TimeProvider time)
+public sealed class ContactService(IContactStore store, IUserDirectory directory, IRealtimePublisher publisher, TimeProvider time)
 {
     public async Task<IReadOnlyList<ContactView>> ListContactsAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -126,12 +135,14 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
             pending.Accept(userId, now);
             store.Add(Contact.Create(Guid.CreateVersion7(now), pair, now));
             await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+            await TellAsync([userId, targetUserId], cancellationToken).ConfigureAwait(false);
             return new SendRequestResult(true, null);
         }
 
         var request = ContactRequest.Create(Guid.CreateVersion7(now), userId, targetUserId, now);
         store.Add(request);
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        await TellAsync([userId, targetUserId], cancellationToken).ConfigureAwait(false);
         return new SendRequestResult(false, ToView(request, userId, await SummaryAsync(targetUserId, cancellationToken).ConfigureAwait(false)));
     }
 
@@ -147,6 +158,7 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
         }
 
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        await TellAsync([request.RequesterId, request.RecipientId], cancellationToken).ConfigureAwait(false);
     }
 
     public async Task DeclineAsync(Guid userId, Guid requestId, CancellationToken cancellationToken)
@@ -154,6 +166,7 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
         var request = await RequireRequestAsync(userId, requestId, cancellationToken).ConfigureAwait(false);
         request.Decline(userId, time.GetUtcNow());
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        await TellAsync([userId], cancellationToken).ConfigureAwait(false); // The other person is not told.
     }
 
     public async Task CancelAsync(Guid userId, Guid requestId, CancellationToken cancellationToken)
@@ -161,6 +174,7 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
         var request = await RequireRequestAsync(userId, requestId, cancellationToken).ConfigureAwait(false);
         request.Cancel(userId, time.GetUtcNow());
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        await TellAsync([request.RequesterId, request.RecipientId], cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RemoveContactAsync(Guid userId, Guid otherUserId, CancellationToken cancellationToken)
@@ -169,6 +183,7 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
             ?? throw new ResourceNotFoundException("contact_not_found");
         store.Remove(contact);
         await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+        await TellAsync([userId], cancellationToken).ConfigureAwait(false);
     }
 
     public async Task BlockAsync(Guid userId, Guid targetUserId, CancellationToken cancellationToken)
@@ -196,6 +211,8 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
         {
             return; // a concurrent identical block won
         }
+
+        await TellAsync([userId], cancellationToken).ConfigureAwait(false); // Never the person who was blocked.
     }
 
     public async Task UnblockAsync(Guid userId, Guid targetUserId, CancellationToken cancellationToken)
@@ -204,6 +221,7 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
         {
             store.Remove(block);
             await SaveOrConflictAsync(cancellationToken).ConfigureAwait(false);
+            await TellAsync([userId], cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -224,6 +242,9 @@ public sealed class ContactService(IContactStore store, IUserDirectory directory
 
     private async Task<UserSummary> SummaryAsync(Guid userId, CancellationToken cancellationToken) =>
         (await directory.GetSummariesAsync([userId], cancellationToken).ConfigureAwait(false))[userId];
+
+    private Task TellAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        publisher.PublishToUsersAsync(userIds, new ContactsChanged(), cancellationToken);
 
     private async Task SaveOrConflictAsync(CancellationToken cancellationToken)
     {

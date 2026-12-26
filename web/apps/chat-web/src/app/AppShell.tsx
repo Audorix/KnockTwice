@@ -298,7 +298,7 @@ function AppNavigation() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const { user, signOut } = useAuth();
-  const { unread, invitations, mentions, dueReminders } = useNotifications();
+  const { unread, invitations, contactRequests, mentions, dueReminders } = useNotifications();
   const activity = mentions + dueReminders;
   const supportDesk = useSupportDesk(user?.id);
   if (!user) return null;
@@ -315,7 +315,7 @@ function AppNavigation() {
     { to: '/private', label: t('nav.private'), icon: 'lock', active: pathname === '/private', badge: invitations, badgeLabel: t('notifications.invitations', { count: invitations }), more: true },
   ];
   const workspace: Item[] = [
-    { to: '/contacts', label: t('nav.contacts'), icon: 'people', active: pathname === '/contacts' },
+    { to: '/contacts', label: t('nav.contacts'), icon: 'people', active: pathname === '/contacts', badge: contactRequests, badgeLabel: t('notifications.contactRequests', { count: contactRequests }) },
     { to: '/organizations', label: t('nav.organizations'), icon: 'building', active: pathname === '/organizations' || pathname === '/organization' },
     ...(canAdminister(user.permissions) ? [{ to: '/admin', label: t('nav.admin'), icon: 'shield' as const, active: pathname === '/admin', more: true }] : []),
   ];

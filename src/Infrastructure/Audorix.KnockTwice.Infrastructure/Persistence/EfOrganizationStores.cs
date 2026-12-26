@@ -217,6 +217,13 @@ internal sealed class EfContactStore(ChatXDbContext db) : IContactStore
     public Task<ContactRequest?> FindRequestAsync(Guid requestId, CancellationToken cancellationToken) =>
         db.ContactRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken);
 
+    public async Task<IReadOnlyList<ContactRequest>> FindRequestsAsync(IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken) =>
+        await db.ContactRequests.AsNoTracking().Where(r => requestIds.Contains(r.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<DateTimeOffset>> ListRequestTimesAsync(Guid requesterId, Guid recipientId, CancellationToken cancellationToken) =>
+        await db.ContactRequests.Where(r => r.RequesterId == requesterId && r.RecipientId == recipientId)
+            .Select(r => r.CreatedAtUtc).ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public Task<ContactRequest?> FindPendingRequestAsync(UserPair pair, CancellationToken cancellationToken) =>
         db.ContactRequests.SingleOrDefaultAsync(
             r => r.PairLowId == pair.Low && r.PairHighId == pair.High && r.Status == ContactRequestStatus.Pending, cancellationToken);

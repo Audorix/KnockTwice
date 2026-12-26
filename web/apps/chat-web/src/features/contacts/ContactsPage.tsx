@@ -36,7 +36,7 @@ const pageSizes = [8, 16, 32] as const;
 
 function Contacts() {
   const { t, i18n } = useTranslation();
-  const { presence } = useRealtime();
+  const { presence, client } = useRealtime();
   const [contacts, setContacts] = useState<ContactResponse[]>([]);
   const [requests, setRequests] = useState<ContactRequestResponse[]>([]);
   const [blocked, setBlocked] = useState<ContactResponse[]>([]);
@@ -64,6 +64,12 @@ function Contacts() {
     }, setError);
   }, []);
   useEffect(reload, [reload]);
+  // Phase 130: requests and answers from others, and your own on another device.
+  useEffect(() => {
+    if (!client) return;
+    const off = [client.onContactsChanged(reload), client.onReconnected(reload)];
+    return () => off.forEach((o) => o());
+  }, [client, reload]);
   const act = useAction(setError, reload);
 
   const statusOf = useCallback((id: string): PresenceValue => presence.get(id) ?? 'offline', [presence]);

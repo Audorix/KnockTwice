@@ -46,6 +46,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Start conversations in the mobile app (Phase 130).** A contacts screen lists contacts and colleagues, finds people by
+  name or exact email address, and sends and answers contact requests. A tap opens the direct chat. New contact
+  requests now show as a count on Contacts, on the web too, and send a notification to phones and browsers while the
+  person is away. Quiet hours apply, and asking again within a day does not notify again.
 - **Voice notes as text (Phase 92).** People can have a voice note or a short audio file turned into text, on the web and in
   the mobile app. The text appears under it for everybody who can read the message, and is deleted with the message. Off
   until an owner allows it. See the [Phase 92 record](docs/releases/phase-92-voice-note-transcripts.md).

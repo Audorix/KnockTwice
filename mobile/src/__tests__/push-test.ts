@@ -20,6 +20,11 @@ describe('pushTarget', () => {
     expect(pushTarget('/support?org=o1&id=c9')).toEqual({ pathname: '/conversations/[id]', params: { id: 'c9' } });
   });
 
+  it('opens the contact requests', () => {
+    expect(pushTarget('/contacts?tab=requests')).toEqual({ pathname: '/contacts', params: { tab: 'requests' } });
+    expect(pushTarget('/contacts?tab=blocked')).toBeNull();
+  });
+
   it('decodes values', () => {
     expect(pushTarget('/conversations?id=a%2Fb')).toEqual({ pathname: '/conversations/[id]', params: { id: 'a/b' } });
   });

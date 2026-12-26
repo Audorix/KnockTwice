@@ -31,6 +31,7 @@ export class Realtime {
   private readonly messageListeners = new Set<(type: MessageEventType, event: MessageEvent) => void>();
   private readonly reactionListeners = new Set<(event: ReactionChangedEvent) => void>();
   private readonly conversationListeners = new Set<(event: ConversationUpdatedEvent) => void>();
+  private readonly contactsListeners = new Set<() => void>();
   private readonly statusListeners = new Set<(status: RealtimeStatus) => void>();
   private readonly reconnectListeners = new Set<() => void>();
   status: RealtimeStatus = 'disconnected';
@@ -62,6 +63,12 @@ export class Realtime {
     return () => this.conversationListeners.delete(listener);
   }
 
+  /** Phase 130: your contacts or contact requests changed. */
+  onContactsChanged(listener: () => void): () => void {
+    this.contactsListeners.add(listener);
+    return () => this.contactsListeners.delete(listener);
+  }
+
   onStatus(listener: (status: RealtimeStatus) => void): () => void {
     this.statusListeners.add(listener);
     return () => this.statusListeners.delete(listener);
@@ -86,6 +93,7 @@ export class Realtime {
     }
     hub.on('ReactionChanged', (event: ReactionChangedEvent) => this.reactionListeners.forEach((l) => l(event)));
     hub.on('ConversationUpdated', (event: ConversationUpdatedEvent) => this.conversationListeners.forEach((l) => l(event)));
+    hub.on('ContactsChanged', () => this.contactsListeners.forEach((l) => l()));
     hub.onreconnecting(() => this.setStatus('reconnecting'));
     hub.onreconnected(async () => {
       this.setStatus('connected');

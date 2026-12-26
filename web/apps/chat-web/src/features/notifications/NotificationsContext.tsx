@@ -4,6 +4,7 @@ import { navigate, useLocation } from '../../app/router';
 import type { ConversationEntryResponse, ConversationSummaryResponse, QuietHours } from '../../shared/api/contracts';
 import { useAuth } from '../auth/AuthContext';
 import { countUnreadMentions, listConversations } from '../conversations/conversationsApi';
+import { listRequests } from '../contacts/contactsApi';
 import { listReminders } from '../planning/planningApi';
 import { listPrivateChats } from '../private/privateChatsApi';
 import { useRealtime } from '../realtime/RealtimeContext';
@@ -30,6 +31,8 @@ interface NotificationsState {
   unread: number;
   /** Private chat invitations waiting for an answer. */
   invitations: number;
+  /** Phase 130: contact requests waiting for your answer. */
+  contactRequests: number;
   /** Phase 17: mentions of you in unread messages. */
   mentions: number;
   /** Phase 20: reminders that came due and are not done yet. */
@@ -38,7 +41,7 @@ interface NotificationsState {
   dismiss: (id: string) => void;
 }
 
-const empty: NotificationsState = { unread: 0, invitations: 0, mentions: 0, dueReminders: 0, toasts: [], dismiss: () => undefined };
+const empty: NotificationsState = { unread: 0, invitations: 0, contactRequests: 0, mentions: 0, dueReminders: 0, toasts: [], dismiss: () => undefined };
 
 /** Whether a message mentions the user: by name, @everyone, or @here (only online people receive it live). */
 export function mentionsUser(entry: ConversationEntryResponse, userId: string): boolean {
@@ -86,6 +89,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { pathname, query } = useLocation();
   const [conversations, setConversations] = useState<ConversationSummaryResponse[]>([]);
   const [invitations, setInvitations] = useState(0);
+  const [contactRequests, setContactRequests] = useState(0);
   const [mentions, setMentions] = useState(0);
   const [dueReminders, setDueReminders] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -95,6 +99,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const prefs = useRef(user?.preferences);
   prefs.current = user?.preferences;
   const known = useRef(new Map<string, ConversationSummaryResponse>());
+
+  /** Request ids already seen, so only new ones are announced; null until first loaded. */
+  const knownRequests = useRef<Set<string> | null>(null);
+
+  /** Loads the contact requests for you and returns those that are new since the last time. */
+  const loadRequests = useCallback(async () => {
+    const incoming = (await listRequests()).filter((r) => r.direction === 'incoming');
+    const before = knownRequests.current;
+    knownRequests.current = new Set(incoming.map((r) => r.id));
+    setContactRequests(incoming.length);
+    return before ? incoming.filter((r) => !before.has(r.id)) : [];
+  }, []);
 
   const reload = useCallback(() => {
     listConversations().then(
@@ -108,9 +124,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       (chats) => setInvitations(chats.filter((c) => c.status === 'invited' && !c.isInitiator).length),
       () => undefined,
     );
+    loadRequests().catch(() => undefined);
     countUnreadMentions().then(setMentions, () => undefined);
     listReminders().then((all) => setDueReminders(all.filter((r) => r.status === 'due').length), () => undefined);
-  }, []);
+  }, [loadRequests]);
 
   const dismiss = useCallback((id: string) => setToasts((current) => current.filter((x) => x.id !== id)), []);
 
@@ -142,6 +159,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (!user || !client) {
       setConversations([]);
       setInvitations(0);
+      setContactRequests(0);
+      knownRequests.current = null;
       setMentions(0);
       setDueReminders(0);
       setToasts([]);
@@ -183,6 +202,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       }),
       client.onConversationUpdated(soon),
       client.onReconnected(soon),
+      // Phase 130: somebody wants to add you as a contact (the contacts page shows it by itself).
+      client.onContactsChanged(() => {
+        loadRequests().then(
+          (added) => {
+            if (where.current.pathname === '/contacts' && document.visibilityState === 'visible') return;
+            for (const request of added) {
+              const body = t('notifications.contactRequestFrom', { name: request.user.displayName });
+              notify({ id: `contact-request-${request.id}`, title: t('notifications.contactRequest'), body, href: '/contacts?tab=requests', isPrivate: false }, body);
+            }
+          },
+          () => undefined,
+        );
+      }),
       client.onPlanning((event) => event.kind === 'reminders' && soon()),
       // Phase 20: a reminder came due (also shown on the desktop when the page is hidden).
       client.onReminderDue((event) => {
@@ -237,7 +269,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       clearTimeout(pending);
       off.forEach((o) => o());
     };
-  }, [user, client, reload, notify, t]);
+  }, [user, client, reload, loadRequests, notify, t]);
 
   // Reading a conversation changes the counts; refresh when the open conversation changes.
   useEffect(() => {
@@ -252,7 +284,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     document.title = unread > 0 ? `(${unread > 99 ? '99+' : unread}) ${base}` : base;
   }, [unread, i18n.language, t]);
 
-  const value = useMemo(() => ({ unread, invitations, mentions, dueReminders, toasts, dismiss }), [unread, invitations, mentions, dueReminders, toasts, dismiss]);
+  const value = useMemo(() => ({ unread, invitations, contactRequests, mentions, dueReminders, toasts, dismiss }), [unread, invitations, contactRequests, mentions, dueReminders, toasts, dismiss]);
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }
 

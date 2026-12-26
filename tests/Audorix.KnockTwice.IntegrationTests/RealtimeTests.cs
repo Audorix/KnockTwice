@@ -104,6 +104,48 @@ public sealed class RealtimeTests
         await carlHub.AssertNoPresenceAsync(100);
     }
 
+    /// <summary>Phase 130: open apps hear of contact requests and answers; a refusal is not announced to who asked.</summary>
+    [Theory]
+    [MemberData(nameof(ContactProviders))]
+    public async Task Contact_requests_and_answers_reach_open_apps(string provider)
+    {
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, FastTimers);
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        using var _1 = ana;
+        using var _2 = ben;
+        await using var anaHub = await HubDevice.ConnectAsync(api, "ana@example.org");
+        await using var benHub = await HubDevice.ConnectAsync(api, "ben@example.org");
+        var anaEvents = System.Threading.Channels.Channel.CreateUnbounded<int>();
+        var benEvents = System.Threading.Channels.Channel.CreateUnbounded<int>();
+        anaHub.Hub.On<Contracts.V1.Realtime.ContactsChangedEvent>("ContactsChanged", e => anaEvents.Writer.TryWrite(e.Version));
+        benHub.Hub.On<Contracts.V1.Realtime.ContactsChangedEvent>("ContactsChanged", e => benEvents.Writer.TryWrite(e.Version));
+
+        async Task<Guid> AskAsync() =>
+            (await JsonAsync(await ana.PostAsync("/api/v1/contacts/requests", new { userId = benId }))).GetProperty("request").GetProperty("id").GetGuid();
+        async Task HeardAsync(System.Threading.Channels.Channel<int> events) =>
+            Assert.Equal(1, await events.Reader.ReadAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(20), Ct));
+
+        var first = await AskAsync();
+        await HeardAsync(anaEvents);
+        await HeardAsync(benEvents);
+
+        AssertStatus(HttpStatusCode.NoContent, await ben.PostAsync($"/api/v1/contacts/requests/{first}/reject"));
+        await HeardAsync(benEvents);
+        await Task.Delay(300, Ct);
+        Assert.False(anaEvents.Reader.TryRead(out _));
+
+        var second = await AskAsync();
+        await HeardAsync(anaEvents);
+        await HeardAsync(benEvents);
+        AssertStatus(HttpStatusCode.NoContent, await ben.PostAsync($"/api/v1/contacts/requests/{second}/accept"));
+        await HeardAsync(anaEvents);
+        await HeardAsync(benEvents);
+    }
+
+    public static TheoryData<string> ContactProviders => ["Sqlite", "PostgreSql"];
+
     [Fact]
     public async Task Reconnecting_within_the_grace_period_does_not_repeat_presence_changes()
     {

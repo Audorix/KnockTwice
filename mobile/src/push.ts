@@ -100,12 +100,14 @@ export function onTokenChange(api: ApiClient, server: string, userId: string): (
 
 /** Where a notification's web address leads in the app. */
 export type PushTarget =
+  | { pathname: '/contacts'; params: { tab: 'requests' } }
   | { pathname: '/conversations/[id]'; params: { id: string; messageId?: string } }
   | { pathname: '/conversations/[id]/thread/[messageId]'; params: { id: string; messageId: string } };
 
 /**
  * The screen for a notification's web app path: `/conversations?id=…` (with `message` and
- * `thread` for reminders), `/support?…&id=…` for support cases. Anything else opens nothing.
+ * `thread` for reminders), `/support?…&id=…` for support cases,
+ * `/contacts?tab=requests` for contact requests. Anything else opens nothing.
  */
 export function pushTarget(url: unknown): PushTarget | null {
   if (typeof url !== 'string' || !url.startsWith('/')) return null;
@@ -115,6 +117,7 @@ export function pushTarget(url: unknown): PushTarget | null {
     const [key, value = ''] = pair.split('=', 2) as [string, string?];
     if (key) params.set(decodeURIComponent(key), decodeURIComponent(value));
   }
+  if (path === '/contacts' && params.get('tab') === 'requests') return { pathname: '/contacts', params: { tab: 'requests' } };
   const id = params.get('id');
   if (!id || (path !== '/conversations' && path !== '/support')) return null;
   const thread = params.get('thread');

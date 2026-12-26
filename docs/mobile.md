@@ -46,6 +46,9 @@ it back, and so does a new message unless you muted the conversation.
 
 Search, Activity, drafts and outbox (Phase 73):
 
+- **New chat** and **Contacts** (beside the search field) list your contacts and colleagues. Tap one to write to them.
+  The search field there also finds people by exact email address, and **Requests** has the contact requests for you and
+  those you sent (Phase 130).
 - **Search** (the field above the chat list) finds messages and file names in every conversation
   you are in, as on the web: type two characters or more; every word counts and may be the start of
   a word. **All**, **Messages** and **Files** narrow the results, which load more as you scroll.

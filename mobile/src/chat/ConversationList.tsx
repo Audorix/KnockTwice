@@ -5,8 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ConversationSummaryResponse } from '@contracts';
 import { chatList, conversationDrafts } from '@/activity';
 import { knockTwice, type DraftResponse } from '@/api/knockTwice';
-import { CopyrightNotice, ErrorText, LinkButton } from '@/components';
-import { errorText, formatTime, t } from '@/i18n';
+import { CopyrightNotice, ErrorText, LinkButton, PrimaryButton } from '@/components';
+import { contactText, errorText, formatTime, t } from '@/i18n';
+import { incomingRequests } from '@/people';
 import { useSession } from '@/session';
 import { usePalette } from '@/theme';
 import { ConnectionBanner } from '@/realtime/ConnectionBanner';
@@ -22,6 +23,7 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
   const [items, setItems] = useState<ConversationSummaryResponse[] | null>(null);
   const [serverDrafts, setServerDrafts] = useState<DraftResponse[]>([]);
   const [mentions, setMentions] = useState(0);
+  const [requests, setRequests] = useState(0);
   const [archivedCount, setArchivedCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -44,6 +46,7 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
     // Optional extras: a failure leaves the list as it is.
     knockTwice.drafts(api).then(setServerDrafts, () => undefined);
     knockTwice.unreadMentions(api).then(setMentions, () => undefined);
+    knockTwice.contactRequests(api).then((all) => setRequests(incomingRequests(all).length), () => undefined);
   }, [api, archive]);
 
   // A message from the outbox went out (for example, when the app started again).
@@ -60,10 +63,12 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
     if (!realtime) return;
     const offMessage = realtime.onMessage(() => void load());
     const offUpdated = realtime.onConversationUpdated(() => void load());
+    const offContacts = realtime.onContactsChanged(() => void load());
     const offReconnect = realtime.onReconnected(() => void load());
     return () => {
       offMessage();
       offUpdated();
+      offContacts();
       offReconnect();
     };
   }, [realtime, load]);
@@ -89,21 +94,16 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
           onPress={() => router.push('/search')}
           style={{ flex: 1, justifyContent: 'center', borderWidth: 1, borderColor: palette.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: palette.surface }}
         >
-          <Text style={{ color: palette.muted }}>{t.searchPlaceholder}</Text>
+          <Text numberOfLines={1} style={{ color: palette.muted }}>
+            {t.search}
+          </Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={mentions > 0 ? `${t.activity}, ${mentions}` : t.activity}
-          onPress={() => router.push('/activity')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: palette.border }}
-        >
-          <Text style={{ color: palette.primary, fontWeight: '600' }}>{t.activity}</Text>
-          {mentions > 0 && (
-            <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: palette.primary, alignItems: 'center' }}>
-              <Text style={{ color: palette.onPrimary, fontSize: 12, fontWeight: '700' }}>{mentions}</Text>
-            </View>
-          )}
-        </Pressable>
+        <CountButton
+          title={contactText('title')}
+          count={requests}
+          onPress={() => router.push(requests > 0 ? { pathname: '/contacts', params: { tab: 'requests' } } : '/contacts')}
+        />
+        <CountButton title={t.activity} count={mentions} onPress={() => router.push('/activity')} />
       </View>
       )}
       {error && (
@@ -111,6 +111,7 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
           <ErrorText>{error}</ErrorText>
         </View>
       )}
+      <View style={{ flex: 1 }}>
       <FlatList
         data={items ?? []}
         keyExtractor={(c) => c.id}
@@ -123,7 +124,13 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
             }}
           />
         }
-        ListEmptyComponent={<Text style={{ color: palette.muted, padding: 24 }}>{items === null ? t.loading : archive ? t.archiveEmpty : t.noChats}</Text>}
+        contentContainerStyle={archive ? undefined : { paddingBottom: 76 }}
+        ListEmptyComponent={
+          <View style={{ padding: 24, gap: 16 }}>
+            <Text style={{ color: palette.muted }}>{items === null ? t.loading : archive ? t.archiveEmpty : t.noChats}</Text>
+            {items !== null && !archive && <PrimaryButton title={t.newChat} onPress={() => router.push('/contacts')} />}
+          </View>
+        }
         ListFooterComponent={
           !archive && archivedCount > 0 ? (
             <View style={{ alignItems: 'center', paddingVertical: 8 }}>
@@ -179,9 +186,49 @@ export function ConversationList({ archive = false }: { archive?: boolean }) {
           </Pressable>
         )}
       />
+      {!archive && (items?.length ?? 0) > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/contacts')}
+            style={({ pressed }) => ({
+              position: 'absolute',
+              right: 16,
+              bottom: 16,
+              paddingHorizontal: 20,
+              paddingVertical: 14,
+              borderRadius: 26,
+              backgroundColor: palette.primary,
+              opacity: pressed ? 0.85 : 1,
+              elevation: 4,
+            })}
+          >
+            <Text style={{ color: palette.onPrimary, fontWeight: '700' }}>{t.newChat}</Text>
+          </Pressable>
+      )}
+      </View>
       <SafeAreaView edges={['bottom']}>
         <CopyrightNotice hidden={brandingRemoved} />
       </SafeAreaView>
     </View>
+  );
+}
+
+/** A button beside the search field, with a count when something waits there. */
+function CountButton({ title, count, onPress }: { title: string; count: number; onPress: () => void }) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count > 0 ? `${title}, ${count}` : title}
+      onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: palette.border }}
+    >
+      <Text style={{ color: palette.primary, fontWeight: '600' }}>{title}</Text>
+      {count > 0 && (
+        <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: palette.primary, alignItems: 'center' }}>
+          <Text style={{ color: palette.onPrimary, fontSize: 12, fontWeight: '700' }}>{count}</Text>
+        </View>
+      )}
+    </Pressable>
   );
 }

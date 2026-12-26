@@ -3,6 +3,8 @@ import type {
   AttachmentResponse,
   AuthConfigurationResponse,
   AwaitingReplyItemResponse,
+  ContactRequestResponse,
+  ContactResponse,
   ConversationDetailResponse,
   ConversationEntryResponse,
   ConversationHistoryResponse,
@@ -10,6 +12,8 @@ import type {
   CurrentUserResponse,
   MentionPageResponse,
   NativePushConfigurationResponse,
+  OrganizationMembersResponse,
+  OrganizationResponse,
   QuietHours,
   PinnedFileResponse,
   PinnedMessageResponse,
@@ -18,6 +22,7 @@ import type {
   ThreadResponse,
   TranscriptionAvailability,
   TranslationAvailability,
+  UserSummary,
   VoiceTranscript,
 } from '@contracts';
 import { ApiError, type ApiClient } from './client';
@@ -53,6 +58,33 @@ export const knockTwice = {
   },
 
   conversations: async (api: ApiClient) => (await api.get<ConversationSummaryResponse[]>('/api/v1/conversations')) ?? [],
+
+  // People, contacts and requests (Phase 130).
+  contacts: async (api: ApiClient) => (await api.get<ContactResponse[]>('/api/v1/contacts')) ?? [],
+
+  contactRequests: async (api: ApiClient) => (await api.get<ContactRequestResponse[]>('/api/v1/contacts/requests')) ?? [],
+
+  /** Anyone by exact email address; names only match people in your organizations. */
+  findPeople: async (api: ApiClient, query: string) => (await api.get<UserSummary[]>(`/api/v1/users/search?q=${encodeURIComponent(query)}`)) ?? [],
+
+  /** Asking someone who already asked you makes you contacts at once. */
+  requestContact: async (api: ApiClient, userId: string) =>
+    (await api.send<{ status: 'pending' | 'accepted' }>('POST', '/api/v1/contacts/requests', { userId }))!.status,
+
+  acceptContact: (api: ApiClient, requestId: string) => api.send('POST', `/api/v1/contacts/requests/${encodeURIComponent(requestId)}/accept`),
+
+  declineContact: (api: ApiClient, requestId: string) => api.send('POST', `/api/v1/contacts/requests/${encodeURIComponent(requestId)}/reject`),
+
+  cancelContactRequest: (api: ApiClient, requestId: string) => api.send('DELETE', `/api/v1/contacts/requests/${encodeURIComponent(requestId)}`),
+
+  organizations: async (api: ApiClient) => (await api.get<OrganizationResponse[]>('/api/v1/organizations')) ?? [],
+
+  organizationMembers: async (api: ApiClient, organizationId: string) =>
+    (await api.get<OrganizationMembersResponse>(`/api/v1/organizations/${encodeURIComponent(organizationId)}/members`))?.members ?? [],
+
+  /** Opens the direct chat, or creates it: personal with a contact, inside the organization with a colleague. */
+  openDirect: async (api: ApiClient, userId: string, organizationId: string | null) =>
+    (await api.send<ConversationSummaryResponse>('POST', '/api/v1/conversations/direct', { userId, organizationId }))!,
 
   history: async (api: ApiClient, conversationId: string, before?: string) =>
     (await api.get<ConversationHistoryResponse>(

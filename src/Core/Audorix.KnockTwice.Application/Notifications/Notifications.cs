@@ -264,6 +264,7 @@ public sealed record NotificationRunResult(int Emails, int Pushes)
 public sealed class NotificationService(
     INotificationStore store,
     IConversationStore conversations,
+    Contacts.IContactStore contacts,
     IUserDirectory directory,
     IUserProfileStore profiles,
     IUserAccountManager accounts,
@@ -388,6 +389,7 @@ public sealed class NotificationService(
             var entries = await conversations.FindEntriesAsync(taken.Select(t => t.EntryId).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
             sent = await PushMessagesAsync(entries.Where(e => e is { IsMessage: true, IsDeleted: false }).ToList(), cancellationToken).ConfigureAwait(false);
             sent += await PushAssignmentsAsync(entries.Where(e => e.Kind == ConversationEventKind.Assigned).ToList(), cancellationToken).ConfigureAwait(false);
+            sent += await PushContactRequestsAsync(taken.Select(t => t.EntryId).Except(entries.Select(e => e.Id)).ToList(), cancellationToken).ConfigureAwait(false);
         }
 
         await store.CompletePushAsync(taken.Select(t => t.Id).ToList(), cancellationToken).ConfigureAwait(false);
@@ -611,6 +613,50 @@ public sealed class NotificationService(
             await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        return sent;
+    }
+
+    // ---- Contact requests (Phase 130) -----------------------------------------------------------
+
+    /// <summary>
+    /// Pushes "somebody wants to be your contact" to people who are not online. Asking again within a
+    /// day (after taking a request back, or a refusal) is not pushed, so nobody can be pestered.
+    /// </summary>
+    private async Task<int> PushContactRequestsAsync(List<Guid> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        var sent = 0;
+        foreach (var request in (await contacts.FindRequestsAsync(ids, cancellationToken).ConfigureAwait(false)).Where(r => r.IsPending))
+        {
+            var times = await contacts.ListRequestTimesAsync(request.RequesterId, request.RecipientId, cancellationToken).ConfigureAwait(false);
+            if (times.Any(t => t < request.CreatedAtUtc && request.CreatedAtUtc - t < TimeSpan.FromDays(1))
+                || await presence.IsOnlineAsync(request.RecipientId, cancellationToken).ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            var profile = await profiles.FindAsync(request.RecipientId, cancellationToken).ConfigureAwait(false);
+            var requester = (await directory.GetSummariesAsync([request.RequesterId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(request.RequesterId);
+            if (profile is null || profile.IsDeleted || requester is null or { Deleted: true } || IsQuiet(profile, time.GetUtcNow()))
+            {
+                continue;
+            }
+
+            var spanish = profile.UiLanguage == "es";
+            var payload = new PushPayload(
+                spanish ? "Solicitud de contacto" : "Contact request",
+                spanish ? $"{requester.DisplayName} quiere añadirle como contacto" : $"{requester.DisplayName} wants to add you as a contact",
+                "/contacts?tab=requests",
+                $"contact-request-{request.Id}");
+            sent += await DeliverAsync((await TargetsAsync([request.RecipientId], cancellationToken).ConfigureAwait(false)).GetValueOrDefault(request.RecipientId), payload, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await store.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return sent;
     }
 

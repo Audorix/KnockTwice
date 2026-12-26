@@ -201,6 +201,67 @@ public sealed class NativePushTests
         Assert.Contains("Morning!", request.Body, StringComparison.Ordinal);
     }
 
+    /// <summary>Phase 130: a contact request reaches the phone of somebody who is away, once a day per person asking.</summary>
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Contact_requests_are_pushed_but_not_repeatedly_or_in_quiet_hours(string provider)
+    {
+        using var google = RSA.Create(2048);
+        using var apple = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var services = new FakePushServices();
+        await using var db = await TestDatabase.CreateAsync(provider);
+        await using var api = await StartAsync(db, Settings(google, apple), s =>
+        {
+            s.AddHttpClient(NativePushSender.FcmClientName).ConfigurePrimaryHttpMessageHandler(() => services);
+            s.AddHttpClient(NativePushSender.ApnsClientName).ConfigurePrimaryHttpMessageHandler(() => services);
+        });
+        var (ana, _) = await SignedInAsync(api, "ana@example.org", "Ana");
+        var (ben, benId) = await SignedInAsync(api, "ben@example.org", "Ben");
+        var (carl, _) = await SignedInAsync(api, "carl@example.org", "Carl");
+        var (dana, _) = await SignedInAsync(api, "dana@example.org", "Dana");
+        using var _1 = ana;
+        using var _2 = ben;
+        using var _3 = carl;
+        using var _4 = dana;
+        AssertStatus(HttpStatusCode.NoContent, await ben.PostAsync("/api/v1/notifications/devices", new { platform = "android", token = FcmToken }));
+        static bool IsFcm(ServiceRequest r) => r.Url.StartsWith("https://fcm.test/", StringComparison.Ordinal);
+
+        var sent = await JsonAsync(await ana.PostAsync("/api/v1/contacts/requests", new { userId = benId }));
+        var requestId = sent.GetProperty("request").GetProperty("id").GetGuid();
+        using (var message = JsonDocument.Parse((await services.WaitAsync(IsFcm)).Body))
+        {
+            var m = message.RootElement.GetProperty("message");
+            Assert.Equal(("Contact request", "Ana wants to add you as a contact"), (m.GetProperty("notification").GetProperty("title").GetString(), m.GetProperty("notification").GetProperty("body").GetString()));
+            Assert.Equal("/contacts?tab=requests", m.GetProperty("data").GetProperty("url").GetString());
+        }
+
+        // Taking the request back and asking again does not notify again; somebody else's request does.
+        AssertStatus(HttpStatusCode.NoContent, await ana.SendAsync(HttpMethod.Delete, $"/api/v1/contacts/requests/{requestId}"));
+        AssertStatus(HttpStatusCode.OK, await ana.PostAsync("/api/v1/contacts/requests", new { userId = benId }));
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, "/api/v1/users/me/preferences", new { uiLanguage = "es" }));
+        AssertStatus(HttpStatusCode.OK, await carl.PostAsync("/api/v1/contacts/requests", new { userId = benId }));
+        Assert.Contains("Carl", (await services.WaitAsync(IsFcm, 2)).Body, StringComparison.Ordinal);
+        using (var message = JsonDocument.Parse(services.Requests.Where(IsFcm).Last().Body))
+        {
+            Assert.Equal("Carl quiere añadirle como contacto", message.RootElement.GetProperty("message").GetProperty("notification").GetProperty("body").GetString());
+        }
+
+        // Quiet hours hold it; the request itself waits in the list.
+        var now = DateTimeOffset.UtcNow;
+        var quiet = new
+        {
+            enabled = true,
+            start = now.AddHours(-1).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            end = now.AddHours(1).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            timeZone = "UTC",
+        };
+        AssertStatus(HttpStatusCode.OK, await ben.SendAsync(HttpMethod.Put, "/api/v1/users/me/preferences", new { quietHours = quiet }));
+        AssertStatus(HttpStatusCode.OK, await dana.PostAsync("/api/v1/contacts/requests", new { userId = benId }));
+        await Task.Delay(1500, Ct);
+        Assert.Equal(2, services.Requests.Count(IsFcm));
+        Assert.Equal(3, (await JsonAsync(await ben.GetAsync("/api/v1/contacts/requests"))).GetArrayLength());
+    }
+
     private static Dictionary<string, string?> Fast => new()
     {
         ["Notifications:DispatchInterval"] = "00:00:00.200",

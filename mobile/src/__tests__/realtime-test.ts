@@ -48,6 +48,18 @@ describe('Realtime', () => {
     expect(reconnects).toBe(1);
   });
 
+  it('says when contacts or requests changed', async () => {
+    const fake = fakeHub();
+    const realtime = new Realtime('https://x', () => fake.hub);
+    let changes = 0;
+    const off = realtime.onContactsChanged(() => changes++);
+    await realtime.start();
+    fake.handlers.get('ContactsChanged')!({ version: 1 });
+    off();
+    fake.handlers.get('ContactsChanged')!({ version: 1 });
+    expect(changes).toBe(1);
+  });
+
   it('passes reaction changes on', async () => {
     const fake = fakeHub();
     const realtime = new Realtime('https://x', () => fake.hub);
