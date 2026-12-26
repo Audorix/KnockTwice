@@ -198,6 +198,8 @@ public sealed class ConversationExportBuilder(
             subject = e.SubjectUserId is { } s ? Person(view.Subject, s) : null,
             e.Text,
             e.Body,
+            e.TranslatedTo,
+            original = e.OriginalBody,
             editedAtUtc = e.EditedAtUtc?.UtcDateTime,
             deletedAtUtc = e.DeletedAtUtc?.UtcDateTime,
             threadRootId = e.ThreadRootId,

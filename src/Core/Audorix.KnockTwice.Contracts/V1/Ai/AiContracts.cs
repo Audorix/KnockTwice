@@ -10,6 +10,7 @@ namespace Audorix.KnockTwice.Contracts.V1.Ai;
 /// <param name="Offered">The installation's provider, when its administrators offer it.</param>
 /// <param name="Error">Why the last request failed.</param>
 /// <param name="Usage">The current month first, then earlier months with usage.</param>
+/// <param name="SupportCases">Support cases are translated both ways (Phase 90).</param>
 public sealed record AiCapabilityResponse(
     string Capability,
     string Source,
@@ -22,7 +23,8 @@ public sealed record AiCapabilityResponse(
     AiReceiverResponse? Receiver,
     AiReceiverResponse? Offered,
     string? Error,
-    IReadOnlyList<AiUsageResponse> Usage);
+    IReadOnlyList<AiUsageResponse> Usage,
+    bool SupportCases = false);
 
 /// <param name="Provider"><c>OpenAICompatible</c>, <c>Ollama</c> or <c>Anthropic</c>.</param>
 /// <param name="Host">The server that receives the text; null inside the installation's own network.</param>
@@ -40,6 +42,20 @@ public sealed record SetAiCapabilityRequest(string? Source, string? Provider, st
 /// <summary>Whether messages of a conversation can be translated.</summary>
 /// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>, or <c>ai_not_allowed</c>.</param>
 /// <param name="Automatic">The caller has the conversation translated as they read it (Phase 89).</param>
-public sealed record TranslationAvailabilityResponse(bool Available, string? Reason, AiReceiverResponse? Receiver, bool Automatic = false);
+/// <param name="Support">Null everywhere else.</param>
+public sealed record TranslationAvailabilityResponse(bool Available, string? Reason, AiReceiverResponse? Receiver, bool Automatic = false, SupportTranslationResponse? Support = null);
+
+/// <summary>In a support case of an organization that has cases translated (Phase 90).</summary>
+/// <param name="CustomerLanguage">Null until it is recognized or chosen.</param>
+public sealed record SupportTranslationResponse(string? CustomerLanguage);
+
+public sealed record SetSupportTranslationRequest(bool Enabled);
+
+public sealed record SetCustomerLanguageRequest(string? Language);
+
+public sealed record TranslateTextRequest(string? Text, string? TargetLanguage);
+
+/// <summary>What the agent wrote before it was translated and sent.</summary>
+public sealed record OriginalReplyResponse(Guid MessageId, string Text);
 
 public sealed record SetAutomaticTranslationRequest(bool Automatic);

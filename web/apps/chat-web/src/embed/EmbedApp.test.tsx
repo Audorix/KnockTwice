@@ -92,6 +92,21 @@ describe('EmbedApp', () => {
     expect(await screen.findByRole('button', { name: 'Open chat' })).toBeInTheDocument();
   });
 
+  it('marks an answer that was translated (Phase 90)', async () => {
+    const items = [{ ...entry(1, 'u-ben', 'Sale hoy.'), translatedTo: 'es' }, entry(2, 'u-ben', 'Hola')];
+    mockFetch({
+      [`GET /api/v1/widget/${widgetId}/config?origin=${encodeURIComponent(shop)}`]: () => json(200, config),
+      [`POST /api/v1/widget/${widgetId}/sessions`]: () => json(200, { token: 'tok-1', expiresAtUtc: '2099-01-01T00:00:00Z', visitorId: 'v-1', displayName: 'Visitor 1A2B', identified: false }),
+      'GET /api/v1/widget/visitor/conversation': () => json(200, { conversationId: 'c-1', visitorUserId: 'v-user', items, nextCursor: null, hasMore: false, responders: [ben], lastReadSequence: 2 }),
+      'POST /api/v1/widget/visitor/read': () => json(200, {}),
+    });
+    const user = userEvent.setup();
+    render(<EmbedApp widgetId={widgetId} parentOrigin={shop} language="en" bridge={fakeBridge().bridge} realtimeFactory={fakeRealtime} />);
+    await user.click(await screen.findByRole('button', { name: /^Open chat/ }));
+    expect(await screen.findByText('Sale hoy.')).toBeInTheDocument();
+    expect(screen.getAllByText('This answer was translated.')).toHaveLength(1);
+  });
+
   it('keeps the visitor\'s draft and sends it again with the same id after a failure (Phase 64)', async () => {
     const ids: string[] = [];
     let fail = true;

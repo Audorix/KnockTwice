@@ -37,6 +37,13 @@ internal static class AiEndpoints
             return TypedResults.NoContent();
         }).WithSummary("Switches translation off and removes the key (owners). Usage stays.");
 
+        settings.MapPut("/support", async (Guid organizationId, SetSupportTranslationRequest request, HttpContext http, AiService service, CancellationToken ct) =>
+        {
+            var userId = http.User.RequireUserId();
+            await service.SetSupportCasesAsync(userId, organizationId, request.Enabled, ct);
+            return TypedResults.Ok(ToResponse(await service.GetAsync(userId, organizationId, AiCapability.Translation, ct)));
+        }).WithSummary("Has support cases translated both ways, or not (owners). Off at first, also when translation is on.");
+
         // Phase 89: members of an organization need no permission; the service decides.
         var conversations = v1.MapGroup("/conversations/{conversationId:guid}").RequireAuthorization().WithTags("Messages");
         conversations.MapGet("/translation", async (Guid conversationId, HttpContext http, IAuthorizationService authorization, MessageTranslationService service, CancellationToken ct) =>
@@ -52,6 +59,21 @@ internal static class AiEndpoints
             var result = await service.TranslateAsync(http.User.RequireUserId(), conversationId, messageId, request.TargetLanguage, await HasPermissionAsync(http, authorization), ct);
             return TypedResults.Ok(new TranslateMessageResponse(result.Text, result.Language));
         }).WithSummary("Translates a message the caller can read. The message is not changed; the translation is kept until it is edited or deleted.");
+
+        // Phase 90: support cases, for the team only.
+        conversations.MapPost("/customer-language/recognize", async (Guid conversationId, HttpContext http, SupportTranslationService service, CancellationToken ct) =>
+            TypedResults.Ok(new SupportTranslationResponse(await service.RecognizeAsync(http.User.RequireUserId(), conversationId, ct))))
+            .WithSummary("Asks the AI provider which language the customer writes in, unless it is known. Null when that is not clear.");
+        conversations.MapPut("/customer-language", async (Guid conversationId, SetCustomerLanguageRequest request, HttpContext http, SupportTranslationService service, CancellationToken ct) =>
+            TypedResults.Ok(new SupportTranslationResponse(await service.SetCustomerLanguageAsync(http.User.RequireUserId(), conversationId, request.Language, ct))))
+            .WithSummary("Corrects the customer's language.");
+        conversations.MapPost("/translate-text", async (Guid conversationId, TranslateTextRequest request, HttpContext http, SupportTranslationService service, CancellationToken ct) =>
+            TypedResults.Ok(new TranslateMessageResponse(await service.TranslateTextAsync(http.User.RequireUserId(), conversationId, request.Text, request.TargetLanguage, ct),
+                MessageTranslationService.RequireLanguage(request.TargetLanguage))))
+            .WithSummary("Translates a reply before it is sent, or a translation back to check it. Nothing is sent to the customer or saved.");
+        conversations.MapGet("/originals", async (Guid conversationId, HttpContext http, Application.Conversations.ConversationService service, CancellationToken ct) =>
+            TypedResults.Ok((await service.ListOriginalRepliesAsync(http.User.RequireUserId(), conversationId, ct)).Select(o => new OriginalReplyResponse(o.MessageId, o.Text)).ToList()))
+            .WithSummary("What agents wrote before their replies were translated and sent (the newest 500).");
         return v1;
     }
 
@@ -59,7 +81,8 @@ internal static class AiEndpoints
         (await authorization.AuthorizeAsync(http.User, http, Permissions.MessagesTranslate)).Succeeded;
 
     private static TranslationAvailabilityResponse ToAvailability(TranslationState state) =>
-        new(state.Provider.Reason is null, state.Provider.Reason, ToReceiver(state.Provider.Provider), state.Automatic);
+        new(state.Provider.Reason is null, state.Provider.Reason, ToReceiver(state.Provider.Provider), state.Automatic,
+            state.Support ? new SupportTranslationResponse(state.CustomerLanguage) : null);
 
     private static AiCapabilityResponse ToResponse(AiCapabilityView view)
     {
@@ -79,7 +102,7 @@ internal static class AiEndpoints
 
         return new AiCapabilityResponse("translation", setting is null ? "off" : own ? "own" : "shared", view.CanChange, setting?.Provider, setting?.Endpoint, setting?.Model,
             setting?.ProtectedKey is not null, setting?.MonthlyTokenLimit, receiver, ToReceiver(view.Shared),
-            setting?.Source == AiSource.Shared && view.Shared is null ? "ai_not_offered" : setting?.ErrorCode, usage);
+            setting?.Source == AiSource.Shared && view.Shared is null ? "ai_not_offered" : setting?.ErrorCode, usage, setting?.SupportCases == true);
     }
 
     private static AiReceiverResponse? ToReceiver(AiTextProvider? provider) =>

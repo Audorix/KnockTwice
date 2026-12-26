@@ -76,6 +76,10 @@ export function OrganizationAiSection({ organizationId }: { organizationId: stri
       show(await api.getAi(organizationId));
     });
   };
+  const switchSupport = async (enabled: boolean) => {
+    if (enabled && !(await confirm({ title: t('ai.support.confirmTitle'), text: t('ai.support.confirmText'), confirmLabel: t('ai.support.on'), tone: 'primary' }))) return;
+    await run(async () => setAi(await api.setSupportCases(organizationId, enabled)));
+  };
   const choose = (value: Kind) => {
     setKind(value);
     setEndpoint(value === ai?.provider ? ai.endpoint ?? '' : '');
@@ -165,6 +169,21 @@ export function OrganizationAiSection({ organizationId }: { organizationId: stri
               </div>
               {source === 'own' && <p className="form-text mb-0">{t('ai.testHint')}</p>}
             </form>
+          )}
+          {on && (
+            <div className="mt-4">
+              <h3 className="fs-6">{t('ai.support.title')}</h3>
+              <p className="cx-muted mb-2">{t('ai.support.hint')}</p>
+              <p className="cx-admin-state">
+                <span className={`cx-dot ${ai.supportCases ? 'cx-dot-ok' : 'cx-dot-off'}`} aria-hidden /> {t(ai.supportCases ? 'ai.support.isOn' : 'ai.support.isOff')}
+              </p>
+              {!ai.supportCases && <FormAlert tone="info">{t('ai.support.check')}</FormAlert>}
+              {ai.canChange && (
+                <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => void switchSupport(!ai.supportCases)}>
+                  {t(ai.supportCases ? 'ai.support.off' : 'ai.support.on')}
+                </button>
+              )}
+            </div>
           )}
         </>
       )}

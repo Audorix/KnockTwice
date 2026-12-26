@@ -146,7 +146,7 @@ export default function ConversationScreen() {
           title: title ?? tools.conversation?.title ?? t.chats,
           headerRight: () => (
             <View style={{ flexDirection: 'row', gap: 4 }}>
-              {tools.conversation && tools.conversation.type !== 'website' && <TranslateButton {...tools.translation} />}
+              {tools.conversation && <TranslateButton {...tools.translation} />}
               {tools.conversation && tools.conversation.type !== 'website' && (
                 <LinkButton title={tools.conversation.personallyArchived ? t.archiveRestore : t.archiveAdd} onPress={() => void toggleArchived()} />
               )}

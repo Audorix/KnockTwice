@@ -199,6 +199,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("source");
 
+                    b.Property<bool>("SupportCases")
+                        .HasColumnType("boolean")
+                        .HasColumnName("support_cases");
+
                     b.HasKey("OrganizationId", "Capability")
                         .HasName("pk_ai_settings");
 
@@ -705,6 +709,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
 
+                    b.Property<string>("CustomerLanguage")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("customer_language");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -932,6 +941,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("kind");
 
+                    b.Property<string>("OriginalBody")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("original_body");
+
                     b.Property<Guid?>("ReplyToEntryId")
                         .HasColumnType("uuid")
                         .HasColumnName("reply_to_entry_id");
@@ -964,6 +978,11 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.Property<Guid?>("ThreadRootId")
                         .HasColumnType("uuid")
                         .HasColumnName("thread_root_id");
+
+                    b.Property<string>("TranslatedTo")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("translated_to");
 
                     b.Property<int>("Version")
                         .ValueGeneratedOnAdd()
@@ -1265,6 +1284,15 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("mentions");
+
+                    b.Property<string>("OriginalBody")
+                        .HasColumnType("text")
+                        .HasColumnName("original_body");
+
+                    b.Property<string>("TranslatedTo")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("translated_to");
 
                     b.HasKey("EntryId")
                         .HasName("pk_deleted_messages");
@@ -3726,6 +3754,10 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("quiet_hours_time_zone");
+
+                    b.Property<bool>("ReadsSupportUntranslated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reads_support_untranslated");
 
                     b.Property<bool>("ShareEmailWithContacts")
                         .HasColumnType("boolean")

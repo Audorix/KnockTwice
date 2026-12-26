@@ -82,6 +82,7 @@ public sealed record ConversationDetailResponse(
 /// <param name="ClientMessageId">The sender's idempotency key (lets the sender match its pending message).</param>
 /// <param name="Version">Increases with every edit or deletion; keep the highest.</param>
 /// <param name="ImportedFrom">The product the message was imported from, for example <c>slack</c> (Phase 80); null for messages written here.</param>
+/// <param name="TranslatedTo">A support reply that was translated into this language before it was sent (Phase 90). The team reads the original at <c>/conversations/{id}/originals</c>.</param>
 public sealed record ConversationEntryResponse(
     Guid Id,
     long Sequence,
@@ -106,7 +107,8 @@ public sealed record ConversationEntryResponse(
     UserSummaryResponse? ForwardedFrom = null,
     bool? Saved = null,
     string? ImportedFrom = null,
-    IReadOnlyList<LinkedDocumentResponse>? Documents = null);
+    IReadOnlyList<LinkedDocumentResponse>? Documents = null,
+    string? TranslatedTo = null);
 
 /// <summary>A document on a company drive (Phase 81): name and type as they were when it was linked. Opening it needs the reader's own access there.</summary>
 /// <param name="Provider"><c>microsoft</c> or <c>google</c>.</param>
@@ -183,9 +185,12 @@ public sealed record ReplyPreviewResponse(Guid Id, long Sequence, UserSummaryRes
 /// <param name="ThreadRootId">Phase 16: reply in this message's thread.</param>
 /// <param name="AlsoInConversation">With <paramref name="ThreadRootId"/>: also show the reply in the main conversation.</param>
 /// <param name="MentionUserIds">Phase 17: participants the message mentions by name (the text should contain their <c>@Name</c>). <c>@everyone</c> and <c>@here</c> are read from the text.</param>
+/// <param name="OriginalBody">Phase 90, support replies only: what the agent wrote when <paramref name="Body"/> is its translation. The customer never gets it.</param>
+/// <param name="TranslatedTo">With <paramref name="OriginalBody"/>: the language of <paramref name="Body"/>.</param>
 public sealed record SendMessageRequest(
     string? ClientMessageId, string? Body, Guid? ReplyToId, IReadOnlyList<Guid>? AttachmentIds = null, Guid? ThreadRootId = null, bool AlsoInConversation = false,
-    IReadOnlyList<Guid>? MentionUserIds = null, IReadOnlyList<DocumentReferenceRequest>? Documents = null);
+    IReadOnlyList<Guid>? MentionUserIds = null, IReadOnlyList<DocumentReferenceRequest>? Documents = null,
+    string? OriginalBody = null, string? TranslatedTo = null);
 
 /// <summary>A file on a company drive to link (Phases 81 and 82). The server reads its name and address there, as the sender.</summary>
 /// <param name="Provider"><c>microsoft</c> or <c>google</c>.</param>

@@ -80,6 +80,7 @@ export function VisitorCases({ run, visitorUserId, language, onBack, onSwitched,
               <div key={m.id} className={`chatx-row ${mine ? 'chatx-mine' : 'chatx-theirs'}`}>
                 {!mine && <span className="chatx-author">{m.actor?.displayName}</span>}
                 <div className="chatx-bubble">{m.body ? <RichText className="chatx-text" text={m.body} /> : null}</div>
+                {m.translatedTo && <span className="chatx-time">{t('embed.translated')}</span>}
                 <time className="chatx-time" dateTime={m.createdAtUtc}>{new Date(m.createdAtUtc).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</time>
               </div>
             );

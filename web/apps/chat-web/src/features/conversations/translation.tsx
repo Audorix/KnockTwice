@@ -11,6 +11,7 @@ import { savePreferences } from '../auth/authApi';
 import { errorMessage } from '../auth/errors';
 import { receiverName } from '../organizations/aiApi';
 import * as api from './conversationsApi';
+import { CustomerLanguage, SentTranslated } from './supportReply';
 
 /** Phase 89: reading messages in one's own language, in chats and threads. */
 
@@ -19,7 +20,6 @@ export const translationLanguages = Object.entries(languageNames);
 export const languageName = (code: string) => (languageNames as Record<string, string>)[code] ?? code;
 
 const acceptedKey = (userId: string) => `chatx.translation.receiver.${userId}`;
-const supportKey = 'chatx.translation.autoSupport';
 const atOnce = 2;
 
 /** These concern every message, so automatic translation waits instead of failing again and again. */
@@ -43,6 +43,11 @@ interface Result {
 }
 
 export interface Translations {
+  /** Phase 90: a support case that is translated both ways. */
+  support: { customerLanguage: string | null } | null;
+  setCustomerLanguage: (language: string) => void;
+  /** What agents wrote before their replies were translated, by message. */
+  originals: Record<string, string>;
   /** Messages can be translated here. */
   available: boolean;
   /** Why not, when automatic translation is on. */
@@ -66,13 +71,12 @@ export interface Translations {
 
 const newWork = (scope: string) => ({ scope, active: 0, waiting: [] as (() => Promise<void>)[], asked: new Set<string>() });
 
-export function useTranslations(conversationId: string, isWebsite: boolean, onError: (error: unknown) => void): Translations {
+export function useTranslations(conversationId: string, entries: readonly ConversationEntryResponse[], onError: (error: unknown) => void): Translations {
   const { t } = useTranslation();
   const { user, setUser } = useAuth();
   const [confirm, dialog] = useConfirm();
   const [setup, setSetup] = useState<{ conversationId: string; value: TranslationAvailability } | null>(null);
-  // Support chats share one switch in this browser until Phase 90.
-  const [support, setSupport] = useState(() => read(supportKey) === 'true');
+  const [originals, setOriginals] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, Result>>({});
   const [problem, setProblem] = useState<unknown>(null);
   const language = user?.preferences.translationLanguage ?? user?.preferences.uiLanguage ?? 'en';
@@ -95,7 +99,33 @@ export function useTranslations(conversationId: string, isWebsite: boolean, onEr
   const state = setup?.conversationId === conversationId ? setup.value : null;
   const available = state?.available === true;
   const receiver = state?.receiver ? receiverName(state.receiver, t) : '';
-  const automatic = isWebsite ? support && available : state?.automatic === true;
+  const automatic = state?.automatic === true;
+  const support = state?.support ?? null;
+
+  // The customer's language is recognized once they have written something.
+  const newest = entries.findLast((e) => e.kind === 'message' && !e.deletedAtUtc && Boolean(e.body) && e.actor?.id !== user?.id)?.id;
+  const lookedAt = useRef<string | null>(null);
+  const wantsLanguage = support !== null && support.customerLanguage === null && available;
+  const showLanguage = useCallback((customerLanguage: string | null) =>
+    setSetup((now) => (now?.conversationId === conversationId ? { ...now, value: { ...now.value, support: { customerLanguage } } } : now)), [conversationId]);
+  useEffect(() => {
+    if (!wantsLanguage || !newest || lookedAt.current === newest) return;
+    lookedAt.current = newest;
+    // Without an answer the agent can still choose it.
+    api.recognizeCustomerLanguage(conversationId).then((found) => found && showLanguage(found), () => undefined);
+  }, [wantsLanguage, newest, conversationId, showLanguage]);
+
+  const sentTranslated = entries.filter((e) => e.translatedTo && !e.deletedAtUtc).map((e) => e.id).join();
+  useEffect(() => {
+    if (!sentTranslated) return;
+    let current = true;
+    api.getOriginalReplies(conversationId).then((all) => {
+      if (current) setOriginals(Object.fromEntries(all.map((o) => [o.messageId, o.text])));
+    }, () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [sentTranslated, conversationId]);
 
   const stillAutomatic = useRef(automatic);
   stillAutomatic.current = automatic;
@@ -129,12 +159,14 @@ export function useTranslations(conversationId: string, isWebsite: boolean, onEr
   );
 
   const accept = useCallback(async () => {
+    // For support cases the organization has decided.
+    if (support) return true;
     const key = acceptedKey(user?.id ?? '');
     if (read(key) === receiver) return true;
     const yes = await confirm({ title: t('translation.consentTitle'), text: t('translation.consentText', { receiver }), confirmLabel: t('translation.consentAction'), tone: 'primary' });
     if (yes) write(key, receiver);
     return yes;
-  }, [confirm, receiver, t, user?.id]);
+  }, [confirm, receiver, support, t, user?.id]);
 
   const active = automatic && available && problem === null;
   const request = useCallback(
@@ -163,19 +195,15 @@ export function useTranslations(conversationId: string, isWebsite: boolean, onEr
     if (!on) work.current.waiting = [];
     work.current.asked.clear();
     setProblem(null);
-    if (isWebsite) {
-      setSupport(on);
-      write(supportKey, String(on));
-    } else {
-      setSetup({ conversationId, value: await api.setAutomaticTranslation(conversationId, on) });
-    }
+    setSetup({ conversationId, value: await api.setAutomaticTranslation(conversationId, on) });
     // Translations made on request stay.
     if (!on) setResults((all) => Object.fromEntries(Object.entries(all).filter(([, r]) => !r.automatic)));
   };
 
   return useMemo(
     () => ({
-      available, reason: state?.reason ?? null, receiver, automatic, language, problem, dialog, request,
+      available, reason: state?.reason ?? null, receiver, automatic, language, problem, dialog, request, support, originals,
+      setCustomerLanguage: (next: string) => void api.setCustomerLanguage(conversationId, next).then(showLanguage, onError),
       find: (entry: ConversationEntryResponse) => {
         const result = results[entry.id];
         return result && result.source === (entry.body ?? '') && result.language === language ? result : undefined;
@@ -189,26 +217,39 @@ export function useTranslations(conversationId: string, isWebsite: boolean, onEr
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [available, state, receiver, automatic, language, problem, dialog, request, results, accept, run, onError, setUser, isWebsite],
+    [available, state, receiver, automatic, language, problem, dialog, request, results, accept, run, onError, setUser, originals],
   );
 }
 
 export const canTranslate = (entry: ConversationEntryResponse, me: string, translations: Translations) =>
   translations.available && !entry.deletedAtUtc && Boolean(entry.body) && entry.actor?.id !== me;
 
-/** A message's text: as written, or translated with the original one click away. */
-export function MessageText({ entry, me, mentions, translations }: {
+/** A message's text and, for a support reply that went out translated, what the agent wrote. */
+export function MessageText(props: TextProps) {
+  return (
+    <>
+      <TranslatedText {...props} />
+      <SentTranslated entry={props.entry} original={props.translations.originals[props.entry.id]} />
+    </>
+  );
+}
+
+interface TextProps {
   entry: ConversationEntryResponse;
   me: string;
   mentions: RichTextMentions | undefined;
   translations: Translations;
-}) {
+}
+
+/** As written, or translated with the original one click away. */
+function TranslatedText({ entry, me, mentions, translations }: TextProps) {
   const { t } = useTranslation();
   const [showOriginal, setShowOriginal] = useState(false);
   const element = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
   const body = entry.body ?? '';
-  const wanted = translations.automatic && canTranslate(entry, me, translations);
+  // A customer who writes in the reader's language needs no translation.
+  const wanted = translations.automatic && translations.support?.customerLanguage !== translations.language && canTranslate(entry, me, translations);
   const { request } = translations;
 
   useEffect(() => {
@@ -262,11 +303,11 @@ export function MessageText({ entry, me, mentions, translations }: {
   );
 }
 
-/** Shown while a chat is translated automatically, and in support chats. */
-export function TranslationBar({ translations, isWebsite }: { translations: Translations; isWebsite: boolean }) {
+/** Shown while a chat is translated automatically, and in translated support cases. */
+export function TranslationBar({ translations }: { translations: Translations }) {
   const { t } = useTranslation();
   const { automatic, available, problem, reason } = translations;
-  if (!automatic && !(isWebsite && (available || reason === 'ai_limit_reached'))) return null;
+  if (!automatic && !translations.support) return null;
   return (
     <div className="cx-translation-bar" role="group" aria-label={t('translation.title')}>
       <NavIcon name="globe" size={16} />
@@ -278,6 +319,7 @@ export function TranslationBar({ translations, isWebsite }: { translations: Tran
           </select>
         </label>
       )}
+      <CustomerLanguage translations={translations} />
       {available && automatic && <span className="cx-meta">{t('translation.sentTo', { receiver: translations.receiver })}</span>}
       {!available && reason && <span className="cx-meta" role="status">{t(`errors.${reason}`)}</span>}
       {available && problem !== null && (
@@ -288,7 +330,7 @@ export function TranslationBar({ translations, isWebsite }: { translations: Tran
       )}
       {(automatic || available) && (
         <button type="button" className="btn btn-sm btn-outline-secondary ms-auto" onClick={() => translations.setAutomatic(!automatic)}>
-          {t(automatic ? 'translation.stop' : 'translation.startSupport')}
+          {t(!automatic ? 'translation.startSupport' : translations.support ? 'translation.stopSupport' : 'translation.stop')}
         </button>
       )}
     </div>

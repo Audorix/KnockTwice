@@ -194,6 +194,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("source");
 
+                    b.Property<bool>("SupportCases")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("support_cases");
+
                     b.HasKey("OrganizationId", "Capability")
                         .HasName("pk_ai_settings");
 
@@ -700,6 +704,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_by_user_id");
 
+                    b.Property<string>("CustomerLanguage")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("customer_language");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
@@ -927,6 +936,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("kind");
 
+                    b.Property<string>("OriginalBody")
+                        .HasMaxLength(20000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("original_body");
+
                     b.Property<Guid?>("ReplyToEntryId")
                         .HasColumnType("TEXT")
                         .HasColumnName("reply_to_entry_id");
@@ -959,6 +973,11 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                     b.Property<Guid?>("ThreadRootId")
                         .HasColumnType("TEXT")
                         .HasColumnName("thread_root_id");
+
+                    b.Property<string>("TranslatedTo")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("translated_to");
 
                     b.Property<int>("Version")
                         .ValueGeneratedOnAdd()
@@ -1260,6 +1279,15 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("mentions");
+
+                    b.Property<string>("OriginalBody")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("original_body");
+
+                    b.Property<string>("TranslatedTo")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("translated_to");
 
                     b.HasKey("EntryId")
                         .HasName("pk_deleted_messages");
@@ -3721,6 +3749,10 @@ namespace Audorix.KnockTwice.Persistence.Sqlite.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT")
                         .HasColumnName("quiet_hours_time_zone");
+
+                    b.Property<bool>("ReadsSupportUntranslated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reads_support_untranslated");
 
                     b.Property<bool>("ShareEmailWithContacts")
                         .HasColumnType("INTEGER")

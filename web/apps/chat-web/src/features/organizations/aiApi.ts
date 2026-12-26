@@ -19,6 +19,10 @@ export const getAi = async (organizationId: string) => (await getJson<AiCapabili
 export const saveAi = async (organizationId: string, input: AiInput) => (await sendJson<AiCapabilityResponse>('PUT', url(organizationId), input))!;
 export const switchOffAi = (organizationId: string) => sendJson('DELETE', url(organizationId));
 
+/** Phase 90: support cases translated both ways, or not. */
+export const setSupportCases = async (organizationId: string, enabled: boolean) =>
+  (await sendJson<AiCapabilityResponse>('PUT', `${url(organizationId)}/support`, { enabled }))!;
+
 /** In words, who receives the text. */
 export function receiverName(receiver: AiReceiver, t: TFunction): string {
   if (receiver.local) return t('ai.receiver.local');

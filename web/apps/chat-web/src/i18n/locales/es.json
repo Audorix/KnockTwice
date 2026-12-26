@@ -668,7 +668,8 @@
     "ai_rate_limited": "El proveedor de IA recibe demasiadas solicitudes. Inténtelo más tarde.",
     "ai_response_invalid": "No se pudo usar la respuesta del proveedor de IA.",
     "ai_declined": "El proveedor de IA no quiso traducir este texto.",
-    "ai_not_allowed": "No tiene permiso para traducir chats personales."
+    "ai_not_allowed": "No tiene permiso para traducir chats personales.",
+    "support_translation_off": "La traducción de casos de soporte está desactivada en esta organización."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -1629,7 +1630,8 @@
       "widget_test_ended": "Esta prueba ha terminado. Inicia otra desde los ajustes del widget.",
       "widget_portal_identified_only": "Inicia sesión en el sitio web para ver tus conversaciones anteriores.",
       "widget_case_not_resumable": "Esta conversación se resolvió hace demasiado tiempo para continuarla. Empieza una nueva."
-    }
+    },
+    "translated": "Esta respuesta se tradujo."
   },
   "channels": {
     "title": "Canales",
@@ -2942,6 +2944,17 @@
     "receiver": {
       "local": "un servidor de IA en la red de esta instalación",
       "claude": "Claude de Anthropic ({{host}})"
+    },
+    "support": {
+      "title": "Casos de soporte en dos idiomas",
+      "hint": "Los agentes leen un caso en su propio idioma. La respuesta se traduce al idioma del cliente y el agente la revisa antes de enviarla. Los clientes ven que una respuesta se tradujo.",
+      "isOn": "Activado: los casos de soporte se traducen en ambos sentidos.",
+      "isOff": "Desactivado: los casos de soporte no se traducen automáticamente.",
+      "check": "Compruebe primero la calidad: pida a personas que conozcan los idiomas de sus clientes que lean traducciones de casos habituales, antes de que las reciban los clientes.",
+      "on": "Traducir los casos de soporte",
+      "off": "Dejar de traducir los casos de soporte",
+      "confirmTitle": "¿Traducir los casos de soporte?",
+      "confirmText": "Lo que escriben los clientes se envía entonces al proveedor de IA, para cada agente que lea un caso traducido. Actívelo solo cuando personas que conozcan los idiomas hayan comprobado la calidad."
     }
   },
   "translation": {
@@ -2961,10 +2974,27 @@
     "sentTo": "El texto se envía a {{receiver}}.",
     "startMenu": "Traducir este chat para mí",
     "stopMenu": "Dejar de traducir este chat",
-    "startSupport": "Traducir siempre los mensajes de soporte",
+    "startSupport": "Traducir los casos de soporte para mí",
     "stop": "Dejar de traducir",
     "setting": "Traducir los mensajes a",
     "sameAsDisplay": "Igual que el idioma de la interfaz",
-    "settingHint": "Se usa donde se pueden traducir mensajes, en la web y en la aplicación."
+    "settingHint": "Se usa donde se pueden traducir mensajes, en la web y en la aplicación.",
+    "customer": "El cliente escribe en",
+    "customerUnknown": "Aún no se sabe",
+    "sentAs": "Enviado como traducción: {{language}}",
+    "showWritten": "Ver lo que se escribió",
+    "hideWritten": "Ocultar lo que se escribió",
+    "reply": {
+      "title": "Revise la traducción antes de enviarla",
+      "written": "Usted escribió",
+      "sent": "El cliente recibe ({{language}})",
+      "back": "Traducido de vuelta a: {{language}}",
+      "send": "Enviar traducción",
+      "check": "Traducir de vuelta para revisar",
+      "sendWritten": "Enviar como está escrito",
+      "edit": "Cambiar mi texto"
+    },
+    "writtenByAgent": "Escrito por el agente",
+    "stopSupport": "Detener en todos los casos"
   }
 }

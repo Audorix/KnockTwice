@@ -134,7 +134,27 @@ public sealed class AiService(
             new Dictionary<string, object?> { ["capability"] = capability.ToString() }, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Phase 90: support cases translated both ways. Off until an owner has checked the quality and switches it on.</summary>
+    public async Task SetSupportCasesAsync(Guid userId, Guid organizationId, bool enabled, CancellationToken cancellationToken)
+    {
+        await RequireOwnerAsync(userId, organizationId, cancellationToken).ConfigureAwait(false);
+        var setting = await store.FindSettingAsync(organizationId, AiCapability.Translation, cancellationToken).ConfigureAwait(false) ?? throw new ConflictException("ai_off");
+        if (setting.SupportCases == enabled)
+        {
+            return;
+        }
+
+        setting.TranslateSupportCases(enabled);
+        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await audit.RecordAsync(AuditActions.AiSet, userId, "organization", organizationId.ToString(),
+            new Dictionary<string, object?> { ["capability"] = AiCapability.Translation.ToString(), ["supportCases"] = enabled }, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     // ---- Use ---
+
+    public async Task<bool> TranslatesSupportCasesAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        await store.FindSettingAsync(organizationId, AiCapability.Translation, cancellationToken).ConfigureAwait(false) is { SupportCases: true };
+
 
     /// <summary>Whether a capability can be used, and who would receive the text. Null for the organization means personal chats.</summary>
     public async Task<AiAvailability> FindAsync(Guid? organizationId, AiCapability capability, CancellationToken cancellationToken)

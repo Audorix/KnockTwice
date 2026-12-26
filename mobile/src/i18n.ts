@@ -297,7 +297,7 @@ export function errorText(error: unknown, lang: Language = language): string {
 const fillIn = (text: string, values: Record<string, string>) => text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name] ?? '');
 
 /** The web app's texts about translation (Phase 89). */
-export function webText(key: keyof typeof webEn.translation, values: Record<string, string> = {}, lang: Language = language): string {
+export function webText(key: Exclude<keyof typeof webEn.translation, 'reply'>, values: Record<string, string> = {}, lang: Language = language): string {
   return fillIn((lang === 'es' ? webEs : webEn).translation[key], values);
 }
 

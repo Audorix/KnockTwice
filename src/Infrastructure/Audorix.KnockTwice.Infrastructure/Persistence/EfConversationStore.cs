@@ -447,6 +447,13 @@ internal sealed class EfConversationStore(ChatXDbContext db, TimeProvider time) 
 
     public void Remove(OutboxMessage message) => db.OutboxMessages.Remove(message);
 
+    public async Task<IReadOnlyList<(Guid MessageId, string Text)>> ListOriginalRepliesAsync(Guid conversationId, int take, CancellationToken cancellationToken)
+    {
+        var rows = await db.ConversationEvents.AsNoTracking().Where(e => e.ConversationId == conversationId && e.OriginalBody != null)
+            .OrderByDescending(e => e.Sequence).Take(take).Select(e => new { e.Id, e.OriginalBody }).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Select(r => (r.Id, r.OriginalBody!)).ToList();
+    }
+
     public Task<ConversationEvent?> FindEntryAsync(Guid conversationId, Guid entryId, CancellationToken cancellationToken) =>
         db.ConversationEvents.FirstOrDefaultAsync(e => e.ConversationId == conversationId && e.Id == entryId, cancellationToken);
 

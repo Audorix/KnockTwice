@@ -17,7 +17,7 @@ using static Audorix.KnockTwice.IntegrationTests.Support.TestUsers;
 namespace Audorix.KnockTwice.IntegrationTests;
 
 /// <summary>Phase 88: AI providers of organizations, their limits, and translating messages. The providers are simulated.</summary>
-public sealed class AiTests
+public sealed partial class AiTests
 {
     private const string Key = "organization-ai-key";
 
@@ -408,8 +408,8 @@ public sealed class AiTests
         return (await JsonAsync(response)).GetProperty("translation").GetString();
     }
 
-    private static Task<ChatXApiFactory> StartAiAsync(TestDatabase db, FakeAi? ai, AdjustableTime clock) =>
-        StartAsync(db, new()
+    private static Task<ChatXApiFactory> StartAiAsync(TestDatabase db, FakeAi? ai, AdjustableTime clock, Dictionary<string, string?>? more = null) =>
+        StartAsync(db, new(more ?? [])
         {
             ["Identity:SessionLifetime"] = "90.00:00:00",
             ["AI:Translation:Provider"] = "OpenAICompatible",
@@ -522,6 +522,9 @@ public sealed class AiTests
 
         public bool DropMarks { get; set; }
 
+        /// <summary>The answer when asked for a language (Phase 90).</summary>
+        public string Recognized { get; set; } = "es";
+
         public async Task ReceivedAsync(string text)
         {
             while (!Requests.Any(r => r.Body.Contains(text, StringComparison.Ordinal)))
@@ -551,6 +554,11 @@ public sealed class AiTests
             if (DropMarks)
             {
                 text = "[en] Use the command";
+            }
+
+            if (body.Contains("Which language is", StringComparison.Ordinal))
+            {
+                text = Recognized;
             }
 
             object answer = claude

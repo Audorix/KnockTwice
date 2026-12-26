@@ -95,12 +95,15 @@ internal static class ConversationEndpoints
 
         var messages = conversations.MapGroup("/{conversationId:guid}/messages").WithTags("Messages");
         messages.MapPost(string.Empty, async Task<Results<Ok<ConversationEntryResponse>, Created<ConversationEntryResponse>>> (
-            Guid conversationId, SendMessageRequest request, HttpContext http, Application.Messaging.MessagingService messaging, CancellationToken ct) =>
+            Guid conversationId, SendMessageRequest request, HttpContext http, Application.Messaging.MessagingService messaging,
+            Application.Translation.SupportTranslationService translation, CancellationToken ct) =>
         {
+            var original = await translation.CheckReplyAsync(http.User.RequireUserId(), conversationId, request.OriginalBody, request.TranslatedTo, ct);
             var (message, created) = await messaging.SendAsync(
                 http.User.RequireUserId(), conversationId, request.ClientMessageId, request.Body, request.ReplyToId, ct, request.AttachmentIds,
                 request.ThreadRootId, request.AlsoInConversation, request.MentionUserIds,
-                documents: request.Documents?.Select(d => new Application.Drives.DocumentReference(d.Provider, d.DriveId, d.ItemId)).ToList());
+                documents: request.Documents?.Select(d => new Application.Drives.DocumentReference(d.Provider, d.DriveId, d.ItemId)).ToList(),
+                translated: original);
             var response = ToEntry(message);
             return created
                 ? TypedResults.Created($"/api/v1/conversations/{conversationId}/messages/{response.Id}", response)
@@ -396,7 +399,8 @@ internal static class ConversationEndpoints
         view.ForwardedFrom is null ? null : ToUser(view.ForwardedFrom),
         view.Saved,
         view.Entry.ImportedFrom,
-        ToDocuments(view.Entry.Documents));
+        ToDocuments(view.Entry.Documents),
+        view.Entry.TranslatedTo);
 
     private static List<LinkedDocumentResponse>? ToDocuments(IReadOnlyList<Domain.Conversations.LinkedDocument> documents) =>
         documents.Count == 0 ? null : documents.Select(d => new LinkedDocumentResponse(d.Provider, d.Name, d.ContentType, d.Size, d.Url, d.CopyId is not null)).ToList();

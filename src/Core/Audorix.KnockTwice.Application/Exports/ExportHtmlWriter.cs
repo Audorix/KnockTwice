@@ -105,6 +105,10 @@ internal sealed class ExportHtmlWriter(Stream target, ConversationExport export,
         else if (!string.IsNullOrEmpty(e.Body))
         {
             await _out.WriteLineAsync($"<p class=\"text\">{E(e.Body)}</p>").ConfigureAwait(false);
+            if (e.OriginalBody is { } original)
+            {
+                await _out.WriteLineAsync($"<div class=\"meta\">{E(T("Sent as a translation. Written as:", "Enviado traducido. Escrito como:"))}</div><p class=\"text\">{E(original)}</p>").ConfigureAwait(false);
+            }
         }
 
         if (files.Count > 0)

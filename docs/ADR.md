@@ -861,6 +861,24 @@ See the [Phase 88 record](releases/phase-88-ai-providers.md).
 
 **Consequences:** More people can use an organization's limit after the upgrade. Consent to a receiver is kept on each device, so it is asked again on a new one. Support cases keep their earlier switch until Phase 90.
 
+## ADR-054: Support cases in two languages
+
+**Status:** Accepted (Phase 90, 2026-12-26)
+
+**Context:** Agents and customers often do not share a language. A wrong translation goes out in the organization's name, so quality and responsibility matter more than in a chat between colleagues.
+
+**Decision:**
+
+- *A switch of its own, off in every organization.* Owners who switched translation on for reading have not decided that customers get translations. The product asks for a quality check before it is switched on.
+- *An agent sees every translation before it is sent.* The server only translates drafts; sending stays an ordinary message.
+- *The message is the translation.* The widget, emails, tickets, exports and integrations keep working on what the customer really got.
+- *The agent's text is kept apart and never travels with the message.* Customers and agents receive the same messages and live updates, so one forgotten filter would show it to the customer. The team reads it at a separate address.
+- *Customers are told* that an answer was translated.
+- *The customer's language belongs to the case.* The provider recognizes it once; an agent's correction wins.
+- *Agents do not agree one by one* to the receiver of the text, as readers of other chats do: the organization has decided for its cases. Each agent can still read all cases as written.
+
+**Consequences:** One more request per case for recognizing the language, and one or two per reply. The mobile app needs its own check step before it can send translations.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

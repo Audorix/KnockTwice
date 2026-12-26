@@ -16,6 +16,17 @@ public sealed class MessageTranslationTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
+    [InlineData("es", "es")]
+    [InlineData(" \"es-MX\".\n", "es")]
+    [InlineData("pt_BR", "pt")]
+    [InlineData("no", "nb")]
+    [InlineData("und", null)]
+    [InlineData("Spanish", null)]
+    [InlineData("I cannot tell", null)]
+    public void A_recognized_language_is_one_of_the_offered_ones(string answer, string? expected) =>
+        Assert.Equal(expected, SupportTranslationService.ReadLanguage(answer));
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("English")]

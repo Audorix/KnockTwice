@@ -23,6 +23,9 @@ public interface IConversationStore
 
     Task<Conversation?> FindDirectAsync(string directKey, CancellationToken cancellationToken);
 
+    /// <summary>Phase 90: what agents wrote before their replies were translated, newest first.</summary>
+    Task<IReadOnlyList<(Guid MessageId, string Text)>> ListOriginalRepliesAsync(Guid conversationId, int take, CancellationToken cancellationToken);
+
     Task<ConversationParticipant?> FindParticipantAsync(Guid conversationId, Guid userId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ConversationParticipant>> ListActiveParticipantsAsync(Guid conversationId, CancellationToken cancellationToken);

@@ -179,6 +179,15 @@ public sealed partial class UserProfile
         Touch(nowUtc);
     }
 
+    /// <summary>Phase 90: the person reads support cases as written, also where their organization has them translated.</summary>
+    public bool ReadsSupportUntranslated { get; private set; }
+
+    public void ChangeSupportTranslation(bool enabled, DateTimeOffset nowUtc)
+    {
+        ReadsSupportUntranslated = !enabled;
+        Touch(nowUtc);
+    }
+
     public void ChangeSupportAssignmentAlerts(bool enabled, DateTimeOffset nowUtc)
     {
         SupportAssignmentAlerts = enabled;
@@ -310,6 +319,7 @@ public sealed partial class UserProfile
         DisplayName = DeletedDisplayName;
         Theme = SystemTheme;
         TranslationLanguage = null;
+        ReadsSupportUntranslated = false;
         EmailNotifications = EmailOff;
         DesktopNotifications = false;
         NotificationPreviews = true;

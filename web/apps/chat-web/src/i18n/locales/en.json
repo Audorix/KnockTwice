@@ -668,7 +668,8 @@
     "ai_rate_limited": "The AI provider is receiving too many requests. Try again later.",
     "ai_response_invalid": "The answer of the AI provider could not be used.",
     "ai_declined": "The AI provider declined to translate this text.",
-    "ai_not_allowed": "You do not have permission to translate personal chats."
+    "ai_not_allowed": "You do not have permission to translate personal chats.",
+    "support_translation_off": "Translated support cases are switched off for this organization."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -1629,7 +1630,8 @@
       "widget_test_ended": "This test has ended. Start a new one from the widget settings.",
       "widget_portal_identified_only": "Sign in to the website to see your earlier conversations.",
       "widget_case_not_resumable": "This conversation was resolved too long ago to continue. Start a new one."
-    }
+    },
+    "translated": "This answer was translated."
   },
   "channels": {
     "title": "Channels",
@@ -2942,6 +2944,17 @@
     "receiver": {
       "local": "an AI server in this installation’s own network",
       "claude": "Claude by Anthropic ({{host}})"
+    },
+    "support": {
+      "title": "Support cases in two languages",
+      "hint": "Agents read a case in their own language. A reply is translated into the customer’s language, and the agent checks it before it is sent. Customers see that an answer was translated.",
+      "isOn": "On: support cases are translated both ways.",
+      "isOff": "Off: support cases are not translated automatically.",
+      "check": "Check the quality first: have people who know your customers’ languages read translations of typical cases, before customers get them.",
+      "on": "Translate support cases",
+      "off": "Stop translating support cases",
+      "confirmTitle": "Translate support cases?",
+      "confirmText": "What customers write is then sent to the AI provider, for every agent who reads a translated case. Switch this on only after people who know the languages have checked the quality."
     }
   },
   "translation": {
@@ -2961,10 +2974,27 @@
     "sentTo": "Text is sent to {{receiver}}.",
     "startMenu": "Translate this chat for me",
     "stopMenu": "Stop translating this chat",
-    "startSupport": "Always translate support messages",
+    "startSupport": "Translate support cases for me",
     "stop": "Stop translating",
     "setting": "Translate messages into",
     "sameAsDisplay": "Same as display language",
-    "settingHint": "Used wherever messages can be translated, on the web and in the app."
+    "settingHint": "Used wherever messages can be translated, on the web and in the app.",
+    "customer": "Customer writes in",
+    "customerUnknown": "Not known yet",
+    "sentAs": "Sent as a translation: {{language}}",
+    "showWritten": "Show what was written",
+    "hideWritten": "Hide what was written",
+    "reply": {
+      "title": "Check the translation before it is sent",
+      "written": "You wrote",
+      "sent": "The customer gets ({{language}})",
+      "back": "Translated back to {{language}}",
+      "send": "Send translation",
+      "check": "Translate back to check",
+      "sendWritten": "Send as written",
+      "edit": "Change my text"
+    },
+    "writtenByAgent": "Written by the agent",
+    "stopSupport": "Stop for all cases"
   }
 }

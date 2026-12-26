@@ -5,6 +5,7 @@ using Audorix.KnockTwice.Application.Common;
 using Audorix.KnockTwice.Application.Conversations;
 using Audorix.KnockTwice.Application.Users;
 using Audorix.KnockTwice.Domain.Ai;
+using Audorix.KnockTwice.Domain.Conversations;
 
 namespace Audorix.KnockTwice.Application.Translation;
 
@@ -20,13 +21,14 @@ public interface IMessageTranslationStore
 public sealed record MessageTranslationView(string Text, string Language);
 
 /// <param name="Automatic">The caller has this chat translated as they read it.</param>
-public sealed record TranslationState(AiAvailability Provider, bool Automatic);
+/// <param name="Support">A support case of an organization that has cases translated (Phase 90).</param>
+public sealed record TranslationState(AiAvailability Provider, bool Automatic, bool Support = false, string? CustomerLanguage = null);
 
 /// <summary>
 /// Translates a message for somebody who can read it. The message itself never changes. Temporary
 /// private chats are not conversations here, so they never get this far.
 /// </summary>
-public sealed class MessageTranslationService(ConversationService conversations, IUserDirectory directory, IMessageTranslationStore store, AiService ai)
+public sealed class MessageTranslationService(ConversationService conversations, IUserDirectory directory, IMessageTranslationStore store, AiService ai, IUserProfileStore profiles, TimeProvider time)
 {
     public const int MaxLength = 4000;
     public const string NotAllowed = "ai_not_allowed";
@@ -44,10 +46,16 @@ public sealed class MessageTranslationService(ConversationService conversations,
         var found = me.IsVisitor || (conversation.OrganizationId is null && !hasPermission)
             ? new AiAvailability(NotAllowed, null)
             : await ai.FindAsync(conversation.OrganizationId, AiCapability.Translation, cancellationToken).ConfigureAwait(false);
-        return new TranslationState(found, me.AutoTranslate);
+        var support = conversation is { Type: ConversationType.Website, OrganizationId: { } organizationId } && !me.IsVisitor
+            && await ai.TranslatesSupportCasesAsync(organizationId, cancellationToken).ConfigureAwait(false);
+        // Cases are translated unless the agent wants to read them as written: one choice for all of them.
+        var automatic = support
+            ? await profiles.FindAsync(userId, cancellationToken).ConfigureAwait(false) is { ReadsSupportUntranslated: false }
+            : me.AutoTranslate;
+        return new TranslationState(found, automatic, support, support ? conversation.CustomerLanguage : null);
     }
 
-    /// <summary>Whether the chat is translated for the caller as they read it. Only they are affected.</summary>
+    /// <summary>Whether the chat is translated for the caller as they read it. Only they are affected. In a translated support case it counts for all cases.</summary>
     public async Task<TranslationState> SetAutomaticAsync(Guid userId, Guid conversationId, bool automatic, bool hasPermission, CancellationToken cancellationToken)
     {
         var state = await FindAsync(userId, conversationId, hasPermission, cancellationToken).ConfigureAwait(false);
@@ -56,7 +64,16 @@ public sealed class MessageTranslationService(ConversationService conversations,
             Require(state.Provider.Reason);
         }
 
-        await conversations.SetAutoTranslateAsync(userId, conversationId, automatic, cancellationToken).ConfigureAwait(false);
+        if (!state.Support)
+        {
+            await conversations.SetAutoTranslateAsync(userId, conversationId, automatic, cancellationToken).ConfigureAwait(false);
+        }
+        else if (await profiles.FindAsync(userId, cancellationToken).ConfigureAwait(false) is { } profile)
+        {
+            profile.ChangeSupportTranslation(automatic, time.GetUtcNow());
+            await profiles.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return state with { Automatic = automatic };
     }
 
@@ -85,20 +102,25 @@ public sealed class MessageTranslationService(ConversationService conversations,
         }
 
         var text = ProtectedText.From(original, await MentionedAsync(message.Mentions, cancellationToken).ConfigureAwait(false));
+        var (conversation, _) = await conversations.RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
+        var translated = await TranslateTextAsync(ai, conversation.OrganizationId, language, text, original, cancellationToken).ConfigureAwait(false);
+        if (text.HasWords)
+        {
+            await store.SaveAsync(conversationId, messageId, language, hash, original, translated, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new MessageTranslationView(translated, language);
+    }
+
+    internal static async Task<string> TranslateTextAsync(AiService ai, Guid? organizationId, string language, ProtectedText text, string original, CancellationToken cancellationToken)
+    {
         if (!text.HasWords)
         {
-            return new MessageTranslationView(original, language);
+            return original;
         }
 
-        var (conversation, _) = await conversations.RequireAccessAsync(userId, conversationId, cancellationToken).ConfigureAwait(false);
-        var answer = await ai.CompleteAsync(conversation.OrganizationId, AiCapability.Translation, Instructions(language), text.Text, cancellationToken).ConfigureAwait(false);
-        if (text.Restore(answer) is not { Length: <= MaxTranslatedLength } translated)
-        {
-            throw new DependencyUnavailableException("ai_response_invalid");
-        }
-
-        await store.SaveAsync(conversationId, messageId, language, hash, original, translated, cancellationToken).ConfigureAwait(false);
-        return new MessageTranslationView(translated, language);
+        var answer = await ai.CompleteAsync(organizationId, AiCapability.Translation, Instructions(language), text.Text, cancellationToken).ConfigureAwait(false);
+        return text.Restore(answer) is { Length: <= MaxTranslatedLength } translated ? translated : throw new DependencyUnavailableException("ai_response_invalid");
     }
 
     public static string Instructions(string language) =>

@@ -62,8 +62,8 @@ The migration `Phase89TranslationForReaders` adds one column to `user_profiles` 
 
 ## Known limits
 
-- Support cases keep their own switch, **Always translate support messages**, saved in the browser, until Phase 90. It
-  now uses the account's language. The mobile app offers only single translations there.
+- Support cases kept their own switch in the browser until
+  [Phase 90](phase-90-multilingual-support-cases.md).
 - The language list has no regional variants, such as Brazilian Portuguese or traditional Chinese.
 - A change made on one device shows on another the next time the chat is opened.
 

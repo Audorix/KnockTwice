@@ -55,6 +55,11 @@ public sealed class AiSetting
     /// <summary>Tokens per calendar month (UTC), sent and received together.</summary>
     public long MonthlyTokenLimit { get; private set; }
 
+    /// <summary>Support cases are translated both ways (Phase 90). A decision of its own; stays when the provider changes.</summary>
+    public bool SupportCases { get; private set; }
+
+    public void TranslateSupportCases(bool enabled) => SupportCases = enabled;
+
     /// <summary>Why the last request failed. Changed only in the database.</summary>
     public string? ErrorCode { get; private set; }
 

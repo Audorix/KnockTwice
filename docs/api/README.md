@@ -395,7 +395,11 @@ inbox; responders see the conversations they take part in.
   is not changed. The translation is saved until the message is edited or deleted. The caller must already be able to read the message.
   Only listed languages are accepted; the caller's own is `preferences.translationLanguage`, or else `uiLanguage`.
 - Automatic translation is off by default. Clients request the messages that become visible, with the same endpoint
-  and checks. For support cases it is a preference in the browser.
+  and checks.
+- In support cases of an organization that has them translated both ways (Phase 90), it is on unless the agent switched
+  it off for all cases. `POST /api/v1/conversations/{id}/translate-text` translates a draft, and `POST …/messages` with
+  `originalBody` and `translatedTo` sends the checked translation. Only the team gets the original, at `GET …/originals`.
+  See the [Phase 90 record](../releases/phase-90-multilingual-support-cases.md).
 - Administrators with `providers.read` can list named provider profiles at
   `GET /api/v1/admin/providers/ai/translation`. With `providers.manage`, they can create a profile
   (`POST`), update one (`PUT /{profileId}`), test one (`POST /{profileId}/test`), select the active

@@ -68,6 +68,9 @@ export function MessageBubble({
         ) : (
           !!entry.body && <MessageText body={entry.body} translation={actions.translation?.(entry)} />
         )}
+        {!!entry.translatedTo && !entry.deletedAtUtc && (
+          <Text style={{ color: palette.muted, fontSize: 12 }}>🌐 {webText('sentAs', { language: languageName(entry.translatedTo) })}</Text>
+        )}
         {files.map((file) => (
           <FileItem key={file.id} file={file} url={actions.contentUrl(file.id)} onOpen={() => actions.openFile(file)} />
         ))}

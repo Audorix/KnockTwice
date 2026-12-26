@@ -34,6 +34,11 @@ public sealed class DeletedMessage
     /// <summary>Who the message mentioned: <c>user id:kind</c>, separated by commas.</summary>
     public string Mentions { get; private set; }
 
+    /// <summary>For a translated support reply (Phase 90): what the agent wrote, and the language it was sent in.</summary>
+    public string? OriginalBody { get; private set; }
+
+    public string? TranslatedTo { get; private set; }
+
     /// <summary>The documents the message linked to (Phase 81).</summary>
     public string? DocumentsJson { get; private set; }
 
@@ -49,6 +54,8 @@ public sealed class DeletedMessage
             string.Join(',', mentions.Select(m => string.Create(CultureInfo.InvariantCulture, $"{m.UserId:N}:{(int)m.Kind}"))))
         {
             DocumentsJson = message.DocumentsJson,
+            OriginalBody = message.OriginalBody,
+            TranslatedTo = message.TranslatedTo,
         };
     }
 

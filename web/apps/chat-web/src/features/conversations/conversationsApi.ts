@@ -182,6 +182,9 @@ export async function sendMessage(
     alsoInConversation?: boolean;
     mentionUserIds?: string[];
     documents?: { provider: string; driveId: string; itemId: string }[];
+    /** Phase 90: what the agent wrote, when the body is its translation. */
+    originalBody?: string;
+    translatedTo?: string;
   },
 ): Promise<ConversationEntryResponse> {
   return (await sendJson<ConversationEntryResponse>('POST', `${base(conversationId)}/messages`, {
@@ -204,6 +207,23 @@ export async function getTranslationAvailability(conversationId: string): Promis
 /** Phase 89: for the caller only, on all their devices. */
 export async function setAutomaticTranslation(conversationId: string, automatic: boolean): Promise<TranslationAvailability> {
   return (await sendJson<TranslationAvailability>('PUT', `${base(conversationId)}/translation`, { automatic }))!;
+}
+
+/** Phase 90, support cases: the customer's language, a reply before it is sent, and what agents wrote. */
+export async function recognizeCustomerLanguage(conversationId: string): Promise<string | null> {
+  return (await sendJson<{ customerLanguage: string | null }>('POST', `${base(conversationId)}/customer-language/recognize`))!.customerLanguage;
+}
+
+export async function setCustomerLanguage(conversationId: string, language: string): Promise<string | null> {
+  return (await sendJson<{ customerLanguage: string | null }>('PUT', `${base(conversationId)}/customer-language`, { language }))!.customerLanguage;
+}
+
+export async function translateText(conversationId: string, text: string, targetLanguage: string): Promise<string> {
+  return (await sendJson<{ translation: string }>('POST', `${base(conversationId)}/translate-text`, { text, targetLanguage }))!.translation;
+}
+
+export async function getOriginalReplies(conversationId: string): Promise<{ messageId: string; text: string }[]> {
+  return (await getJson<{ messageId: string; text: string }[]>(`${base(conversationId)}/originals`)).body!;
 }
 
 export async function translateMessage(conversationId: string, messageId: string, targetLanguage: string): Promise<{ translation: string; targetLanguage: string }> {

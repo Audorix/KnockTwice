@@ -252,6 +252,25 @@ public sealed class Conversation
     /// <summary>What a support conversation is about (redesign 2026-11), set by support staff; null until then.</summary>
     public string? Subject { get; private set; }
 
+    public const int LanguageMaxLength = 8;
+
+    /// <summary>Phase 90: the language the customer writes in, recognized by the AI provider or chosen by an agent.</summary>
+    public string? CustomerLanguage { get; private set; }
+
+    /// <summary>True when it changed.</summary>
+    public bool SetCustomerLanguage(string language)
+    {
+        RequireWebsite();
+        if (string.IsNullOrWhiteSpace(language) || language.Length > LanguageMaxLength)
+        {
+            throw new DomainRuleException("language_invalid", "A language tag is required.");
+        }
+
+        var changed = CustomerLanguage != language;
+        CustomerLanguage = language;
+        return changed;
+    }
+
     public const int EmailSubjectMaxLength = 200;
     public const int EmailMessageIdMaxLength = 500;
 
@@ -1001,6 +1020,21 @@ public sealed class ConversationEvent
         EditedAtUtc = editedAtUtc is { } edited ? Require.Utc(edited) : null;
     }
 
+    // ---- Translated replies (Phase 90) -------------------------------------------------------
+
+    /// <summary>The language a support reply was translated into before it was sent; <see cref="Body"/> is the translation.</summary>
+    public string? TranslatedTo { get; private set; }
+
+    /// <summary>What the agent wrote. For the team only: never part of a message, because customers get the same messages.</summary>
+    public string? OriginalBody { get; private set; }
+
+    public void MarkTranslated(string original, string language, int maxLength)
+    {
+        RequireLiveMessage();
+        OriginalBody = NormalizeBody(original, maxLength);
+        TranslatedTo = language;
+    }
+
     // ---- Linked documents (Phase 81) ---------------------------------------------------------
 
     /// <summary>The documents the message links to, as stored; see <see cref="Documents"/>.</summary>
@@ -1150,6 +1184,8 @@ public sealed class ConversationEvent
     {
         RequireLiveMessage();
         Body = null;
+        OriginalBody = null;
+        TranslatedTo = null;
         DocumentsJson = null;
         DeletedAtUtc = Require.Utc(nowUtc);
         DeletedByUserId = Require.Id(byUserId);
@@ -1169,6 +1205,8 @@ public sealed class ConversationEvent
         }
 
         Body = kept.Body;
+        OriginalBody = kept.OriginalBody;
+        TranslatedTo = kept.TranslatedTo;
         DocumentsJson = kept.DocumentsJson;
         DeletedAtUtc = null;
         DeletedByUserId = null;

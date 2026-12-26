@@ -115,6 +115,9 @@ public sealed class OutboxMessage
 /// <summary>A message was created, edited or deleted. <see cref="EventId"/> is stable across redeliveries.</summary>
 public sealed record MessageChanged(Guid EventId, string Type, HistoryEntryView Message) : IRealtimeEvent;
 
+/// <summary>A support reply sent as a translation (Phase 90): what the agent wrote, and the language it was translated into.</summary>
+public sealed record TranslatedReply(string Text, string Language);
+
 /// <summary>A message's reactions changed (Phase 16); carries the full new set.</summary>
 public sealed record ReactionChanged(Guid ConversationId, Guid MessageId, IReadOnlyList<ReactionView> Reactions) : IRealtimeEvent;
 
@@ -155,7 +158,8 @@ public sealed partial class MessagingService(
     public async Task<(HistoryEntryView Message, bool Created)> SendAsync(
         Guid userId, Guid conversationId, string? clientMessageId, string? body, Guid? replyToId, CancellationToken cancellationToken,
         IReadOnlyList<Guid>? attachmentIds = null, Guid? threadRootId = null, bool alsoInConversation = false, IReadOnlyList<Guid>? mentionUserIds = null,
-        Guid? forwardedFromUserId = null, IReadOnlyList<Drives.DocumentReference>? documents = null, IReadOnlyList<LinkedDocument>? copiedDocuments = null)
+        Guid? forwardedFromUserId = null, IReadOnlyList<Drives.DocumentReference>? documents = null, IReadOnlyList<LinkedDocument>? copiedDocuments = null,
+        TranslatedReply? translated = null)
     {
         var options = settings.Value;
         var linked = copiedDocuments;
@@ -220,6 +224,11 @@ public sealed partial class MessagingService(
                 if (linked is { Count: > 0 })
                 {
                     entry.LinkDocuments(linked);
+                }
+
+                if (translated is not null)
+                {
+                    entry.MarkTranslated(translated.Text, translated.Language, options.MaxLength);
                 }
 
                 mentions = await ResolveMentionsAsync(conversation, me, entry, mentionUserIds, cancellationToken).ConfigureAwait(false);

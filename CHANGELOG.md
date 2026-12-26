@@ -27,6 +27,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
+- **The switch "Always translate support messages" is gone (Phase 90).** It was saved in the browser. Agents use
+  **Translate this chat for me** in a case, or their organization has cases translated both ways.
 - **All members may translate in organizations with AI (Phase 89).** The permission `messages.translate` is only needed
   for personal chats now. Messages can be translated into 40 listed languages; API clients get `language_invalid` for
   others, and the reason `ai_not_allowed` instead of 403 when they ask whether a chat can be translated.
@@ -44,6 +46,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **Support cases in two languages (Phase 90).** Agents read cases in their own language. A reply is translated into the
+  customer's language and sent only after the agent has checked it. Customers see that an answer was translated; what the
+  agent wrote stays with the team. Off until an owner switches it on, after a quality check. See the
+  [Phase 90 record](docs/releases/phase-90-multilingual-support-cases.md).
 - **Read chats in your language (Phase 89).** Translate a single message or switch on a whole chat for yourself, in chats
   and threads, on the web and in the mobile app. The original is one click away with **Show original**. The language is
   a setting of your account. Mentions stay unchanged, like code and links

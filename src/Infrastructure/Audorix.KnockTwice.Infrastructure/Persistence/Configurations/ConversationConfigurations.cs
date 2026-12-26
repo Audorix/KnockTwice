@@ -28,6 +28,7 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
         builder.Property(c => c.Title).HasMaxLength(Conversation.TitleMaxLength);
         builder.Property(c => c.Description).HasMaxLength(Conversation.DescriptionMaxLength);
         builder.Property(c => c.DirectKey).HasMaxLength(120);
+        builder.Property(c => c.CustomerLanguage).HasMaxLength(Conversation.LanguageMaxLength);
         builder.Property(c => c.ReplyEmail).HasMaxLength(Conversation.ReplyEmailMaxLength);
 
         // Case numbers (Phase 56) are unique per organization; conversations without one (NULL) repeat.
@@ -277,6 +278,7 @@ internal sealed class DeletedMessageConfiguration : IEntityTypeConfiguration<Del
         builder.HasKey(d => d.EntryId);
         builder.Property(d => d.EntryId).ValueGeneratedNever();
         builder.Ignore(d => d.DeletedAtUtc);
+        builder.Property(d => d.TranslatedTo).HasMaxLength(Conversation.LanguageMaxLength);
         builder.Property(d => d.DocumentsJson).HasColumnName("documents");
         builder.Ignore(d => d.Documents);
         builder.HasIndex(d => d.DeletedTicks).HasDatabaseName("ix_deleted_messages_ticks");
@@ -437,6 +439,8 @@ internal sealed class ConversationEventConfiguration : IEntityTypeConfiguration<
         builder.Property(e => e.Kind).HasConversion<string>().HasMaxLength(32);
         builder.Property(e => e.Text).HasMaxLength(ConversationEvent.TextMaxLength);
         builder.Property(e => e.Body).HasMaxLength(20000);
+        builder.Property(e => e.OriginalBody).HasMaxLength(20000);
+        builder.Property(e => e.TranslatedTo).HasMaxLength(Conversation.LanguageMaxLength);
         builder.Property(e => e.ClientMessageId).HasMaxLength(ConversationEvent.ClientMessageIdMaxLength);
         builder.Property(e => e.Version).HasDefaultValue(1);
         builder.Property(e => e.ImportedFrom).HasMaxLength(ConversationEvent.ImportedFromMaxLength);

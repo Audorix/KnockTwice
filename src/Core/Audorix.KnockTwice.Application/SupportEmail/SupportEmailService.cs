@@ -217,9 +217,9 @@ public sealed partial class SupportEmailService(
         var author = (await conversations.DescribeAsync([entry], cancellationToken).ConfigureAwait(false))[0].Actor?.DisplayName;
         var reference = conversation.CaseNumber is { } number ? $"[#{number}] " : string.Empty;
         var topic = conversation.EmailSubject is { } subject ? (subject.StartsWith("Re:", StringComparison.OrdinalIgnoreCase) ? subject : "Re: " + subject) : widget.Title;
-        var footer = conversation.CaseNumber is { } n
-            ? $"\n\n--\nReply to this email to continue case #{n}."
-            : "\n\n--\nReply to this email to continue.";
+        var footer = (entry.TranslatedTo is null ? "\n\n--\n" : "\n\n--\nThis answer was translated. ") + (conversation.CaseNumber is { } n
+            ? $"Reply to this email to continue case #{n}."
+            : "Reply to this email to continue.");
         var body = entry.Body + footer;
         var threadIds = conversation.LastEmailMessageId is { } last ? new[] { last } : [];
         await sender.SendAsync(new EmailMessage(to, reference + topic, body, "<p>" + System.Net.WebUtility.HtmlEncode(entry.Body).Replace("\n", "<br>", StringComparison.Ordinal)

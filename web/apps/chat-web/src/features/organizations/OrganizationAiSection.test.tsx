@@ -86,6 +86,30 @@ describe('AI translation of an organization (Phase 88)', () => {
     expect(sent).toEqual({ source: 'shared', monthlyTokenLimit: 1000000 });
   });
 
+  it('translates support cases only after the owner has confirmed it (Phase 90)', async () => {
+    const sent: unknown[] = [];
+    mockFetch({
+      ...csrf,
+      [`GET ${url}`]: () => json(200, { ...claude, supportCases: false }),
+      [`PUT ${url}/support`]: (init) => {
+        const body = JSON.parse(String(init?.body)) as { enabled: boolean };
+        sent.push(body);
+        return json(200, { ...claude, supportCases: body.enabled });
+      },
+    });
+    const user = userEvent.setup();
+    render(<OrganizationAiSection organizationId="o1" />);
+    expect(await screen.findByText('Off: support cases are not translated automatically.')).toBeInTheDocument();
+    expect(screen.getByText(/^Check the quality first/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Translate support cases' }));
+    expect(sent).toHaveLength(0);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Translate support cases' }));
+    expect(await screen.findByText('On: support cases are translated both ways.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Stop translating support cases' }));
+    expect(await screen.findByText('Off: support cases are not translated automatically.')).toBeInTheDocument();
+    expect(sent).toEqual([{ enabled: true }, { enabled: false }]);
+  });
+
   it('shows administrators usage, the limit and failures without letting them change anything', async () => {
     mockFetch({
       [`GET ${url}`]: () =>

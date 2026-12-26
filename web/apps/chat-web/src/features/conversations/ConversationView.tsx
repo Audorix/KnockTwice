@@ -52,6 +52,7 @@ import { LinkedDocuments } from '../drives/LinkedDocuments';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
 import { useRealtime } from '../realtime/RealtimeContext';
+import { ReplyCheck, replyLanguage } from './supportReply';
 import { canTranslate, languageName, MessageText, TranslationBar, useTranslations, type Translations } from './translation';
 import * as api from './conversationsApi';
 import { describeEntry, GroupDetails, messageHref } from './conversationParts';
@@ -77,6 +78,8 @@ interface PendingMessage {
   failed: boolean;
   /** Phase 64: the server refused it; it is not sent again on its own. */
   permanent?: boolean;
+  /** Phase 90: what the agent wrote, when the body is its translation. */
+  original?: { text: string; language: string };
 }
 
 /** Keeps the newest version of each entry, in sequence order (events arrive at least once, possibly out of order). */
@@ -572,7 +575,10 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   };
 
   const [confirm, confirmDialog] = useConfirm();
-  const translations = useTranslations(conversationId, detail?.conversation.type === 'website', setError);
+  const translations = useTranslations(conversationId, entries, setError);
+  /** Phase 90: a support reply waits for the agent to check its translation. */
+  const [checking, setChecking] = useState<{ conversationId: string; text: string; language: string } | null>(null);
+  const translateInto = replyLanguage(translations);
   const act = async (action: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -633,6 +639,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
         attachmentIds: message.attachmentIds,
         mentionUserIds: message.mentionUserIds,
         ...(message.documents?.length ? { documents: message.documents.map(({ provider, driveId, itemId }) => ({ provider, driveId, itemId })) } : {}),
+        ...(message.original ? { originalBody: message.original.text, translatedTo: message.original.language } : {}),
       });
       setEntries((current) => upsert(current, saved));
       setPending((current) => current.filter((p) => p.clientMessageId !== message.clientMessageId));
@@ -669,6 +676,15 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
       return;
     }
 
+    if (body && translateInto) {
+      setChecking({ conversationId, text: body, language: translateInto });
+      return;
+    }
+
+    await post(body);
+  };
+
+  const post = async (body: string, original?: PendingMessage['original']) => {
     const ready = drafts.files.filter((f) => f.status === 'ready' && f.id);
     const message: PendingMessage = {
       clientMessageId: newClientId(),
@@ -679,7 +695,9 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
       documents,
       mentionUserIds: mention.mentionIds(body),
       failed: false,
+      ...(original ? { original } : {}),
     };
+    setChecking(null);
     setPending((current) => [...current, message]);
     setDraft('');
     mention.reset();
@@ -943,7 +961,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
             deletedCount={deletedMessages?.items.length ?? 0}
             onShowDeleted={() => setShowDeleted(true)}
             translated={translations.automatic}
-            onToggleTranslated={!isWebsite && (translations.available || translations.automatic) ? () => translations.setAutomatic(!translations.automatic) : undefined}
+            onToggleTranslated={!translations.support && (translations.available || translations.automatic) ? () => translations.setAutomatic(!translations.automatic) : undefined}
             onExport={canExport ? () => setShowExports(true) : undefined}
             isChannel={isChannel}
             onToggleArchived={isWebsite ? undefined : () => void setArchived(!c.personallyArchived)}
@@ -1004,7 +1022,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
           ))}
         </select>
       </div>
-      {view === 'messages' && <TranslationBar translations={translations} isWebsite={isWebsite} />}
+      {view === 'messages' && <TranslationBar translations={translations} />}
       {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
       {fileNotice && <FormAlert tone="info">{fileNotice}</FormAlert>}
       {notice && (
@@ -1211,7 +1229,21 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
         <label htmlFor="composer" className="visually-hidden">
           {t('messages.compose')}
         </label>
-        <div className="cx-composer-box">
+        {checking?.conversationId === conversationId && (
+          <ReplyCheck
+            conversationId={conversationId}
+            text={checking.text}
+            language={checking.language}
+            readIn={translations.language}
+            maxLength={maxLength}
+            onSend={(body, translated) => void post(body, translated ? { text: checking.text, language: checking.language } : undefined)}
+            onCancel={() => {
+              setChecking(null);
+              requestAnimationFrame(() => composer.current?.focus());
+            }}
+          />
+        )}
+        <div className="cx-composer-box" hidden={checking?.conversationId === conversationId}>
           <div className="cx-mention-anchor">
             {mention.menu}
             <textarea
@@ -1265,7 +1297,7 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 {t(editing ? 'messages.save' : 'messages.send')}
               </button>
               {/* A scheduled message has no documents: they are read at Microsoft when it is sent. */}
-              {!editing && documents.length === 0 && (
+              {!editing && !translateInto && documents.length === 0 && (
                 <TimeMenu
                   label={t('planning.sendLater')}
                   buttonClassName="btn btn-primary cx-send-more"

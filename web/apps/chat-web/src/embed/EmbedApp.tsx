@@ -549,6 +549,7 @@ export function EmbedApp({ widgetId, parentOrigin, language: initialLanguage, la
                   {m.deletedAtUtc ? <em className="chatx-deleted">{t('embed.deleted')}</em> : m.body ? <RichText className="chatx-text" text={m.body} /> : null}
                   {m.attachments?.map((a) => <AttachmentChip key={a.id} attachment={a} token={session?.token ?? ''} />)}
                 </div>
+                {m.translatedTo && !m.deletedAtUtc && <span className="chatx-time">{t('embed.translated')}</span>}
                 <time className="chatx-time" dateTime={m.createdAtUtc}>
                   {new Date(m.createdAtUtc).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' })}
                 </time>

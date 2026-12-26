@@ -355,6 +355,8 @@ export interface ConversationEntryResponse {
   createdAtUtc: string;
   /** Message text; null for other kinds and deleted messages. */
   body?: string | null;
+  /** Phase 90: a support reply that was translated into this language before it was sent. */
+  translatedTo?: string | null;
   replyTo?: ReplyPreview | null;
   clientMessageId?: string | null;
   /** Highest version wins (edits and deletion increase it). */
@@ -1255,6 +1257,8 @@ export interface AiCapabilityResponse {
   error: string | null;
   /** The current month first. */
   usage: { month: string; inputTokens: number; outputTokens: number; requests: number }[];
+  /** Phase 90: support cases are translated both ways. */
+  supportCases?: boolean;
 }
 
 export interface TranslationAvailability {
@@ -1263,6 +1267,8 @@ export interface TranslationAvailability {
   receiver: AiReceiver | null;
   /** Phase 89: this person has the conversation translated as they read it. */
   automatic?: boolean;
+  /** Phase 90: a support case of an organization that has cases translated both ways. */
+  support?: { customerLanguage: string | null } | null;
 }
 
 export interface TicketSystemResponse {
