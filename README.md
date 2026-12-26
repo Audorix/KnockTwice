@@ -22,6 +22,9 @@
 and React. One messaging engine serves personal chat, business communication and an embeddable
 website chat. Runs on **SQLite** or **PostgreSQL**, in English and Spanish.
 
+> **When Teams or Slack goes down, your company keeps talking.** Keep your usual chat and run Knock Twice
+> on your own server as a [standby](ROADMAP.md#standby-chat), or use it every day.
+
 The .NET code lives in the **Audorix.KnockTwice** namespaces and projects. Some public names still
 carry the original name ChatX, for compatibility with existing installations and embeds: the
 `ChatXWidget` JavaScript API, `X-ChatX-*` headers, `CHATX_*` variables and the `Audorix.ChatX.Api.dll`
