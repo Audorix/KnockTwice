@@ -23,6 +23,9 @@ page, not the order of the work; each section says what comes first.
 | **125-146** | [Mobile app](#mobile-app) | One app for every company's server, with notifications, and the features the app still lacks. |
 | **147-154** | [Renaming to Ruentis](#renaming-to-ruentis) | The new name and domains, without breaking existing installations. |
 | **155-158** | [Two-step sign-in](#two-step-sign-in) | Protect accounts with codes from an app, recovery codes and passkeys. |
+| **159-163** | [Encryption and security review](#encryption-and-security-review) | Protect stored secrets, files and backups, and have outside experts test the product. |
+| **164-167** | [Company accounts and compliance](#company-accounts-and-compliance) | Access that ends when someone leaves the company, personal data requests and legal hold. |
+| **168-171** | [Imports, bots and desktop app](#imports-bots-and-desktop-app-candidates) | Moving from Microsoft Teams, messages from other systems, and an app for Windows and Mac. Candidates, not scheduled yet. |
 | | [Branding removal](#branding-removal) | A paid key that hides the copyright notice the license requires. |
 
 ## Release 1: Company setup and access
@@ -446,8 +449,9 @@ What the Android and iOS app needs next, after the first version built in
 [Release 3](#release-3-mobile-and-shared-media) (Phases 63-75). This work runs alongside Release 5 and
 does not wait for the peer-to-peer phases.
 
-- **Before the public store release:** Phases 125-126 and 130-135, and 147 and 151 of the
-  [new name](#renaming-to-ruentis)
+- **Before the public store release:** Phases 125-126 and 130-135, 147 and 151 of the
+  [new name](#renaming-to-ruentis), and 159 and 163 of the
+  [security work](#encryption-and-security-review)
 - **After that:** Phases 127-129 and 136-146
 
 ### One mobile app for every server
@@ -566,6 +570,60 @@ the weakest option.
 **Before release:** Check that a stolen password alone does not open an account by any route, including
 password reset and the API; that recovery codes work once; and that the last administrator can get back
 in without editing the database by hand.
+
+## Encryption and security review
+
+Connections are encrypted when a server is set up with HTTPS, but stored messages and files are
+readable to anyone who gets the database, the disk or a backup, unless the disk or storage service
+encrypts them. Saved secrets, such as those for SSO, company drives, webhooks and AI, are encrypted,
+but the keys that unlock them are kept in the same database.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 159 | Keys kept apart from the data: the keys that unlock saved secrets are themselves protected by a certificate or key kept outside the database; existing installations move over without losing sign-ins or secrets, with a guide for changing the key, for several servers and for recovery | Planned |
+| 160 | Encrypted backups: a documented way to encrypt database, file and settings backups, the outside key backed up separately, and the check of a restored copy works with both | Planned |
+| 161 | Encrypted files: files on the server's own disk are encrypted by Knock Twice, existing ones in the background; with S3 and Azure, the storage service's encryption is used and checked | Planned |
+| 162 | Database and connections: a guide to disk encryption for PostgreSQL and SQLite, certificate checks on the database connection, browsers told to use only HTTPS, and a page in Administration that shows what is protected and what is not | Planned |
+| 163 | Outside security test: independent testers examine the server, web app, website chat and mobile app; serious findings are fixed before a summary is published | Planned |
+
+**Order.** Phase 159 comes first. Phases 159 and 163 should be done before the public store release.
+Backups made before Phase 159 still contain the unprotected keys, so its guide must say when to replace
+saved secrets and delete old backups.
+
+**End-to-end encryption.** It is not planned for ordinary conversations: if the server cannot read
+messages, search, translation, AI, support, exports and moderation stop working. It is meant for direct
+private chats, after the review in Phase 116. Encrypting only the message text in the database is not
+planned either: it would break search and not help if the running server is broken into.
+
+**Before release:** Check that a copy of the database alone does not reveal a saved secret; that a
+restored backup works with the outside key and fails with a clear message without it; and that an upgrade
+keeps every sign-in and secret.
+
+## Company accounts and compliance
+
+What larger companies ask for before they allow a messaging product.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 164 | Automatic account management (SCIM): the company's directory, such as Microsoft Entra ID or Okta, creates and updates members, and removes their access and ends their sign-ins when they leave | Planned |
+| 165 | Directory groups: membership of a group in the directory gives the matching group, role and workspaces, with a preview before the first run and an audit entry for each change | Planned |
+| 166 | Personal data requests: give a person a copy of their data, and one guided place to answer and record requests to see or delete it | Candidate |
+| 167 | Legal hold: keep the messages and files of chosen people or conversations while a legal case needs them, even when they are deleted or their retention ends; who may set and see a hold, and an audit record | Candidate |
+
+Phase 164 comes first. Phases 166 and 167 need legal advice before they are built, because deleting on
+request and keeping for a legal case can conflict.
+
+## Imports, bots and desktop app (candidates)
+
+Slack exports can already be imported (Phase 80), and other systems can read support cases and receive
+events (Phase 85). These would extend both.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 168 | Import from Microsoft Teams, with the same dry run, report and safe retries as the Slack import; first find out what Microsoft lets a company export | Candidate |
+| 169 | Incoming messages: a secret web address per channel, so that another system can post there without programming; limits, a clear sender name, and a way to replace or remove the address | Candidate |
+| 170 | Bots: an account marked as a bot that is added to chosen conversations, reads and answers only there, and is approved by an administrator | Candidate |
+| 171 | Desktop app for Windows and Mac: start with the computer, notifications and an unread count, several servers, and automatic updates. The installable web app covers much of this today | Candidate |
 
 ## Branding removal
 

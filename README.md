@@ -51,6 +51,9 @@ Also planned, alongside the releases or after them:
 | **125-146** | [Mobile app](ROADMAP.md#mobile-app) | One app for every company's server, with notifications, and the features the app still lacks. |
 | **147-154** | [Renaming to Ruentis](ROADMAP.md#renaming-to-ruentis) | The new name and domains, without breaking existing installations. |
 | **155-158** | [Two-step sign-in](ROADMAP.md#two-step-sign-in) | Protect accounts with codes from an app, recovery codes and passkeys. |
+| **159-163** | [Encryption and security review](ROADMAP.md#encryption-and-security-review) | Protect stored secrets, files and backups, and have outside experts test the product. |
+| **164-167** | [Company accounts and compliance](ROADMAP.md#company-accounts-and-compliance) | Access that ends when someone leaves the company, personal data requests and legal hold. |
+| **168-171** | [Imports, bots and desktop app](ROADMAP.md#imports-bots-and-desktop-app-candidates) | Moving from Microsoft Teams, messages from other systems, and an app for Windows and Mac. Candidates, not scheduled yet. |
 | | [Branding removal](ROADMAP.md#branding-removal) | A paid key that hides the copyright notice the license requires. |
 
 Have a use case or a gap to report? [Open an issue](https://github.com/Audorix/KnockTwice/issues).
