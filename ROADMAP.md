@@ -15,6 +15,9 @@ Knock Twice by Audorix is a self-hosted messaging platform for team conversation
 Alongside the releases: [Branding removal](#branding-removal), the paid key that hides the
 copyright notice the license requires.
 
+After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), a
+candidate that is not scheduled yet.
+
 ## Release 1: Company setup and access
 
 Make Knock Twice easier to set up and give teams the tools to write clear business messages and share technical details.
@@ -324,6 +327,43 @@ Give organizations AI tools for multilingual conversations, meeting follow-up, c
 
 **Release gate:** Check that translations preserve the original, transcripts and summaries inherit source access and retention rules, and source removal is reflected in derived results. Temporary private chats stay outside all AI processing. Verify that disabling a capability stops new or queued dispatches, credentials stay out of clients and logs, and provider failures leave core chat and support usable. Review translation and transcript quality, citation accuracy, draft acceptance, and cost before expanding each pilot. Verify that department assistants cannot read across organizations or share restricted records with unauthorized channel members.
 
+## Peer-to-peer communication (candidate)
+
+Let two people exchange messages, files, voice, and video directly between their devices, without the
+content passing through the Knock Twice server in readable form. This is a candidate for after
+Release 5: it has no phase numbers or dates, and nothing is built.
+
+Today every message goes through the server. Temporary private chats are never saved, but the server
+still holds their text in memory while they last.
+
+- **Direct private chats.** Offer a direct mode for temporary private chats over an encrypted WebRTC
+  connection. The server introduces the two devices and checks that they may talk, but does not
+  receive the messages. Let people compare a short security code, because the server that introduces
+  them could otherwise impersonate one side.
+- **Direct file transfer.** Send large files device to device with progress and resume, without using
+  the installation's storage. Both people must stay online until the transfer finishes.
+- **Audio calls.** Start calling with one-to-one audio, on the web and in the mobile app, from a
+  direct conversation or a contact. Include ringing on every signed-in device, accept and decline,
+  mute, a choice of microphone and speaker, call duration, and reconnecting after a short network
+  drop. Respect blocks and quiet hours. List missed and finished calls in the conversation. The audio
+  itself is never recorded.
+- **Video calls and screen sharing.** Add them to one-to-one calls once audio calls are reliable.
+  Group calls, audio or video, need a media server and are a separate decision.
+- **Connections behind firewalls.** Many networks block direct connections. Document a self-hosted
+  TURN relay that forwards only encrypted traffic, and show whether a connection is direct or relayed.
+- **Privacy and control.** A direct connection reveals each person's network address to the other, so
+  offer a relay-only setting. Let organizations switch each capability off. Direct content cannot be
+  searched, retained, exported, scanned for malware, or recovered by the server, and administrators
+  must see that before they allow it.
+
+Ordinary conversations, channels, and support cases stay on the server, because history, several
+devices, offline delivery, search, and permissions depend on it.
+
+**Before scheduling:** Run a small trial of direct private chats between the web app and the mobile
+app, then of audio calls. Measure how often connections succeed directly, through a relay, or not at
+all, and check call quality and ringing on a locked phone. Have the security design reviewed before
+calling anything end-to-end encrypted.
+
 ## Branding removal
 
 Since 2026-12-01 the license requires every deployment to show "Copyright 2026 KnockTwice by
@@ -343,7 +383,7 @@ modelled on nopCommerce's copyright removal key.
 
 Temporary private chats stay outside persistent search, media indexing, offline storage, archive, recovery, export, and AI processing. Organization and conversation permissions apply to messages, attachments, search, integrations, and background jobs. Temporary private chat files stay out of persistent storage providers and company drives.
 
-Native mobile apps, live calls, screen sharing, federation, and unattended AI actions are candidates for later releases.
+Native mobile apps, federation, and unattended AI actions are candidates for later releases. So are audio calls, video calls, and screen sharing, described under [Peer-to-peer communication](#peer-to-peer-communication-candidate).
 
 ## Storage integration references
 
