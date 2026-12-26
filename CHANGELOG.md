@@ -27,6 +27,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Changed
 
+- **AI translation is off for organizations until an owner switches it on (Phase 88).** It stops after the upgrade in
+  channels, organization groups and support cases. Personal chats go on as before. To let organizations use the
+  installation's provider, switch on `AI:OfferToOrganizations`. The error codes `translation_provider_…` and
+  `translation_response_invalid` are replaced by `ai_…` codes ([record](docs/releases/phase-88-ai-providers.md)).
 - **Deleted messages are erased after 30 days instead of at once (Phase 78).** They are hidden from
   everyone immediately, but their text and files stay stored for the restore window and count towards
   the storage quota. Set `Retention:DeletedMessageDays` to 0 to erase at once as before.
@@ -37,6 +41,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions f
 
 ### Added
 
+- **AI providers per organization (Phase 88).** Owners decide whether messages may be translated with AI, and by whom:
+  Claude, another service with an OpenAI-compatible interface, or the installation's provider if it is offered. The
+  settings show who receives the text, usage, and a monthly limit with emails at 80% and 100%. Code and links are not
+  sent and stay unchanged. Not yet tried with real provider accounts ([record](docs/releases/phase-88-ai-providers.md)).
 - **Backup status and restore checks (Phase 87).** A backup script reports its result with `report-backup`; the
   administration shows the last good backup, and administrators get one email when backups fail or stop
   (`Backup:MaxAge`, 2 days by default). `verify-restore` checks a restored copy without changing it: the database, who

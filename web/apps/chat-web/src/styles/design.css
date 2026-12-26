@@ -10348,3 +10348,8 @@ button.cx-person:hover .cx-person-name {
   font-weight: 600;
 }
 
+
+/* Phase 88: monthly AI usage. */
+.cx-ai-usage {
+  --bs-table-bg: transparent;
+}

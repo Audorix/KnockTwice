@@ -21,6 +21,7 @@
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="Azure.Storage.Blobs" />
+    <PackageReference Include="Anthropic" />
   </ItemGroup>
 
   <ItemGroup>

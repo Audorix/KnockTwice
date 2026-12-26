@@ -657,7 +657,17 @@
     "ticket_secret_required": "Escribe el secreto de cliente.",
     "ticket_subject_invalid": "Escribe un asunto de 150 caracteres como máximo.",
     "ticket_summary_invalid": "Escribe un resumen de 10 000 caracteres como máximo.",
-    "ticket_reference_invalid": "Escribe el número o la dirección de un ticket de tu cuenta de Zendesk."
+    "ticket_reference_invalid": "Escribe el número o la dirección de un ticket de tu cuenta de Zendesk.",
+    "ai_off": "La traducción con IA está desactivada en esta organización.",
+    "ai_not_configured": "No hay ningún proveedor de IA configurado para traducir.",
+    "ai_not_offered": "El proveedor de esta instalación no se ofrece a las organizaciones.",
+    "ai_limit_reached": "La traducción está en pausa: se ha alcanzado el límite de este mes.",
+    "ai_provider_unavailable": "El proveedor de IA no respondió. Compruebe la dirección o inténtelo más tarde.",
+    "ai_request_rejected": "El proveedor de IA rechazó la solicitud. Compruebe la dirección y el modelo.",
+    "ai_key_rejected": "El proveedor de IA no aceptó la clave de API.",
+    "ai_rate_limited": "El proveedor de IA recibe demasiadas solicitudes. Inténtelo más tarde.",
+    "ai_response_invalid": "No se pudo usar la respuesta del proveedor de IA.",
+    "ai_declined": "El proveedor de IA no quiso traducir este texto."
   },
   "fieldErrors": {
     "invalid": "Este valor no es válido.",
@@ -687,7 +697,15 @@
     "confirmation_mismatch": "No coincide. Escríbalo exactamente como se muestra.",
     "date_range_invalid": "La fecha de inicio es posterior a la fecha final.",
     "cursor_invalid": "Vuelva a iniciar la búsqueda.",
-    "email_notifications_invalid": "Elija una de las opciones ofrecidas."
+    "email_notifications_invalid": "Elija una de las opciones ofrecidas.",
+    "ai_provider_invalid": "Elija uno de los servicios ofrecidos.",
+    "ai_endpoint_invalid": "Introduzca una dirección pública que empiece por https://, sin nombre de usuario ni parámetros.",
+    "ai_model_required": "Introduzca el nombre de un modelo.",
+    "ai_key_required": "Introduzca la clave de API.",
+    "ai_limit_invalid": "Introduzca un límite de al menos 1000 tokens.",
+    "ai_not_offered": "El proveedor de esta instalación no se ofrece a las organizaciones.",
+    "translation_text_required": "No hay texto que traducir.",
+    "translation_text_too_long": "Este mensaje es demasiado largo para traducirlo."
   },
   "contacts": {
     "title": "Contactos",
@@ -1204,13 +1222,13 @@
     "translate": "Traducir mensaje",
     "translateAgain": "Traducir de nuevo",
     "translationLanguage": "Idioma de traducción",
-    "translationDisclosure": "Al traducir, este mensaje se envía al proveedor de IA configurado. El mensaje original no cambia.",
+    "translationDisclosure": "Al traducir, este mensaje se envía a {{receiver}}. El original no cambia.",
     "autoTranslateSupport": "Traducir siempre los mensajes de soporte",
-    "autoTranslateSupportHint": "Los mensajes entrantes visibles y nuevos se traducen al idioma seleccionado. El texto se envía al proveedor de IA configurado.",
+    "autoTranslateSupportHint": "Los mensajes entrantes visibles y nuevos se traducen al idioma que elija. Su texto se envía a {{receiver}}.",
     "translatedTo": "Traducido al {{language}}",
     "showOriginal": "Mostrar mensaje original",
     "translating": "Traduciendo…",
-    "translationFailed": "Traducción no disponible. Inténtelo de nuevo más tarde.",
+    "translationFailed": "No se tradujo.",
     "edit": "Editar",
     "delete": "Eliminar",
     "deleted": "Este mensaje se eliminó.",
@@ -2889,6 +2907,50 @@
       "remove": "Quitar conexión",
       "removeTitle": "¿Quitar la conexión con Zendesk?",
       "removeText": "Ya no se podrán crear ni vincular tickets, y su estado dejará de actualizarse. Los vínculos existentes se conservan."
+    }
+  },
+  "ai": {
+    "title": "Traducción con IA",
+    "hint": "Traduce mensajes de esta organización para las personas que tienen permiso para traducir. Está desactivada hasta que un propietario la active. Los chats privados temporales no se envían nunca.",
+    "isOff": "Desactivada: no se envían mensajes a ningún proveedor de IA.",
+    "isOn": "Activada: el texto de los mensajes traducidos se envía a {{receiver}}.",
+    "isStopped": "En pausa: se ha alcanzado el límite de este mes.",
+    "cannot": "No disponible en este momento.",
+    "problem": "La última solicitud falló: {{reason}}",
+    "used": "Este mes: {{used}} tokens",
+    "usedOf": "Este mes: {{used}} de {{limit}} tokens",
+    "month": "Mes (UTC)",
+    "sent": "Enviados",
+    "received": "Recibidos",
+    "requests": "Solicitudes",
+    "ownersOnly": "Solo los propietarios de la organización pueden cambiar esto.",
+    "source": "Proveedor",
+    "shared": "Usar el proveedor de esta instalación ({{receiver}})",
+    "sharedGone": "El proveedor de esta instalación ya no se ofrece",
+    "own": "Usar un proveedor propio",
+    "provider": "Servicio",
+    "kinds": {
+      "claude": "Claude (Anthropic)",
+      "compatible": "Otro servicio con interfaz compatible con OpenAI"
+    },
+    "endpoint": "Dirección (URL base de la API)",
+    "endpointOptional": "Dirección (solo si usa una pasarela propia)",
+    "model": "Modelo",
+    "key": "Clave de API",
+    "replaceKey": "Nueva clave de API (déjela vacía para conservar la guardada)",
+    "keyHint": "La clave se guarda cifrada y no se vuelve a mostrar. Solo se usa en esta dirección.",
+    "limit": "Tokens al mes",
+    "limitHint": "Texto enviado y recibido en conjunto. Al llegar al límite, la traducción se detiene hasta el mes siguiente. Los propietarios reciben un correo al 80 % y al 100 %.",
+    "on": "Activar",
+    "save": "Guardar",
+    "off": "Desactivar",
+    "testHint": "Antes de guardar se traduce una palabra para comprobar la conexión.",
+    "saved": "Guardado. Ya se puede traducir.",
+    "offTitle": "¿Desactivar la traducción con IA?",
+    "offText": "No se envían más mensajes y se elimina la clave guardada. Las traducciones hechas se conservan, pero no se muestran mientras esté desactivada.",
+    "receiver": {
+      "local": "un servidor de IA en la red de esta instalación",
+      "claude": "Claude de Anthropic ({{host}})"
     }
   }
 }

@@ -156,7 +156,7 @@ export interface ProviderGroup {
 export interface AiTranslationProviderProfile {
   id: string;
   name: string;
-  provider: 'OpenAICompatible' | 'Ollama' | string;
+  provider: 'OpenAICompatible' | 'Ollama' | 'Anthropic' | string;
   endpoint: string;
   model: string;
   hasApiKey: boolean;
@@ -168,7 +168,7 @@ export interface AiTranslationProviderProfile {
 
 export interface AiTranslationProviderProfileRequest {
   name: string;
-  provider: 'OpenAICompatible' | 'Ollama';
+  provider: 'OpenAICompatible' | 'Ollama' | 'Anthropic';
   endpoint: string;
   model: string;
   apiKey: string;

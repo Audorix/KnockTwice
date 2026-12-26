@@ -132,6 +132,10 @@ administrators connect Zendesk at `/api/v1/organizations/{id}/ticket-system`. Se
 `GET /api/v1/admin/recovery` returns the reported backups and the last restore check (Phase 87). Reports are made with
 operator commands only. See the [Phase 87 record](../releases/phase-87-recovery-tools.md).
 
+Owners choose an organization's AI provider for translation at `/api/v1/organizations/{id}/ai/translation` (Phase 88).
+`GET /api/v1/conversations/{id}/translation` says whether messages can be translated and who receives their text. See the
+[Phase 88 record](../releases/phase-88-ai-providers.md).
+
 Whoever linked a document can save a copy of it as a file of the same message with
 `POST /api/v1/conversations/{id}/messages/{messageId}/documents/{index}/copy` (Phase 84). The answer can take as long as
 an upload. `documents[].copied` is then `true`.
@@ -386,7 +390,7 @@ inbox; responders see the conversations they take part in.
 - Users granted `messages.translate` through the installation group-to-role access model may request
   `POST /api/v1/conversations/{conversationId}/messages/{messageId}/translate` with
   `{ targetLanguage: "en" }`. The response is `{ translation, targetLanguage }`; the original message
-  is not changed or stored as a translation. The caller must already be able to read the message.
+  is not changed. The translation is saved until the message is edited or deleted. The caller must already be able to read the message.
 - The web client also offers authorized support agents an opt-in browser preference that requests
   translations for support messages as they become visible. It uses the same endpoint and permission
   check; translation remains off by default.

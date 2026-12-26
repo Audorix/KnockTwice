@@ -14,6 +14,7 @@ import type {
   PinnedMessageResponse,
   SharedFileResponse,
   UserSummary,
+  TranslationAvailability,
 } from '../../shared/api/contracts';
 import { mentionCandidates, useMentionAutocomplete } from './mentions';
 import { ExportDialog } from './ExportDialog';
@@ -51,6 +52,7 @@ import { getStatus as getDriveStatus } from '../drives/drivesApi';
 import { LinkedDocuments } from '../drives/LinkedDocuments';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../auth/errors';
+import { receiverName } from '../organizations/aiApi';
 import { useRealtime } from '../realtime/RealtimeContext';
 import * as api from './conversationsApi';
 import { describeEntry, GroupDetails, messageHref } from './conversationParts';
@@ -144,7 +146,18 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
   const [showPins, setShowPins] = useState(false);
   // Redesign 2026-11: Messages / Shared files, and where "new messages" began when this was opened.
   const [view, setView] = useState<'messages' | 'files'>('messages');
-  const canUseTranslation = Boolean(user?.permissions.includes('messages.translate'));
+  // Phase 88: the organization decides whether text may go to an AI provider, and to which.
+  const mayTranslate = Boolean(user?.permissions.includes('messages.translate'));
+  const [translationSetup, setTranslationSetup] = useState<{ conversationId: string; value: TranslationAvailability } | null>(null);
+  const checkTranslation = useCallback(async () => {
+    if (!mayTranslate) return;
+    const value = await api.getTranslationAvailability(conversationId).catch(() => null);
+    setTranslationSetup(value && { conversationId, value });
+  }, [conversationId, mayTranslate]);
+  useEffect(() => void checkTranslation(), [checkTranslation]);
+  const translationState = mayTranslate && translationSetup?.conversationId === conversationId ? translationSetup.value : null;
+  const canUseTranslation = translationState?.available === true;
+  const translationReceiver = translationState?.receiver ? receiverName(translationState.receiver, t) : '';
   const [translationTarget, setTranslationTarget] = useState(() => {
     try { return localStorage.getItem('chatx.translation.targetLanguage') ?? 'en'; } catch { return 'en'; }
   });
@@ -1057,12 +1070,13 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                     try { localStorage.setItem('chatx.translation.autoSupport', String(enabled)); } catch { /* preference remains available for support */ }
                   }}
                 />
-                <span><strong>{t('messages.autoTranslateSupport')}</strong><small>{t('messages.autoTranslateSupportHint')}</small></span>
+                <span><strong>{t('messages.autoTranslateSupport')}</strong><small>{t('messages.autoTranslateSupportHint', { receiver: translationReceiver })}</small></span>
               </label>
             )}
           </div>
         )}
       </div>
+      {translationState?.reason === 'ai_limit_reached' && view === 'messages' && <p className="cx-meta">{t('errors.ai_limit_reached')}</p>}
       {error !== null && <FormAlert tone="danger">{errorMessage(error, t)}</FormAlert>}
       {fileNotice && <FormAlert tone="info">{fileNotice}</FormAlert>}
       {notice && (
@@ -1130,6 +1144,8 @@ export function ConversationView({ conversationId, onChanged, onArchived }: {
                 canTranslate={!entry.deletedAtUtc && entry.actor?.id !== me && canUseTranslation}
                 autoTranslate={isWebsite && autoTranslateSupport && canUseTranslation && entry.actor?.id !== me && !entry.deletedAtUtc}
                 translationTarget={translationTarget}
+                translationReceiver={translationReceiver}
+                onTranslationFailed={checkTranslation}
                 language={i18n.language}
                 me={me}
                 names={names}
@@ -1526,6 +1542,8 @@ function MessageItem({
   canTranslate,
   autoTranslate,
   translationTarget,
+  translationReceiver,
+  onTranslationFailed,
   language,
   me,
   names,
@@ -1557,6 +1575,9 @@ function MessageItem({
   canTranslate: boolean;
   autoTranslate: boolean;
   translationTarget: string;
+  translationReceiver: string;
+  /** The reason may concern every message: look again whether translating is possible. */
+  onTranslationFailed: () => void;
   language: string;
   me: string;
   names: Map<string, string>;
@@ -1571,7 +1592,7 @@ function MessageItem({
   const { t } = useTranslation();
   const [translation, setTranslation] = useState<{ language: string; text: string; sourceBody: string } | null>(null);
   const [translationBusy, setTranslationBusy] = useState(false);
-  const [translationError, setTranslationError] = useState(false);
+  const [translationError, setTranslationError] = useState<unknown>(null);
   const automaticRequest = useRef<string | null>(null);
   const desiredAutomaticRequest = useRef<string | null>(null);
   const automaticEnabled = useRef(autoTranslate);
@@ -1587,16 +1608,17 @@ function MessageItem({
   }, [autoTranslate]);
   const translate = useCallback(async () => {
     setTranslationBusy(true);
-    setTranslationError(false);
+    setTranslationError(null);
     try {
       const result = await api.translateMessage(conversationId, entry.id, translationTarget);
       setTranslation({ language: result.targetLanguage, text: result.translation, sourceBody: entry.body ?? '' });
-    } catch {
-      setTranslationError(true);
+    } catch (reason) {
+      setTranslationError(reason);
+      onTranslationFailed();
     } finally {
       setTranslationBusy(false);
     }
-  }, [conversationId, entry.body, entry.id, translationTarget]);
+  }, [conversationId, entry.body, entry.id, onTranslationFailed, translationTarget]);
   useEffect(() => {
     if (!autoTranslate) {
       setAutoVisible(false);
@@ -1631,7 +1653,7 @@ function MessageItem({
     if (automaticRequest.current === requestKey || (translation?.language === translationTarget && translation.sourceBody === entry.body)) return;
     automaticRequest.current = requestKey;
     desiredAutomaticRequest.current = requestKey;
-    setTranslationError(false);
+    setTranslationError(null);
     queueAutomaticTranslation(() => desiredAutomaticRequest.current === requestKey && automaticEnabled.current ? translate() : Promise.resolve());
   }, [autoTranslate, autoVisible, canTranslate, entry.body, entry.deletedAtUtc, entry.editedAtUtc, entry.id, translate, translation, translationTarget]);
   const visibleTranslation = translation?.language === translationTarget && translation.sourceBody === (entry.body ?? '') ? translation.text : null;
@@ -1717,9 +1739,9 @@ function MessageItem({
       )}
       {canTranslate && (
         <div className="cx-message-translation-controls">
-          <span className="cx-meta">{t('messages.translationDisclosure')}</span>
+          <span className="cx-meta">{t('messages.translationDisclosure', { receiver: translationReceiver })}</span>
           {translationBusy && <span className="cx-meta">{t('messages.translating')}</span>}
-          {translationError && <span className="cx-meta text-danger">{t('messages.translationFailed')}</span>}
+          {translationError !== null && <span className="cx-meta text-danger">{t('messages.translationFailed')} {errorMessage(translationError, t)}</span>}
         </div>
       )}
     </li>

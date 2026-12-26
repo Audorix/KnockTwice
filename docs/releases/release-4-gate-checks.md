@@ -20,9 +20,7 @@ were simulated ([open checks](#not-covered)).
 ## Automated tests (same code)
 
 - Unit tests: 472 passed. Architecture tests: 20 passed. Web type-check passed, and the web tests: 212 passed.
-- Integration tests on SQLite and PostgreSQL 18: the full run was still going when this was recorded, with 209 passed
-  and none failed. That includes the guest, import and export checks above. `RecoveryTests` passed in a run of their own.
-  The webhook checks (`ServiceIntegrationTests`) last passed in the full run for Phase 86 on the same day (330 passed).
+- Integration tests on SQLite and PostgreSQL 18: 336 passed, 0 failed. That includes all checks above.
 - Restore drill: 12 checks passed on each database.
 
 ## Worth knowing

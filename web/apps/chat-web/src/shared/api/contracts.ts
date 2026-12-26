@@ -1228,6 +1228,39 @@ export interface SupportNoteResponse {
 /** Phase 86: what administrators may allow to be sent with a ticket. */
 export type TicketField = 'priority' | 'tags' | 'customerName' | 'customerEmail';
 
+/** Who receives text for AI (Phase 88). */
+export interface AiReceiver {
+  provider: 'OpenAICompatible' | 'Ollama' | 'Anthropic';
+  /** Null inside the installation's own network. */
+  host: string | null;
+  local: boolean;
+  /** The installation's provider. */
+  shared: boolean;
+}
+
+export interface AiCapabilityResponse {
+  capability: 'translation';
+  source: 'off' | 'own' | 'shared';
+  canChange: boolean;
+  provider: 'OpenAICompatible' | 'Anthropic' | null;
+  endpoint: string | null;
+  model: string | null;
+  hasKey: boolean;
+  monthlyTokenLimit: number | null;
+  receiver: AiReceiver | null;
+  /** The installation's provider, when organizations may use it. */
+  offered: AiReceiver | null;
+  error: string | null;
+  /** The current month first. */
+  usage: { month: string; inputTokens: number; outputTokens: number; requests: number }[];
+}
+
+export interface TranslationAvailability {
+  available: boolean;
+  reason: string | null;
+  receiver: AiReceiver | null;
+}
+
 export interface TicketSystemResponse {
   provider: 'zendesk';
   /** The Zendesk subdomain; null when there is no connection. */

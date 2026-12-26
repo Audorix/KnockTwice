@@ -18,6 +18,7 @@ import type {
   SavedPageResponse,
   SharedFilesResponse,
   ReactionResponse,
+  TranslationAvailability,
   ThreadResponse,
 } from '../../shared/api/contracts';
 import { apiUrl, getJson, sendJson } from '../../shared/api/httpClient';
@@ -194,6 +195,11 @@ export async function sendMessage(
 }
 
 const messageUrl = (conversationId: string, messageId: string) => `${base(conversationId)}/messages/${encodeURIComponent(messageId)}`;
+
+/** Phase 88: whether messages here can be translated, and who would receive their text. */
+export async function getTranslationAvailability(conversationId: string): Promise<TranslationAvailability> {
+  return (await getJson<TranslationAvailability>(`${base(conversationId)}/translation`)).body!;
+}
 
 export async function translateMessage(conversationId: string, messageId: string, targetLanguage: string): Promise<{ translation: string; targetLanguage: string }> {
   return (await sendJson<{ translation: string; targetLanguage: string }>('POST', `${messageUrl(conversationId, messageId)}/translate`, { targetLanguage }))!;

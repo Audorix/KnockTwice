@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<Integrations.WebhookDispatcher>();
         services.AddScoped<Tickets.TicketService>();
         services.AddScoped<Recovery.RecoveryService>();
+        services.AddScoped<Ai.AiService>();
         services.AddScoped<Translation.MessageTranslationService>();
         services.AddSingleton<PrivateChats.PrivateChatRegistry>();
         services.AddScoped<PrivateChats.PrivateChatService>();

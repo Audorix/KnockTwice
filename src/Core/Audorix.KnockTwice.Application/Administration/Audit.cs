@@ -105,6 +105,8 @@ public static class AuditActions
     public const string WebhookReplayed = "organization.webhook_replayed";
     public const string TicketSystemSet = "organization.ticket_system_set";
     public const string TicketSystemRemoved = "organization.ticket_system_removed";
+    public const string AiSet = "organization.ai_set";
+    public const string AiSwitchedOff = "organization.ai_switched_off";
     public const string TicketCreated = "organization.ticket_created";
     public const string TicketLinked = "organization.ticket_linked";
     public const string TicketUnlinked = "organization.ticket_unlinked";

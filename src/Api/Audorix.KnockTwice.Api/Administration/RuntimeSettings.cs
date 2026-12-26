@@ -154,6 +154,7 @@ internal static class RuntimeSettingsCatalog
         new("Attachments:Enabled", "features", SettingKind.Boolean),
         new("Widgets:Enabled", "features", SettingKind.Boolean),
         new("Search:Enabled", "features", SettingKind.Boolean),
+        new("AI:OfferToOrganizations", "features", SettingKind.Boolean),
         new("Notifications:EmailEnabled", "features", SettingKind.Boolean),
         new("Notifications:PushEnabled", "features", SettingKind.Boolean),
         new("Notifications:EmailDelay", "limits", SettingKind.Duration, 0, (long)TimeSpan.FromDays(1).TotalSeconds),
@@ -260,6 +261,7 @@ internal static class RuntimeSettingDefaults
     {
         "Identity:RegistrationMode" => RegistrationModes.Open,
         "Organizations:AllowCreation" or "Discovery:AllowEmailLookup" or "Discovery:AllowOrganizationDirectory" or "PrivateChats:Enabled" or "Attachments:Enabled" or "Widgets:Enabled" or "Search:Enabled" or "Notifications:EmailEnabled" or "Notifications:PushEnabled" => true,
+        "AI:OfferToOrganizations" => new Application.Ai.AiSettings().OfferToOrganizations,
         "Notifications:EmailDelay" => (long)new Application.Notifications.NotificationSettings().EmailDelay.TotalSeconds,
         "Notifications:EmailInterval" => (long)new Application.Notifications.NotificationSettings().EmailInterval.TotalSeconds,
         "Attachments:MaxFileSize" => new AttachmentSettings().MaxFileSize,

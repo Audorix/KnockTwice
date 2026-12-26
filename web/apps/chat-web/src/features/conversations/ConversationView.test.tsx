@@ -108,6 +108,50 @@ describe('ConversationView', () => {
     expect(historyLoads).toBe(loadsBefore);
   });
 
+  it('offers translation only where the organization allows it, and says who receives the text (Phase 88)', async () => {
+    let availability: unknown = { available: false, reason: 'ai_off', receiver: null };
+    let translate = () => json(200, { translation: 'Hola Ana', targetLanguage: 'en' });
+    const show = () => {
+      mockFetch({
+        'GET /api/v1/auth/config': () => json(200, authConfig),
+        'GET /api/v1/users/me': () => json(200, { ...me, permissions: ['messages.translate'] }),
+        'GET /api/v1/auth/csrf': () => json(200, { token: 't', headerName: 'X-CSRF-TOKEN' }),
+        'GET /api/v1/conversations/c1': () => json(200, detail(2, 2)),
+        'GET /api/v1/conversations/c1/history': () => json(200, history),
+        'GET /api/v1/conversations/c1/translation': () => json(200, availability),
+        'POST /api/v1/conversations/c1/messages/m1/translate': () => translate(),
+        'GET /api/v1/changes/cursor': () => json(200, { cursor: 'cur-1' }),
+      });
+      return render(
+        <AuthProvider>
+          <RealtimeProvider factory={() => new FakeHub().asHub()}>
+            <ConversationView conversationId="c1" onChanged={() => undefined} />
+          </RealtimeProvider>
+        </AuthProvider>,
+      );
+    };
+    const first = show();
+    expect(await screen.findByText(/How are you\?/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Translate message' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Translation language')).not.toBeInTheDocument();
+    first.unmount();
+
+    availability = { available: true, reason: null, receiver: { provider: 'Anthropic', host: 'api.anthropic.com', local: false, shared: false } };
+    show();
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Translate message' });
+    expect(screen.getByText('Translating sends this message to Claude by Anthropic (api.anthropic.com). The original stays unchanged.')).toBeInTheDocument();
+    await user.click(button);
+    expect(await screen.findByText('Hola Ana')).toBeInTheDocument();
+
+    // The limit is reached in the meantime: the button goes, and the reason is shown.
+    translate = () => json(409, { code: 'ai_limit_reached', status: 409 });
+    availability = { available: false, reason: 'ai_limit_reached', receiver: null };
+    await user.click(screen.getByRole('button', { name: 'Translate again' }));
+    expect(await screen.findByText('Translation is paused: this month’s limit is reached.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Translate/ })).not.toBeInTheDocument();
+  });
+
   it('restores a message you deleted, and erases one for good (Phase 78)', async () => {
     const calls: string[] = [];
     const tombstone = (id: string, sequence: number, actor: typeof ana) => ({

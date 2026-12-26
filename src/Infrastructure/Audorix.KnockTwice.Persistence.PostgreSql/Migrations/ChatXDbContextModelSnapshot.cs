@@ -154,6 +154,98 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                     b.ToTable("installation_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiSetting", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Capability")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("capability");
+
+                    b.Property<string>("Endpoint")
+                        .HasMaxLength(501)
+                        .HasColumnType("character varying(501)")
+                        .HasColumnName("endpoint");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model");
+
+                    b.Property<long>("MonthlyTokenLimit")
+                        .HasColumnType("bigint")
+                        .HasColumnName("monthly_token_limit");
+
+                    b.Property<string>("ProtectedKey")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_key");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.HasKey("OrganizationId", "Capability")
+                        .HasName("pk_ai_settings");
+
+                    b.ToTable("ai_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiUsage", b =>
+                {
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Capability")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("capability");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<long>("Requests")
+                        .HasColumnType("bigint")
+                        .HasColumnName("requests");
+
+                    b.Property<long>("ReservedTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reserved_tokens");
+
+                    b.Property<int>("WarnedPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("warned_percent");
+
+                    b.HasKey("OrganizationId", "Capability", "Month")
+                        .HasName("pk_ai_usage");
+
+                    b.ToTable("ai_usage", (string)null);
+                });
+
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Attachments.Attachment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4310,11 +4402,6 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("message_id");
 
-                    b.Property<string>("OriginalText")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("original_text");
-
                     b.Property<string>("SourceSha256")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -4661,6 +4748,26 @@ namespace Audorix.KnockTwice.Persistence.PostgreSql.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_outbox_messages_conversations_conversation_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiSetting", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_settings_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("Audorix.KnockTwice.Domain.Ai.AiUsage", b =>
+                {
+                    b.HasOne("Audorix.KnockTwice.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_usage_organizations_organization_id");
                 });
 
             modelBuilder.Entity("Audorix.KnockTwice.Domain.Attachments.Attachment", b =>

@@ -24,6 +24,7 @@ import { OrganizationDriveSection } from './OrganizationDriveSection';
 import { OrganizationFileStoreSection } from './OrganizationFileStoreSection';
 import { OrganizationIntegrationsSection } from './OrganizationIntegrationsSection';
 import { OrganizationTicketsSection } from './OrganizationTicketsSection';
+import { OrganizationAiSection } from './OrganizationAiSection';
 import { OrganizationImportsSection } from './OrganizationImportsSection';
 import { OrganizationSsoSection } from './OrganizationSsoSection';
 import { OrganizationAccessSection } from './OrganizationAccessSection';
@@ -295,6 +296,7 @@ function Organization() {
             {canManage && <OrganizationFileStoreSection organizationId={organization.id} />}
             {canManage && <OrganizationIntegrationsSection organizationId={organization.id} />}
             {canManage && <OrganizationTicketsSection organizationId={organization.id} />}
+            {canManage && <OrganizationAiSection organizationId={organization.id} />}
             {isOwner && <OrganizationImportsSection organizationId={organization.id} workspaces={workspaces} />}
             <section className="cx-card cx-org-leave">
               <div className="min-w-0">

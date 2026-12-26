@@ -824,6 +824,26 @@ See the [Phase 87 record](releases/phase-87-recovery-tools.md).
 
 **Consequences:** The status is as honest as the script that reports it: a wrong "ok" is only found by checking a restored copy. Checking reads every file, which takes time and may cost money with cloud storage.
 
+### ADR-052: AI providers per organization
+
+**Status:** Accepted — 2026-12-26, by the project owner, for Phase 88. A pilot with real provider accounts is open.
+
+**Context:** Translation used one provider for the whole installation, and organizations had no say in where their messages went. Release 5 adds more AI functions with the same questions: who receives the text, who pays, and how it is stopped.
+
+**Decision:**
+
+- *Off until an owner switches it on,* per organization and capability. The owner enters the organization's own provider and key, or chooses the installation's if its administrators offer it. Personal chats use the installation's provider. Temporary private chats are never sent.
+- *One small interface* (an instruction, a text, an answer with its token counts) with two implementations: the OpenAI-compatible chat interface, which hosted and self-hosted servers offer, and Claude through Anthropic's official SDK.
+- *No fallback.* A failing provider or a declined request never leads to another provider or model. An organization would have to approve that first.
+- *A monthly token limit that stops.* Tokens are reserved before a request and exchanged for the real numbers afterwards. Owners are warned at 80% and 100%.
+- *Keys are protected* with Data Protection, never returned, and used only at the address they were entered for. Organizations' addresses pass the same check as webhooks, so they cannot reach the server's network.
+- *Code and links are not sent.* Marks take their place, and an answer that loses one is refused.
+- *A translation lives as long as the text it was made from.* It no longer keeps a copy of the original.
+
+See the [Phase 88 record](releases/phase-88-ai-providers.md).
+
+**Consequences:** Organizations that used translation have to switch it on after the upgrade. The permission `messages.translate` is still given by the installation's administrators. The Anthropic package is a new dependency.
+
 ## Decision register requiring product input
 
 | Decision | Current source / uncertainty | Recommended point of resolution |

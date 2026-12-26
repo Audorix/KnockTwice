@@ -46,6 +46,17 @@ public sealed class AccountEmailComposer
             (Text("BackupAction"), link), Text("BackupOnce"), requested: false);
     }
 
+    /// <summary>Phase 88: an organization's monthly AI limit is near (80) or reached (100).</summary>
+    public EmailMessage AiLimitWarning(string to, string displayName, string language, Ai.AiLimitWarning warning, Uri link)
+    {
+        ArgumentNullException.ThrowIfNull(warning);
+        var reached = warning.Percent >= 100;
+        return Compose(language, "ai-limit", to, reached ? "AiReachedSubject" : "AiNearSubject", displayName,
+            [Format(reached ? "AiReachedBody" : "AiNearBody", warning.OrganizationName),
+                Format("AiUsed", warning.Used.ToString("N0", CultureInfo.GetCultureInfo(language)), warning.Limit.ToString("N0", CultureInfo.GetCultureInfo(language)))],
+            (Text("AiAction"), link), Text("AiOnce"), requested: false);
+    }
+
     private EmailMessage Compose(
         string language,
         string tag,
@@ -94,8 +105,8 @@ public sealed class AccountEmailComposer
 
     private Func<string> Text(string key) => () => _text[key].Value;
 
-    private Func<string> Format(string key, object argument) =>
-        () => string.Format(CultureInfo.CurrentCulture, _text[key].Value, argument);
+    private Func<string> Format(string key, params object[] arguments) =>
+        () => string.Format(CultureInfo.CurrentCulture, _text[key].Value, arguments);
 
     private static int Hours(TimeSpan validity) => (int)Math.Max(1, Math.Round(validity.TotalHours));
 

@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Text.Json;
 using Audorix.KnockTwice.Api.Setup;
 using Audorix.KnockTwice.Application.Administration;
+using Audorix.KnockTwice.Application.Ai;
 using Audorix.KnockTwice.Application.Common;
 using Audorix.KnockTwice.Application.Translation;
 using Audorix.KnockTwice.Infrastructure.AI;
-using Microsoft.Extensions.Options;
 
 namespace Audorix.KnockTwice.Api.Administration;
 
@@ -36,7 +36,7 @@ internal sealed class AiTranslationProviderProfiles(
     IConfiguration configuration,
     ConfigurationSources sources,
     AuditService audit,
-    IHttpClientFactory clients)
+    IAiTextClient client)
 {
     private const string Section = "AI:Translation";
     private const string ActiveKey = Section + ":ActiveProviderId";
@@ -178,22 +178,21 @@ internal sealed class AiTranslationProviderProfiles(
         if (!legacy && !section.Exists()) throw new ResourceNotFoundException("provider_not_found");
         var options = Bind(section);
         Validate(legacy ? "Current translation provider" : section["Name"], options);
+        var outcome = await TryAsync(client, options.ToProvider()!, ct).ConfigureAwait(false);
+        await RecordTestAsync(actorId, profileId, outcome, outcome == "ok", ct).ConfigureAwait(false);
+        return outcome;
+    }
+
+    /// <summary>"ok", or why a short translation did not work.</summary>
+    public static async Task<string> TryAsync(IAiTextClient client, AiTextProvider provider, CancellationToken ct)
+    {
         try
         {
-            // Force the test adapter to use the selected profile even when it is not active.
-            var overrides = legacy
-                ? new Dictionary<string, string?> { [ActiveKey] = null }
-                : new Dictionary<string, string?> { [ActiveKey] = profileId };
-            var testConfig = new ConfigurationBuilder().AddConfiguration(configuration).AddInMemoryCollection(overrides).Build();
-            var provider = new OpenAiCompatibleMessageTranslationProvider(clients.CreateClient(), testConfig, Options.Create(options));
-            var response = await provider.TranslateAsync("Hello", "es", ct).ConfigureAwait(false);
-            var outcome = string.IsNullOrWhiteSpace(response) ? "failed" : "ok";
-            await RecordTestAsync(actorId, profileId, outcome, outcome == "ok", ct).ConfigureAwait(false);
-            return outcome;
+            await client.CompleteAsync(provider, MessageTranslationService.Instructions("es"), "Hello", ct).ConfigureAwait(false);
+            return "ok";
         }
-        catch (AiTranslationUnavailableException ex)
+        catch (AiException ex)
         {
-            await RecordTestAsync(actorId, profileId, ex.Code, false, ct).ConfigureAwait(false);
             return ex.Code;
         }
     }

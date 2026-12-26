@@ -16,6 +16,13 @@
   <data name="ExistingAction" xml:space="preserve"><value>Sign in</value></data>
   <data name="ExistingReset" xml:space="preserve"><value>If you forgot your password, you can reset it here: {0}</value></data>
   <data name="LinkExpiry" xml:space="preserve"><value>This link expires in {0} hours and can be used once.</value></data>
+  <data name="AiNearSubject" xml:space="preserve"><value>Knock Twice: 80% of the AI limit is used</value></data>
+  <data name="AiNearBody" xml:space="preserve"><value>{0} has used 80% of its monthly limit for translating messages. At the limit, translation stops until the next month.</value></data>
+  <data name="AiReachedSubject" xml:space="preserve"><value>Knock Twice: the AI limit is reached</value></data>
+  <data name="AiReachedBody" xml:space="preserve"><value>{0} has reached its monthly limit for translating messages. Translation starts again next month, or when an owner raises the limit. Everything else works as before.</value></data>
+  <data name="AiUsed" xml:space="preserve"><value>Used this month: {0} of {1} tokens.</value></data>
+  <data name="AiAction" xml:space="preserve"><value>Open the organization</value></data>
+  <data name="AiOnce" xml:space="preserve"><value>You get this email once for each limit and month because you own the organization.</value></data>
   <data name="BackupSubject" xml:space="preserve"><value>Knock Twice: check your backups</value></data>
   <data name="BackupDatabaseFailed" xml:space="preserve"><value>The last backup of the database failed.</value></data>
   <data name="BackupDatabaseOverdue" xml:space="preserve"><value>No backup of the database has been reported for too long.</value></data>

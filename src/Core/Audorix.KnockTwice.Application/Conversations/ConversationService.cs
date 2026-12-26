@@ -180,6 +180,12 @@ public interface IConversationStore
 
     Task<DeletedMessage?> FindDeletedMessageAsync(Guid conversationId, Guid entryId, CancellationToken cancellationToken);
 
+    /// <summary>Phase 88: saved translations go with the text they were made from, in the same save.</summary>
+    Task RemoveTranslationsAsync(Guid entryId, CancellationToken cancellationToken);
+
+    /// <summary>Phase 88: at once, for translations that were saved while the message changed.</summary>
+    Task EraseTranslationsAsync(Guid entryId, CancellationToken cancellationToken);
+
     /// <summary>What <paramref name="deletedByUserId"/> deleted in the conversation after <paramref name="sinceTicks"/>, newest first.</summary>
     Task<IReadOnlyList<DeletedMessage>> ListDeletedMessagesAsync(Guid conversationId, Guid deletedByUserId, long sinceTicks, int limit, CancellationToken cancellationToken);
 

@@ -92,6 +92,10 @@ public sealed class ChatXDbContext(DbContextOptions<ChatXDbContext> options)
     // Phase 86: ticketing systems and the tickets of support cases.
     public DbSet<Domain.Tickets.TicketConnection> TicketConnections => Set<Domain.Tickets.TicketConnection>();
 
+    public DbSet<Domain.Ai.AiSetting> AiSettings => Set<Domain.Ai.AiSetting>();
+
+    public DbSet<Domain.Ai.AiUsage> AiUsage => Set<Domain.Ai.AiUsage>();
+
     public DbSet<Domain.Tickets.ExternalTicket> ExternalTickets => Set<Domain.Tickets.ExternalTicket>();
 
     // Phase 85: service accounts, webhooks and their deliveries.

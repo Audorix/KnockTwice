@@ -323,7 +323,8 @@
         "Notifications_EmailEnabled": "Email notifications",
         "Notifications_PushEnabled": "Push notifications",
         "Notifications_EmailDelay": "Unread email delay",
-        "Notifications_EmailInterval": "Minimum email interval"
+        "Notifications_EmailInterval": "Minimum email interval",
+        "AI_OfferToOrganizations": "Offer AI provider to organizations"
       },
       "subtitle": "Installation-wide preferences and limits.",
       "viewSources": "View setting sources",
@@ -413,9 +414,12 @@
         "disabled": "Scanning is switched off.",
         "unavailable": "The service did not answer.",
         "failed": "The test failed. Check the settings and the server log.",
-        "translation_provider_unavailable": "The provider did not respond. Check the endpoint and try again.",
-        "translation_provider_rejected_request": "The provider rejected the test request. Check the model and credentials.",
-        "translation_response_invalid": "The provider returned an unreadable response."
+        "ai_provider_unavailable": "The AI provider did not answer. Check the address, or try again later.",
+        "ai_request_rejected": "The AI provider rejected the request. Check the address and the model.",
+        "ai_key_rejected": "The AI provider did not accept the API key.",
+        "ai_rate_limited": "The AI provider is receiving too many requests. Try again later.",
+        "ai_response_invalid": "The answer of the AI provider could not be used.",
+        "ai_declined": "The AI provider declined to translate this text."
       },
       "keys": {
         "Email_Provider": "Provider",
@@ -579,7 +583,9 @@
       "keyPreserved": "Leave blank to keep the saved key.",
       "maxOutputTokens": "Maximum response tokens",
       "timeout": "Timeout in seconds",
-      "saved": "Provider profile saved."
+      "saved": "Provider profile saved.",
+      "endpointOptional": "API base URL (only for a gateway)",
+      "anthropicHint": "The model also thinks within the maximum of response tokens, so leave room: 16,000 is recommended."
     },
     "errors": {
       "setting_locked": "This value is set by the environment.",
@@ -679,7 +685,9 @@
         "organization_webhook_changed": "Webhook changed",
         "organization_webhook_secret_replaced": "Webhook secret replaced",
         "organization_webhook_removed": "Webhook removed",
-        "organization_webhook_replayed": "Webhook deliveries sent again"
+        "organization_webhook_replayed": "Webhook deliveries sent again",
+        "organization_ai_set": "AI provider set",
+        "organization_ai_switched_off": "AI switched off"
       }
     },
     "searchIndex": {

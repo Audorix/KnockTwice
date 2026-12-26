@@ -657,7 +657,17 @@
     "ticket_secret_required": "Enter the client secret.",
     "ticket_subject_invalid": "Enter a subject of at most 150 characters.",
     "ticket_summary_invalid": "Enter a summary of at most 10,000 characters.",
-    "ticket_reference_invalid": "Enter the number or the address of a ticket in your Zendesk account."
+    "ticket_reference_invalid": "Enter the number or the address of a ticket in your Zendesk account.",
+    "ai_off": "AI translation is switched off for this organization.",
+    "ai_not_configured": "No AI provider is set up for translation.",
+    "ai_not_offered": "The provider of this installation is not offered to organizations.",
+    "ai_limit_reached": "Translation is paused: this month’s limit is reached.",
+    "ai_provider_unavailable": "The AI provider did not answer. Check the address, or try again later.",
+    "ai_request_rejected": "The AI provider rejected the request. Check the address and the model.",
+    "ai_key_rejected": "The AI provider did not accept the API key.",
+    "ai_rate_limited": "The AI provider is receiving too many requests. Try again later.",
+    "ai_response_invalid": "The answer of the AI provider could not be used.",
+    "ai_declined": "The AI provider declined to translate this text."
   },
   "fieldErrors": {
     "invalid": "This value is not valid.",
@@ -687,7 +697,15 @@
     "confirmation_mismatch": "This does not match. Type it exactly as shown.",
     "date_range_invalid": "The start date is after the end date.",
     "cursor_invalid": "Start the search again.",
-    "email_notifications_invalid": "Choose one of the offered options."
+    "email_notifications_invalid": "Choose one of the offered options.",
+    "ai_provider_invalid": "Choose one of the offered services.",
+    "ai_endpoint_invalid": "Enter a public address that begins with https://, without a user name or parameters.",
+    "ai_model_required": "Enter the name of a model.",
+    "ai_key_required": "Enter the API key.",
+    "ai_limit_invalid": "Enter a limit of at least 1,000 tokens.",
+    "ai_not_offered": "The provider of this installation is not offered to organizations.",
+    "translation_text_required": "There is no text to translate.",
+    "translation_text_too_long": "This message is too long to translate."
   },
   "contacts": {
     "title": "Contacts",
@@ -1204,13 +1222,13 @@
     "translate": "Translate message",
     "translateAgain": "Translate again",
     "translationLanguage": "Translation language",
-    "translationDisclosure": "When you translate, this message is sent to the configured AI provider. The original message stays unchanged.",
+    "translationDisclosure": "Translating sends this message to {{receiver}}. The original stays unchanged.",
     "autoTranslateSupport": "Always translate support messages",
-    "autoTranslateSupportHint": "Visible and new incoming messages are translated to your selected language. Message text is sent to the configured AI provider.",
+    "autoTranslateSupportHint": "Visible and new incoming messages are translated to your selected language. Their text is sent to {{receiver}}.",
     "translatedTo": "Translated to {{language}}",
     "showOriginal": "Show original message",
     "translating": "Translating…",
-    "translationFailed": "Translation unavailable. Try again later.",
+    "translationFailed": "Not translated.",
     "edit": "Edit",
     "delete": "Delete",
     "deleted": "This message was deleted.",
@@ -2889,6 +2907,50 @@
       "remove": "Remove connection",
       "removeTitle": "Remove the Zendesk connection?",
       "removeText": "No more tickets can be created or linked, and statuses are no longer updated. Existing links stay."
+    }
+  },
+  "ai": {
+    "title": "AI translation",
+    "hint": "Translates messages of this organization for people who have the permission to translate. It is off until an owner switches it on. Temporary private chats are never sent.",
+    "isOff": "Off: no messages are sent to an AI provider.",
+    "isOn": "On: the text of translated messages is sent to {{receiver}}.",
+    "isStopped": "Paused: this month’s limit is reached.",
+    "cannot": "Not available at the moment.",
+    "problem": "The last request failed: {{reason}}",
+    "used": "This month: {{used}} tokens",
+    "usedOf": "This month: {{used}} of {{limit}} tokens",
+    "month": "Month (UTC)",
+    "sent": "Sent",
+    "received": "Received",
+    "requests": "Requests",
+    "ownersOnly": "Only owners of the organization can change this.",
+    "source": "Provider",
+    "shared": "Use the provider of this installation ({{receiver}})",
+    "sharedGone": "The provider of this installation is no longer offered",
+    "own": "Use your own provider",
+    "provider": "Service",
+    "kinds": {
+      "claude": "Claude (Anthropic)",
+      "compatible": "Other service with an OpenAI-compatible interface"
+    },
+    "endpoint": "Address (API base URL)",
+    "endpointOptional": "Address (only for a gateway of your own)",
+    "model": "Model",
+    "key": "API key",
+    "replaceKey": "New API key (leave empty to keep the saved one)",
+    "keyHint": "The key is stored encrypted and never shown again. It is only used at this address.",
+    "limit": "Tokens per month",
+    "limitHint": "Sent and received text together. At the limit translation stops until the next month. Owners get an email at 80% and at 100%.",
+    "on": "Switch on",
+    "save": "Save",
+    "off": "Switch off",
+    "testHint": "Before saving, one word is translated to check the connection.",
+    "saved": "Saved. Translation can be used.",
+    "offTitle": "Switch AI translation off?",
+    "offText": "No more messages are sent, and the saved key is removed. Translations made so far are kept, but not shown while it is off.",
+    "receiver": {
+      "local": "an AI server in this installation’s own network",
+      "claude": "Claude by Anthropic ({{host}})"
     }
   }
 }

@@ -148,7 +148,34 @@ public static class DependencyInjection
         services.AddChatXSearch();
         services.AddOptions<AiTranslationOptions>().BindConfiguration(AiTranslationOptions.SectionName).ValidateOnStart();
         services.AddSingleton<IValidateOptions<AiTranslationOptions>, AiTranslationOptionsValidator>();
-        services.AddHttpClient<Application.Translation.IMessageTranslationProvider, OpenAiCompatibleMessageTranslationProvider>();
+        // Phase 88: AI providers. Addresses entered by organizations are checked when a connection is opened, like webhooks.
+        services.AddOptions<Application.Ai.AiSettings>().BindConfiguration(Application.Ai.AiSettings.SectionName);
+        services.AddScoped<Application.Ai.IAiStore, EfAiStore>();
+        services.AddScoped<Application.Translation.IMessageTranslationStore, EfMessageTranslationStore>();
+        services.AddSingleton<Application.Ai.IInstallationAi, InstallationAi>();
+        services.AddSingleton<Application.Ai.IAiKeyProtector, AiKeyProtector>();
+        services.AddSingleton<Application.Ai.IAiTextClient, AiTextClient>();
+        foreach (var ownNetwork in new[] { true, false })
+        {
+            services.AddHttpClient(ownNetwork ? AiTextClient.InstallationClientName : AiTextClient.OrganizationClientName, client =>
+                {
+                    client.Timeout = TimeSpan.FromMinutes(2); // Each request has its own, shorter one.
+                    client.MaxResponseContentBufferSize = 1024 * 1024;
+                })
+                .RemoveAllLoggers()
+                .ConfigurePrimaryHttpMessageHandler(sp =>
+                {
+                    var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, PooledConnectionLifetime = TimeSpan.FromMinutes(2) };
+                    if (!ownNetwork)
+                    {
+                        handler.UseProxy = false;
+                        handler.ConnectCallback = (context, ct) => Integrations.PublicAddresses.ConnectAsync(
+                            context.DnsEndPoint, sp.GetRequiredService<IOptions<Application.Integrations.IntegrationSettings>>().Value.AllowPrivateNetworks, ct);
+                    }
+
+                    return handler;
+                });
+        }
 
         // Keys are stored in the application database so cookies and tokens survive restarts
         // and stay valid across instances that share the database (Architecture §17.7).

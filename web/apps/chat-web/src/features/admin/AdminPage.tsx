@@ -1184,7 +1184,7 @@ const settingSections: Record<SettingGroup, { key: string; icon: NavIconName; se
     { key: 'discovery', icon: 'search', settings: ['Discovery:AllowEmailLookup', 'Discovery:AllowOrganizationDirectory'] },
   ],
   features: [
-    { key: 'features', icon: 'grid', settings: ['PrivateChats:Enabled', 'Attachments:Enabled', 'Widgets:Enabled', 'Search:Enabled'] },
+    { key: 'features', icon: 'grid', settings: ['PrivateChats:Enabled', 'Attachments:Enabled', 'Widgets:Enabled', 'Search:Enabled', 'AI:OfferToOrganizations'] },
     { key: 'notifications', icon: 'bell', settings: ['Notifications:EmailEnabled', 'Notifications:PushEnabled'] },
   ],
   limits: [
@@ -1605,7 +1605,7 @@ function AiTranslationProviders({ canManage }: { canManage: boolean }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [provider, setProvider] = useState<'OpenAICompatible' | 'Ollama'>('OpenAICompatible');
+  const [provider, setProvider] = useState<api.AiTranslationProviderProfileRequest['provider']>('OpenAICompatible');
   const [endpoint, setEndpoint] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -1628,7 +1628,7 @@ function AiTranslationProviders({ canManage }: { canManage: boolean }) {
   const edit = (item: api.AiTranslationProviderProfile) => {
     setSelectedId(item.id);
     setEditingId(item.legacy ? null : item.id); setName(item.legacy ? '' : item.name);
-    setProvider(item.provider === 'Ollama' ? 'Ollama' : 'OpenAICompatible'); setEndpoint(item.endpoint); setModel(item.model);
+    setProvider(item.provider === 'Ollama' || item.provider === 'Anthropic' ? item.provider : 'OpenAICompatible'); setEndpoint(item.endpoint); setModel(item.model);
     setApiKey(''); setMaxOutputTokens(item.maxOutputTokens); setTimeoutSeconds(item.timeoutSeconds); setError(null); setDetails([]); setOutcome(null);
   };
   const save = async (event: FormEvent) => {
@@ -1693,11 +1693,15 @@ function AiTranslationProviders({ canManage }: { canManage: boolean }) {
           {selected?.legacy && <p className="cx-admin-note">{t('admin.aiTranslation.legacyHint')}</p>}
           <div className="cx-admin-setting-grid">
             <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.name')}</span><input className="form-control" required maxLength={80} value={name} onChange={e => setName(e.target.value)} /></label>
-            <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.provider')}</span><select className="form-select" value={provider} onChange={e => setProvider(e.target.value as typeof provider)}><option value="OpenAICompatible">OpenAI compatible</option><option value="Ollama">Ollama</option></select></label>
-            <label className="cx-admin-setting is-wide"><span className="form-label">{t('admin.aiTranslation.endpoint')}</span><input className="form-control" type="url" required value={endpoint} onChange={e => setEndpoint(e.target.value)} placeholder="https://api.example.com/v1" /></label>
+            <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.provider')}</span><select className="form-select" value={provider} onChange={e => {
+              const value = e.target.value as typeof provider;
+              setProvider(value);
+              if (value === 'Anthropic') { setMaxOutputTokens(16000); setModel(current => current || 'claude-opus-5-6'); }
+            }}><option value="OpenAICompatible">OpenAI compatible</option><option value="Ollama">Ollama</option><option value="Anthropic">Claude (Anthropic)</option></select></label>
+            <label className="cx-admin-setting is-wide"><span className="form-label">{t(provider === 'Anthropic' ? 'admin.aiTranslation.endpointOptional' : 'admin.aiTranslation.endpoint')}</span><input className="form-control" type="url" required={provider !== 'Anthropic'} value={endpoint} onChange={e => setEndpoint(e.target.value)} placeholder="https://api.example.com/v1" /></label>
             <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.model')}</span><input className="form-control" required value={model} onChange={e => setModel(e.target.value)} /></label>
             <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.apiKey')}</span><input className="form-control" type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={selected?.hasApiKey ? t('admin.providers.secretSet') : t('admin.providers.secretEmpty')} />{selected?.hasApiKey && <small className="form-text">{t('admin.aiTranslation.keyPreserved')}</small>}</label>
-            <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.maxOutputTokens')}</span><input className="form-control" type="number" min={64} max={16000} required value={maxOutputTokens} onChange={e => setMaxOutputTokens(Number(e.target.value))} /></label>
+            <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.maxOutputTokens')}</span><input className="form-control" type="number" min={64} max={16000} required value={maxOutputTokens} onChange={e => setMaxOutputTokens(Number(e.target.value))} />{provider === 'Anthropic' && <small className="form-text">{t('admin.aiTranslation.anthropicHint')}</small>}</label>
             <label className="cx-admin-setting"><span className="form-label">{t('admin.aiTranslation.timeout')}</span><input className="form-control" type="number" min={5} max={120} required value={timeoutSeconds} onChange={e => setTimeoutSeconds(Number(e.target.value))} /></label>
           </div>
           {outcome && <FormAlert tone={outcome === 'saved' || outcome === 'ok' ? 'success' : 'danger'}>{t(outcome === 'saved' ? 'admin.aiTranslation.saved' : `admin.providers.outcomes.${outcome}`, { defaultValue: outcome })}</FormAlert>}

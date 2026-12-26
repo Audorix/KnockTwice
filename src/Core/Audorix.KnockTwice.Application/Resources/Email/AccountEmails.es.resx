@@ -16,6 +16,13 @@
   <data name="ExistingAction" xml:space="preserve"><value>Iniciar sesión</value></data>
   <data name="ExistingReset" xml:space="preserve"><value>Si olvidó su contraseña, puede restablecerla aquí: {0}</value></data>
   <data name="LinkExpiry" xml:space="preserve"><value>Este enlace caduca en {0} horas y solo puede usarse una vez.</value></data>
+  <data name="AiNearSubject" xml:space="preserve"><value>Knock Twice: se ha usado el 80 % del límite de IA</value></data>
+  <data name="AiNearBody" xml:space="preserve"><value>{0} ha usado el 80 % de su límite mensual para traducir mensajes. Al llegar al límite, la traducción se detiene hasta el mes siguiente.</value></data>
+  <data name="AiReachedSubject" xml:space="preserve"><value>Knock Twice: se ha alcanzado el límite de IA</value></data>
+  <data name="AiReachedBody" xml:space="preserve"><value>{0} ha alcanzado su límite mensual para traducir mensajes. La traducción vuelve el mes que viene, o cuando un propietario aumente el límite. Todo lo demás funciona como antes.</value></data>
+  <data name="AiUsed" xml:space="preserve"><value>Uso de este mes: {0} de {1} tokens.</value></data>
+  <data name="AiAction" xml:space="preserve"><value>Abrir la organización</value></data>
+  <data name="AiOnce" xml:space="preserve"><value>Recibe este correo una sola vez por límite y mes porque es propietario de la organización.</value></data>
   <data name="BackupSubject" xml:space="preserve"><value>Knock Twice: revise sus copias de seguridad</value></data>
   <data name="BackupDatabaseFailed" xml:space="preserve"><value>La última copia de seguridad de la base de datos falló.</value></data>
   <data name="BackupDatabaseOverdue" xml:space="preserve"><value>Hace demasiado tiempo que no se comunica una copia de seguridad de la base de datos.</value></data>

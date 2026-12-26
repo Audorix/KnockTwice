@@ -344,7 +344,7 @@ internal sealed class ProviderSettingsManager(
         ]),
         new("ai",
         [
-            new("AI:Translation:Provider", "choice", ["None", "OpenAICompatible", "Ollama"]),
+            new("AI:Translation:Provider", "choice", ["None", "OpenAICompatible", "Ollama", "Anthropic"]),
             new("AI:Translation:Endpoint", "text"),
             new("AI:Translation:Model", "text"),
             new("AI:Translation:ApiKey", "secret"),
@@ -641,11 +641,8 @@ internal sealed class ProviderSettingsManager(
 
     private static async Task<string> TestAiTranslationAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        var settings = services.GetRequiredService<IOptions<AiTranslationOptions>>().Value;
-        if (settings.Provider == "None") return "disabled";
-        var result = await services.GetRequiredService<Application.Translation.IMessageTranslationProvider>()
-            .TranslateAsync("Hello", "es", cancellationToken).ConfigureAwait(false);
-        return string.IsNullOrWhiteSpace(result) ? "failed" : "ok";
+        if (services.GetRequiredService<IOptions<AiTranslationOptions>>().Value.ToProvider() is not { } provider) return "disabled";
+        return await AiTranslationProviderProfiles.TryAsync(services.GetRequiredService<Application.Ai.IAiTextClient>(), provider, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string> TestScannerAsync(IServiceProvider services, CancellationToken cancellationToken)

@@ -1,0 +1,42 @@
+namespace Audorix.KnockTwice.Contracts.V1.Ai;
+
+/// <summary>What an organization's AI settings say for one capability (Phase 88). Never contains the key.</summary>
+/// <param name="Capability"><c>translation</c>.</param>
+/// <param name="Source"><c>off</c>, <c>own</c> or <c>shared</c>.</param>
+/// <param name="CanChange">Only owners can.</param>
+/// <param name="Provider">For an own provider: <c>OpenAICompatible</c> or <c>Anthropic</c>.</param>
+/// <param name="HasKey">A key is saved.</param>
+/// <param name="Receiver">Who receives the text; null while it is off or cannot be used.</param>
+/// <param name="Offered">The installation's provider, when its administrators offer it.</param>
+/// <param name="Error">Why the last request failed.</param>
+/// <param name="Usage">The current month first, then earlier months with usage.</param>
+public sealed record AiCapabilityResponse(
+    string Capability,
+    string Source,
+    bool CanChange,
+    string? Provider,
+    string? Endpoint,
+    string? Model,
+    bool HasKey,
+    long? MonthlyTokenLimit,
+    AiReceiverResponse? Receiver,
+    AiReceiverResponse? Offered,
+    string? Error,
+    IReadOnlyList<AiUsageResponse> Usage);
+
+/// <param name="Provider"><c>OpenAICompatible</c>, <c>Ollama</c> or <c>Anthropic</c>.</param>
+/// <param name="Host">The server that receives the text; null inside the installation's own network.</param>
+/// <param name="Local">The text stays in the installation's own network.</param>
+public sealed record AiReceiverResponse(string Provider, string? Host, bool Local, bool Shared);
+
+/// <param name="Month">For example <c>2026-12</c> (UTC).</param>
+public sealed record AiUsageResponse(string Month, long InputTokens, long OutputTokens, long Requests);
+
+/// <param name="Source"><c>own</c> or <c>shared</c>. The next four are for an own provider.</param>
+/// <param name="Endpoint">Not needed for <c>Anthropic</c>.</param>
+/// <param name="Key">Not needed again for the same provider at the same address.</param>
+public sealed record SetAiCapabilityRequest(string? Source, string? Provider, string? Endpoint, string? Model, string? Key, long? MonthlyTokenLimit);
+
+/// <summary>Whether messages of a conversation can be translated.</summary>
+/// <param name="Reason">When not: an error code such as <c>ai_off</c> or <c>ai_limit_reached</c>.</param>
+public sealed record TranslationAvailabilityResponse(bool Available, string? Reason, AiReceiverResponse? Receiver);

@@ -323,7 +323,8 @@
         "Notifications_EmailEnabled": "Notificaciones por correo",
         "Notifications_PushEnabled": "Notificaciones push",
         "Notifications_EmailDelay": "Espera antes del correo de no leídos",
-        "Notifications_EmailInterval": "Intervalo mínimo entre correos"
+        "Notifications_EmailInterval": "Intervalo mínimo entre correos",
+        "AI_OfferToOrganizations": "Ofrecer el proveedor de IA a las organizaciones"
       },
       "subtitle": "Preferencias y límites de toda la instalación.",
       "viewSources": "Ver el origen de cada valor",
@@ -413,9 +414,12 @@
         "disabled": "El análisis está desactivado.",
         "unavailable": "El servicio no respondió.",
         "failed": "La prueba falló. Revise los ajustes y el registro del servidor.",
-        "translation_provider_unavailable": "El proveedor no respondió. Compruebe el punto de acceso e inténtelo de nuevo.",
-        "translation_provider_rejected_request": "El proveedor rechazó la prueba. Compruebe el modelo y las credenciales.",
-        "translation_response_invalid": "El proveedor devolvió una respuesta que no se pudo leer."
+        "ai_provider_unavailable": "El proveedor de IA no respondió. Compruebe la dirección o inténtelo más tarde.",
+        "ai_request_rejected": "El proveedor de IA rechazó la solicitud. Compruebe la dirección y el modelo.",
+        "ai_key_rejected": "El proveedor de IA no aceptó la clave de API.",
+        "ai_rate_limited": "El proveedor de IA recibe demasiadas solicitudes. Inténtelo más tarde.",
+        "ai_response_invalid": "No se pudo usar la respuesta del proveedor de IA.",
+        "ai_declined": "El proveedor de IA no quiso traducir este texto."
       },
       "keys": {
         "Email_Provider": "Proveedor",
@@ -579,7 +583,9 @@
       "keyPreserved": "Déjelo en blanco para conservar la clave guardada.",
       "maxOutputTokens": "Máximo de tokens de respuesta",
       "timeout": "Tiempo límite en segundos",
-      "saved": "Perfil del proveedor guardado."
+      "saved": "Perfil del proveedor guardado.",
+      "endpointOptional": "URL base de la API (solo para una pasarela)",
+      "anthropicHint": "El modelo también razona dentro del máximo de tokens de respuesta, así que deje margen: se recomiendan 16 000."
     },
     "errors": {
       "setting_locked": "Este valor lo fija el entorno.",
@@ -679,7 +685,9 @@
         "organization_webhook_changed": "Webhook cambiado",
         "organization_webhook_secret_replaced": "Clave de firma de webhook cambiada",
         "organization_webhook_removed": "Webhook quitado",
-        "organization_webhook_replayed": "Envíos de webhook repetidos"
+        "organization_webhook_replayed": "Envíos de webhook repetidos",
+        "organization_ai_set": "Proveedor de IA configurado",
+        "organization_ai_switched_off": "IA desactivada"
       }
     },
     "searchIndex": {

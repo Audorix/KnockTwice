@@ -210,6 +210,7 @@ public static class ChatXApiComposition
         services.AddOptions<Application.Recovery.BackupSettings>().BindConfiguration(Application.Recovery.BackupSettings.SectionName)
             .Validate(s => s.IsValid(), "Backup:MaxAge must be 1 hour to 90 days.").ValidateOnStart();
         services.AddHostedService<Recovery.BackupWarningWorker>();
+        services.AddHostedService<Ai.AiLimitWarningWorker>();
         return services;
     }
 

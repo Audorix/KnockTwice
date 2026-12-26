@@ -36,6 +36,8 @@
     <PackageVersion Include="Serilog.Expressions" Version="5.1.0" />
     <!-- Scale-out (Phase 21, optional at run time) -->
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
+    <!-- AI (Phase 88) -->
+    <PackageVersion Include="Anthropic" Version="13.25.0" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />

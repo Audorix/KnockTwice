@@ -12,7 +12,6 @@ internal sealed class StoredMessageTranslationConfiguration : IEntityTypeConfigu
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.TargetLanguage).HasMaxLength(16).IsRequired();
         b.Property(x => x.SourceSha256).HasMaxLength(64).IsRequired();
-        b.Property(x => x.OriginalText).IsRequired();
         b.Property(x => x.TranslatedText).IsRequired();
         b.HasOne<Domain.Conversations.ConversationEvent>()
             .WithMany()
