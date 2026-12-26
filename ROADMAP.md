@@ -18,6 +18,10 @@ copyright notice the license requires.
 After the five releases: [Peer-to-peer communication](#peer-to-peer-communication-candidate), with
 direct chats, files and calls (Phases 112-124), a candidate that is not scheduled yet.
 
+Alongside Release 5: [One mobile app for every server](#one-mobile-app-for-every-server) (Phases
+125-129) and [Completing the mobile app](#completing-the-mobile-app) (Phases 130-146). Phases 125-126
+and 130-135 come before the public store release.
+
 ## Release 1: Company setup and access
 
 Make Knock Twice easier to set up and give teams the tools to write clear business messages and share technical details.
@@ -236,7 +240,7 @@ message id with a Retry button, full-text search with attachment file names, and
 | 72 | Native app: files (view, download, send photos and files), threads, reactions, pins | **Done** |
 | 73 | Native app: search, Activity (unread, mentions, needs my reply), stored drafts and outbox | **Done** |
 | 74 | Native push notifications: Firebase Cloud Messaging and APNs, device registration on the server, quiet hours | **Done** |
-| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist ([guide](docs/mobile-release.md)) | **Built**; the first store builds wait for the Google and Apple developer accounts |
+| 75 | Store release: signing, Play Store internal testing, TestFlight, release checklist ([guide](docs/mobile-release.md)) | **Built**; the first store builds wait for the Google and Apple developer accounts. The public release also needs Phases 125-126 and 130-135 |
 
 **Release gate checks (Phase 71, 2026-12-09).**
 
@@ -256,6 +260,71 @@ message id with a Retry button, full-text search with attachment file names, and
 - Release 3 closes when the native app phases (72-75) are done and the Azure Blob playback check
   has been run. The native app gets the same gate: reconnect and retry, and no deleted or revoked
   content shown.
+
+### One mobile app for every server
+
+Knock Twice is published in the stores once. Each person connects the app to their own company's
+server, so no domain is built in. Already available: the app asks for the server address on first
+start, checks it, remembers it, and can change it (Phase 63).
+
+Push notifications do not work that way yet. Google and Apple accept them only with the credentials
+of whoever published the app, so today only servers that hold those credentials can notify phones
+(Phase 74), and they are secrets that cannot be handed to every customer.
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 125 | Push gateway: a small service run by Audorix that passes notifications from customers' servers to Google and Apple; it gets a device token and a message ID, never message text or names; each server has its own key and limits, and tokens that no longer work are reported back | Planned |
+| 126 | Servers use the gateway: administrators choose the gateway, their own credentials (for their own build of the app) or no push, and see what each choice sends where; the phone gets the text from its own server, and shows "New message" when it cannot | Planned |
+| 127 | Setup without typing: the web app shows a QR code and an "Open in the app" link that fill in the server address, or lead to the store when the app is not installed; the person confirms the server before signing in | Planned |
+| 128 | Several servers in one app: add, switch and remove servers, with separate sign-ins, drafts and unsent messages, and notifications from all of them | Planned |
+| 129 | Links into the app: "Open in the app" for messages and invitations on any server | Planned |
+
+The numbers continue after the peer-to-peer phases, but the work does not wait for them: Phases 125 and
+126 should be done before the public store release, and 127-129 can follow at any time. Ordinary
+`https://` links to a customer's domain cannot open the app by themselves, because the stores need
+every such domain built into the app. An app with a customer's own name and logo is a separate app
+with its own store entry, part of the white-label tier under [Branding removal](#branding-removal).
+
+### Completing the mobile app
+
+A review on 2026-12-26 compared the app with the web app. It can read and answer existing chats, with
+files, threads, reactions, pins, search, Activity, drafts and notifications (Phases 63-74). These
+parts are missing.
+
+**Before the public store release**
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 130 | Start conversations: find people, start a direct chat, see contacts, and send and answer contact requests. Today chats can only be started on the web | Planned |
+| 131 | Block and report: block a person in the app, report a message or a person, and a place for administrators to review reports, on the web too. Both stores expect this | Planned |
+| 132 | Message basics: edit and delete your own messages, copy text, forward, and answer with a quote; quoted replies show what they answer | Planned |
+| 133 | Offline and ended sessions: opening the app without a connection shows the last chats instead of the sign-in page, and a session ended elsewhere leads to sign-in with an explanation | Planned |
+| 134 | Every way to sign in: Google, Microsoft and organization SSO through the phone's browser, and password reset. Check Apple's rule on third-party sign-in; if sign-up is offered in the app, deleting the account must be too | Planned |
+| 135 | App and server versions: one app meets servers of many versions, so it checks what a server supports, hides what it lacks, and says when the app or the server is too old; a rule for how long old versions work | Planned |
+
+**Next, for daily use**
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 136 | Groups, channels and invitations: create a group, see and manage participants, browse and join channels, accept organization and guest invitations, leave, and mute | Planned |
+| 137 | Formatted messages and mentions: show bold, lists, links and code as on the web, and suggest people after @; today the markup shows as plain characters | Planned |
+| 138 | Better notifications: a banner and sound for other chats while the app is open, the unread count on the app icon, and answering or marking as read from the notification | Planned |
+| 139 | Photos, sound and video: a full-screen picture viewer, playing audio and video in the chat, taking a photo, and recording voice notes. Today everything opens in another app | Planned |
+| 140 | Faces and activity: profile photos, who is online, who is typing, and delivered and read marks | Planned |
+
+**Later**
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 141 | Support desk on the phone: availability, queue, claiming, customer replies, internal notes, handoffs and closing | Planned |
+| 142 | Sharing into the app: send a photo, file or link from another app to a chat | Planned |
+| 143 | Profile and security: name and photo, password, signed-in devices, a lock with fingerprint or face, and chats hidden in the app switcher | Planned |
+| 144 | Temporary private chats in the app | Planned |
+| 145 | Saved messages, scheduled messages and reminders | Planned |
+| 146 | Release quality: tablet layout, checks with screen readers and large text, and crash reports only when the person agrees | Planned |
+
+Some later phases build on these: voice note transcripts in the app (92) and audio calls (120) need the
+recording and playback of Phase 139, and direct private chats in the app (115) need Phase 144.
 
 ## Release 4: Partner collaboration and data control
 
